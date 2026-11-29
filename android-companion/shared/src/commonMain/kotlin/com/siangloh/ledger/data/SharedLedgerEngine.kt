@@ -232,6 +232,75 @@ object SharedLedgerEngine {
         return deltas
     }
 
+    fun computeUpdateAccountDeltas(
+        oldTx: LocalTransaction,
+        newType: String,
+        newAmount: Double,
+        newAccountId: Int?,
+        newToAccountId: Int? = null
+    ): Map<Int, Double> {
+        val oldDeltas = computeAccountDeltas(
+            type = oldTx.type,
+            amount = oldTx.amount,
+            accountId = oldTx.accountId,
+            toAccountId = oldTx.toAccountId
+        )
+        val newDeltas = computeAccountDeltas(
+            type = newType,
+            amount = newAmount,
+            accountId = newAccountId,
+            toAccountId = newToAccountId
+        )
+        val combined = LinkedHashMap<Int, Double>()
+        for ((accId, delta) in oldDeltas) {
+            combined[accId] = roundCents((combined[accId] ?: 0.0) - delta)
+        }
+        for ((accId, delta) in newDeltas) {
+            combined[accId] = roundCents((combined[accId] ?: 0.0) + delta)
+        }
+        return combined.filterValues { it != 0.0 }
+    }
+
+    fun buildNewAccount(
+        name: String,
+        type: String,
+        balance: Double,
+        creditLimit: Double = 0.0,
+        orderNum: Int = 0
+    ): LocalAccount {
+        val trimmedName = name.trim()
+        require(trimmedName.isNotBlank()) { "Account name cannot be blank" }
+        val normalizedType = type.trim().lowercase().ifBlank { "other" }
+        val safeBalance = if (balance.isFinite()) roundCents(balance) else 0.0
+        val safeLimit = if (creditLimit.isFinite() && creditLimit > 0.0) roundCents(creditLimit) else 0.0
+        return LocalAccount(
+            name = trimmedName,
+            type = normalizedType,
+            balance = safeBalance,
+            creditLimit = safeLimit,
+            orderNum = orderNum
+        )
+    }
+
+    fun buildNewCategory(
+        name: String,
+        type: String,
+        icon: String = "🏷️",
+        color: String = "#94a3b8",
+        orderNum: Int = 0
+    ): LocalCategory {
+        val trimmedName = name.trim()
+        require(trimmedName.isNotBlank()) { "Category name cannot be blank" }
+        val normalizedType = type.trim().lowercase().ifBlank { "expense" }
+        return LocalCategory(
+            name = trimmedName,
+            type = normalizedType,
+            icon = icon.ifBlank { "🏷️" },
+            color = color.ifBlank { "#94a3b8" },
+            orderNum = orderNum
+        )
+    }
+
     suspend fun initDefaultsIfNeeded(db: AppDatabase = AppDatabase.getInstance()) = withContext(Dispatchers.IO) {
         initMutex.withLock {
             val accountDao = db.localAccountDao()
@@ -381,6 +450,115 @@ object SharedLedgerEngine {
             }
             txDao.deleteById(id)
             true
+        }
+    }
+
+    suspend fun updateTransaction(
+        txId: Long,
+        newAmount: Double,
+        newType: String,
+        newCategory: String,
+        newDate: String,
+        newNote: String,
+        newAccountId: Int?,
+        newToAccountId: Int? = null,
+        db: AppDatabase = AppDatabase.getInstance()
+    ): Boolean = withContext(Dispatchers.IO) {
+        writeMutex.withLock {
+            val txDao = db.localTransactionDao()
+            val existing = txDao.getById(txId) ?: return@withLock false
+            val normalizedType = newType.trim().lowercase().ifBlank { existing.type }
+            val effectiveToAccountId = when (normalizedType) {
+                "transfer", "savings" -> newToAccountId ?: if (existing.type == normalizedType) existing.toAccountId else null
+                else -> null
+            }
+            val roundedAmount = if (newAmount.isFinite()) roundCents(newAmount) else existing.amount
+            val cleanCat = cleanCategoryName(newCategory)
+            val netDeltas = computeUpdateAccountDeltas(
+                oldTx = existing,
+                newType = normalizedType,
+                newAmount = roundedAmount,
+                newAccountId = newAccountId,
+                newToAccountId = effectiveToAccountId
+            )
+            val updatedTx = existing.copy(
+                amount = roundedAmount,
+                type = normalizedType,
+                category = cleanCat,
+                date = newDate.trim().ifBlank { existing.date },
+                note = newNote,
+                accountId = newAccountId,
+                toAccountId = effectiveToAccountId,
+                updatedAt = Clock.System.now().toEpochMilliseconds()
+            )
+            txDao.update(updatedTx)
+            val accountDao = db.localAccountDao()
+            for ((accId, delta) in netDeltas) {
+                accountDao.updateBalance(accId, delta)
+            }
+            true
+        }
+    }
+
+    suspend fun createAccount(
+        name: String,
+        type: String,
+        balance: Double,
+        creditLimit: Double = 0.0,
+        db: AppDatabase = AppDatabase.getInstance()
+    ): LocalAccount = withContext(Dispatchers.IO) {
+        writeMutex.withLock {
+            val accountDao = db.localAccountDao()
+            val nextOrder = (accountDao.getAll().maxOfOrNull { it.orderNum } ?: 0) + 1
+            val account = buildNewAccount(
+                name = name,
+                type = type,
+                balance = balance,
+                creditLimit = creditLimit,
+                orderNum = nextOrder
+            )
+            val insertedId = accountDao.insert(account).toInt()
+            account.copy(id = insertedId)
+        }
+    }
+
+    suspend fun deleteAccount(
+        accountId: Int,
+        db: AppDatabase = AppDatabase.getInstance()
+    ) = withContext(Dispatchers.IO) {
+        writeMutex.withLock {
+            db.localAccountDao().deleteById(accountId)
+        }
+    }
+
+    suspend fun createCategory(
+        name: String,
+        type: String,
+        icon: String = "🏷️",
+        color: String = "#94a3b8",
+        db: AppDatabase = AppDatabase.getInstance()
+    ): LocalCategory = withContext(Dispatchers.IO) {
+        writeMutex.withLock {
+            val categoryDao = db.localCategoryDao()
+            val nextOrder = (categoryDao.getAll().maxOfOrNull { it.orderNum } ?: 0) + 1
+            val category = buildNewCategory(
+                name = name,
+                type = type,
+                icon = icon,
+                color = color,
+                orderNum = nextOrder
+            )
+            val insertedId = categoryDao.insert(category).toInt()
+            category.copy(id = insertedId)
+        }
+    }
+
+    suspend fun deleteCategory(
+        categoryId: Int,
+        db: AppDatabase = AppDatabase.getInstance()
+    ) = withContext(Dispatchers.IO) {
+        writeMutex.withLock {
+            db.localCategoryDao().deleteById(categoryId)
         }
     }
 
