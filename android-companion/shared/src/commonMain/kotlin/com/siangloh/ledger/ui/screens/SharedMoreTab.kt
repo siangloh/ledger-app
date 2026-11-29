@@ -2,6 +2,8 @@ package com.siangloh.ledger.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,22 +12,32 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.TableChart
@@ -36,14 +48,20 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,31 +73,46 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.siangloh.ledger.core.format.formatMoney
+import com.siangloh.ledger.core.format.todayDateString
 import com.siangloh.ledger.core.prefs.PlatformPrefs
+import com.siangloh.ledger.data.AppDatabase
+import com.siangloh.ledger.data.BackupPayload
 import com.siangloh.ledger.data.LedgerBackupCore
+import com.siangloh.ledger.data.RecurringBill
+import com.siangloh.ledger.data.RecurringBillStore
+import com.siangloh.ledger.data.SharedLedgerEngine
+import com.siangloh.ledger.data.entities.LocalCategory
 import com.siangloh.ledger.platform.LocaleStateHolder
 import com.siangloh.ledger.platform.PlatformBiometricAuth
 import com.siangloh.ledger.platform.PlatformCapabilities
 import com.siangloh.ledger.platform.openSystemShortcutsApp
+import com.siangloh.ledger.platform.pickPlatformTextFile
 import com.siangloh.ledger.platform.sharePlatformTextFile
 import com.siangloh.ledger.platform.showPlatformToast
 import com.siangloh.ledger.ui.components.SharedSegmentedTabs
 import com.siangloh.ledger.ui.i18n.LedgerUiStrings
 import com.siangloh.ledger.ui.i18n.SharedStrings
 import com.siangloh.ledger.ui.theme.Emerald50
+import com.siangloh.ledger.ui.theme.ExpenseRed
 import com.siangloh.ledger.ui.theme.IncomeGreen
 import com.siangloh.ledger.ui.theme.PrimaryTeal
 import com.siangloh.ledger.ui.theme.Slate100
 import com.siangloh.ledger.ui.theme.Slate200
+import com.siangloh.ledger.ui.theme.Slate400
 import com.siangloh.ledger.ui.theme.Slate50
 import com.siangloh.ledger.ui.theme.Slate500
 import com.siangloh.ledger.ui.theme.Slate600
 import com.siangloh.ledger.ui.theme.Slate700
 import com.siangloh.ledger.ui.theme.Slate900
 import com.siangloh.ledger.ui.theme.Teal50
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val SECURITY_PREFS_NAME = "ledger_security_prefs"
 private const val KEY_APP_LOCK_ENABLED = "app_lock_enabled"
@@ -112,6 +145,10 @@ fun SharedMoreTab(
 
     var isExporting by remember { mutableStateOf(false) }
     var exportDialog by remember { mutableStateOf<ExportDialogInfo?>(null) }
+    var pendingRestorePayload by remember { mutableStateOf<BackupPayload?>(null) }
+    var showRecurringDialog by remember { mutableStateOf(false) }
+    var showSplitBillDialog by remember { mutableStateOf(false) }
+    var showCategoriesDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -409,6 +446,113 @@ fun SharedMoreTab(
                         )
                     }
                 }
+
+                OutlinedButton(
+                    onClick = {
+                        if (isExporting) return@OutlinedButton
+                        pickPlatformTextFile { rawText ->
+                            if (rawText.isNullOrBlank()) return@pickPlatformTextFile
+                            try {
+                                val payload = LedgerBackupCore.parseBackupJson(rawText)
+                                pendingRestorePayload = payload
+                            } catch (e: Exception) {
+                                println("Parse backup failed: ${e.message}")
+                                showPlatformToast(s.restoreInvalidFile)
+                            }
+                        }
+                    },
+                    enabled = !isExporting,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, Slate200),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = Slate700
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("more_btn_restore")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Restore,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = s.restoreBackupButton,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+
+        // Smart Tools Card (Recurring Bills, Split Bill, Custom Categories)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = BorderStroke(1.dp, Slate200),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    SectionIconBadge(
+                        icon = Icons.Rounded.AutoAwesome,
+                        tint = PrimaryTeal,
+                        bg = Teal50
+                    )
+                    Column {
+                        Text(
+                            text = s.smartToolsTitle,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Slate900
+                        )
+                        Text(
+                            text = s.smartToolsSubtitle,
+                            fontSize = 12.sp,
+                            color = Slate500
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = Slate100)
+
+                SmartToolActionRow(
+                    icon = Icons.Rounded.Repeat,
+                    title = s.recurringBillsTitle,
+                    subtitle = s.recurringBillsSubtitle,
+                    testTag = "more_btn_recurring",
+                    onClick = { showRecurringDialog = true }
+                )
+
+                HorizontalDivider(color = Slate100)
+
+                SmartToolActionRow(
+                    icon = Icons.Rounded.Group,
+                    title = s.splitBillTitle,
+                    subtitle = s.splitBillSubtitle,
+                    testTag = "more_btn_split_bill",
+                    onClick = { showSplitBillDialog = true }
+                )
+
+                HorizontalDivider(color = Slate100)
+
+                SmartToolActionRow(
+                    icon = Icons.Rounded.Category,
+                    title = s.customCategoriesTitle,
+                    subtitle = s.customCategoriesSubtitle,
+                    testTag = "more_btn_categories",
+                    onClick = { showCategoriesDialog = true }
+                )
             }
         }
 
@@ -464,6 +608,616 @@ fun SharedMoreTab(
             }
         )
     }
+
+    val restorePayload = pendingRestorePayload
+    if (restorePayload != null) {
+        AlertDialog(
+            onDismissRequest = { pendingRestorePayload = null },
+            containerColor = Color.White,
+            title = {
+                Text(
+                    text = s.restoreConfirmTitle,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Slate900
+                )
+            },
+            text = {
+                Text(
+                    text = SharedStrings.format3(
+                        s.restoreConfirmBodyFmt,
+                        restorePayload.accounts.size,
+                        restorePayload.categories.size,
+                        restorePayload.transactions.size
+                    ),
+                    fontSize = 14.sp,
+                    color = Slate600
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val targetPayload = restorePayload
+                        pendingRestorePayload = null
+                        scope.launch {
+                            try {
+                                LedgerBackupCore.restoreToDatabase(payload = targetPayload)
+                                showPlatformToast(
+                                    SharedStrings.format1(
+                                        s.restoreSuccessFmt,
+                                        targetPayload.transactions.size
+                                    )
+                                )
+                                onDataChanged()
+                            } catch (e: Exception) {
+                                println("Restore backup failed: ${e.message}")
+                                showPlatformToast(s.restoreFailed)
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ExpenseRed,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text(s.restoreConfirmBtn, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRestorePayload = null }) {
+                    Text(s.cancel, color = Slate600)
+                }
+            }
+        )
+    }
+
+    if (showRecurringDialog) {
+        RecurringBillsDialog(
+            lang = currentLang,
+            s = s,
+            onDismiss = { showRecurringDialog = false }
+        )
+    }
+
+    if (showSplitBillDialog) {
+        SharedSplitBillDialog(
+            onDismiss = { showSplitBillDialog = false },
+            onLogMyShare = { amount, note ->
+                showSplitBillDialog = false
+                scope.launch {
+                    try {
+                        val defaultAccountId = withContext(Dispatchers.IO) {
+                            AppDatabase.getInstance().localAccountDao().getAll().firstOrNull()?.id
+                        }
+                        SharedLedgerEngine.recordTransaction(
+                            date = todayDateString(),
+                            type = "expense",
+                            category = "餐饮",
+                            amount = amount,
+                            note = note,
+                            accountId = defaultAccountId,
+                            source = "split_bill"
+                        )
+                        showPlatformToast(
+                            SharedStrings.format1(s.savedAmountFmt, formatMoney(amount))
+                        )
+                        onDataChanged()
+                    } catch (e: Exception) {
+                        println("Split bill record failed: ${e.message}")
+                        showPlatformToast(s.saveFailed)
+                    }
+                }
+            }
+        )
+    }
+
+    if (showCategoriesDialog) {
+        CustomCategoriesDialog(
+            lang = currentLang,
+            s = s,
+            onDismiss = { showCategoriesDialog = false },
+            onCategoriesChanged = onDataChanged
+        )
+    }
+}
+
+@Composable
+private fun SmartToolActionRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .testTag(testTag)
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(Slate100),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = PrimaryTeal,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Slate900
+            )
+            Text(
+                text = subtitle,
+                fontSize = 12.sp,
+                color = Slate500
+            )
+        }
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = Slate400,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun RecurringBillsDialog(
+    lang: String,
+    s: LedgerUiStrings,
+    onDismiss: () -> Unit
+) {
+    var bills by remember { mutableStateOf(RecurringBillStore.getAll()) }
+    var showAddForm by remember { mutableStateOf(false) }
+    var titleInput by remember { mutableStateOf("") }
+    var amountInput by remember { mutableStateOf("") }
+    var categoryInput by remember { mutableStateOf("账单") }
+    var dayInput by remember { mutableStateOf("1") }
+    val presetCategories = remember { listOf("账单", "餐饮", "交通", "娱乐", "购物", "其他") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = s.recurringBillsTitle,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Slate900
+                )
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Teal50,
+                    border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.25f)),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable { showAddForm = !showAddForm }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = null,
+                            tint = PrimaryTeal,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = s.addRecurringBillBtn,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = PrimaryTeal
+                        )
+                    }
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (showAddForm) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Slate50,
+                        border = BorderStroke(1.dp, Slate200),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = titleInput,
+                                onValueChange = { if (it.length <= 36) titleInput = it },
+                                label = { Text(s.billTitleLabel) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(10.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = PrimaryTeal,
+                                    unfocusedBorderColor = Slate200,
+                                    focusedLabelColor = PrimaryTeal
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = amountInput,
+                                    onValueChange = { amountInput = it },
+                                    label = { Text("${s.amountLabel} (RM)") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = PrimaryTeal,
+                                        unfocusedBorderColor = Slate200,
+                                        focusedLabelColor = PrimaryTeal
+                                    ),
+                                    modifier = Modifier.weight(1.2f)
+                                )
+                                OutlinedTextField(
+                                    value = dayInput,
+                                    onValueChange = { if (it.length <= 2) dayInput = it },
+                                    label = { Text(s.billDayLabel) },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = PrimaryTeal,
+                                        unfocusedBorderColor = Slate200,
+                                        focusedLabelColor = PrimaryTeal
+                                    ),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                presetCategories.forEach { cat ->
+                                    val selected = categoryInput == cat
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (selected) PrimaryTeal else Color.White,
+                                        border = BorderStroke(1.dp, if (selected) PrimaryTeal else Slate200),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .clickable { categoryInput = cat }
+                                    ) {
+                                        Text(
+                                            text = SharedStrings.localizeCategory(cat, lang),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (selected) Color.White else Slate600,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Button(
+                                onClick = {
+                                    val cleanTitle = titleInput.trim()
+                                    val amt = amountInput.trim().toDoubleOrNull()
+                                    val day = dayInput.trim().toIntOrNull()
+                                    if (cleanTitle.isBlank() || amt == null || amt <= 0.0 || day == null || day !in 1..31) {
+                                        showPlatformToast(s.enterValidBill)
+                                        return@Button
+                                    }
+                                    RecurringBillStore.upsert(
+                                        RecurringBill(
+                                            id = "",
+                                            title = cleanTitle,
+                                            amount = amt,
+                                            type = "expense",
+                                            category = categoryInput,
+                                            accountId = null,
+                                            dayOfMonth = day,
+                                            enabled = true
+                                        )
+                                    )
+                                    bills = RecurringBillStore.getAll()
+                                    titleInput = ""
+                                    amountInput = ""
+                                    dayInput = "1"
+                                    showAddForm = false
+                                    showPlatformToast(s.recurringSaved)
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PrimaryTeal,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(s.save, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+
+                if (bills.isEmpty()) {
+                    Text(
+                        text = s.recurringEmptyHint,
+                        fontSize = 13.sp,
+                        color = Slate500,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                } else {
+                    bills.forEach { bill ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Slate50,
+                            border = BorderStroke(1.dp, Slate200),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = bill.title,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Slate900
+                                    )
+                                    Text(
+                                        text = "${SharedStrings.localizeCategory(bill.category, lang)} · RM ${formatMoney(bill.amount)} · ${SharedStrings.format1(s.billDayFmt, bill.dayOfMonth)}",
+                                        fontSize = 11.sp,
+                                        color = Slate500
+                                    )
+                                }
+                                Switch(
+                                    checked = bill.enabled,
+                                    onCheckedChange = { checked ->
+                                        RecurringBillStore.toggleEnabled(bill.id, checked)
+                                        bills = RecurringBillStore.getAll()
+                                    },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color.White,
+                                        checkedTrackColor = PrimaryTeal,
+                                        uncheckedThumbColor = Color.White,
+                                        uncheckedTrackColor = Slate200,
+                                        uncheckedBorderColor = Slate200
+                                    )
+                                )
+                                IconButton(
+                                    onClick = {
+                                        RecurringBillStore.delete(bill.id)
+                                        bills = RecurringBillStore.getAll()
+                                        showPlatformToast(s.recurringDeleted)
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = s.delete,
+                                        tint = Slate400,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PrimaryTeal,
+                    contentColor = Color.White
+                )
+            ) {
+                Text(s.done, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    )
+}
+
+@Composable
+private fun CustomCategoriesDialog(
+    lang: String,
+    s: LedgerUiStrings,
+    onDismiss: () -> Unit,
+    onCategoriesChanged: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var selectedTypeIndex by remember { mutableIntStateOf(0) }
+    val selectedType = if (selectedTypeIndex == 0) "expense" else "income"
+    var categories by remember { mutableStateOf<List<LocalCategory>>(emptyList()) }
+    var newCategoryName by remember { mutableStateOf("") }
+
+    suspend fun reloadCategories() {
+        categories = withContext(Dispatchers.IO) {
+            AppDatabase.getInstance().localCategoryDao().getAll()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        reloadCategories()
+    }
+
+    val filtered = remember(categories, selectedType) {
+        categories.filter { it.type == selectedType }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        title = {
+            Text(
+                text = s.customCategoriesTitle,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = Slate900
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SharedSegmentedTabs(
+                    options = listOf(s.expense, s.income),
+                    selectedIndex = selectedTypeIndex,
+                    onSelect = { selectedTypeIndex = it },
+                    itemTestTagPrefix = "cat_type"
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = newCategoryName,
+                        onValueChange = { if (it.length <= 24) newCategoryName = it },
+                        label = { Text(s.categoryNameLabel) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PrimaryTeal,
+                            unfocusedBorderColor = Slate200,
+                            focusedLabelColor = PrimaryTeal
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = {
+                            val clean = newCategoryName.trim()
+                            if (clean.isBlank()) {
+                                showPlatformToast(s.enterCategoryName)
+                                return@Button
+                            }
+                            scope.launch {
+                                try {
+                                    SharedLedgerEngine.createCategory(
+                                        name = clean,
+                                        type = selectedType
+                                    )
+                                    newCategoryName = ""
+                                    reloadCategories()
+                                    showPlatformToast(s.categoryAdded)
+                                    onCategoriesChanged()
+                                } catch (e: Exception) {
+                                    println("Create category failed: ${e.message}")
+                                    showPlatformToast(s.saveFailed)
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PrimaryTeal,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text(s.addCategoryBtn, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+
+                filtered.forEach { cat ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Slate50,
+                        border = BorderStroke(1.dp, Slate200),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = SharedStrings.localizeCategory(cat.name, lang),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Slate900
+                            )
+                            if (filtered.size > 1) {
+                                IconButton(
+                                    onClick = {
+                                        scope.launch {
+                                            try {
+                                                SharedLedgerEngine.deleteCategory(cat.id)
+                                                reloadCategories()
+                                                showPlatformToast(s.categoryDeleted)
+                                                onCategoriesChanged()
+                                            } catch (e: Exception) {
+                                                println("Delete category failed: ${e.message}")
+                                                showPlatformToast(s.saveFailed)
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = s.delete,
+                                        tint = Slate400,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PrimaryTeal,
+                    contentColor = Color.White
+                )
+            ) {
+                Text(s.done, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    )
 }
 
 @Composable

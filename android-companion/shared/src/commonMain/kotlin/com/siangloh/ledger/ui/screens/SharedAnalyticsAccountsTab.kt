@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PieChart
@@ -77,6 +80,8 @@ import com.siangloh.ledger.core.format.currentMonthString
 import com.siangloh.ledger.core.format.formatMoney
 import com.siangloh.ledger.core.format.shiftMonth
 import com.siangloh.ledger.data.AppDatabase
+import com.siangloh.ledger.data.BudgetLevel
+import com.siangloh.ledger.data.BudgetStore
 import com.siangloh.ledger.data.SharedAccountItem
 import com.siangloh.ledger.data.SharedAccountsSummary
 import com.siangloh.ledger.data.SharedLedgerEngine
@@ -160,9 +165,19 @@ fun SharedAnalyticsAccountsTab(
     var stats by remember { mutableStateOf<SharedOverviewStats?>(null) }
     var monthTxs by remember { mutableStateOf<List<LocalTransaction>>(emptyList()) }
     var accountsSummary by remember { mutableStateOf<SharedAccountsSummary?>(null) }
+    var categoryBudgets by remember { mutableStateOf<Map<String, Double>>(BudgetStore.getCategoryBudgets()) }
 
     var editingAccount by remember { mutableStateOf<LocalAccount?>(null) }
     var editBalanceText by remember { mutableStateOf("") }
+    var pendingDeleteAccount by remember { mutableStateOf<LocalAccount?>(null) }
+
+    var showAddAccountDialog by remember { mutableStateOf(false) }
+    var newAccountName by remember { mutableStateOf("") }
+    var newAccountType by remember { mutableStateOf("cash") }
+    var newAccountBalance by remember { mutableStateOf("") }
+
+    var editingBudgetCategory by remember { mutableStateOf<String?>(null) }
+    var categoryBudgetInput by remember { mutableStateOf("") }
 
     LaunchedEffect(selectedMonth, dataRevision) {
         try {
@@ -171,6 +186,7 @@ fun SharedAnalyticsAccountsTab(
             stats = SharedLedgerEngine.getOverviewStats(selectedMonth, db)
             monthTxs = db.localTransactionDao().getByMonth("$selectedMonth%")
             accountsSummary = SharedLedgerEngine.getAccountsSummary(selectedMonth, db)
+            categoryBudgets = BudgetStore.getCategoryBudgets()
         } catch (e: CancellationException) {
             throw e
         } catch (err: Throwable) {
@@ -211,6 +227,16 @@ fun SharedAnalyticsAccountsTab(
                 },
                 stats = stats,
                 monthTransactions = monthTxs,
+                categoryBudgets = categoryBudgets,
+                onTapCategory = { cat ->
+                    editingBudgetCategory = cat
+                    val existing = categoryBudgets[cat] ?: 0.0
+                    categoryBudgetInput = if (existing > 0.0) {
+                        formatMoney(existing, decimals = 2, grouping = false)
+                    } else {
+                        ""
+                    }
+                },
                 lang = currentLang,
                 s = s
             )
@@ -219,6 +245,12 @@ fun SharedAnalyticsAccountsTab(
                 summary = accountsSummary,
                 hideBalances = hideBalances,
                 onToggleHide = { hideBalances = !hideBalances },
+                onTapAddAccount = {
+                    newAccountName = ""
+                    newAccountType = "cash"
+                    newAccountBalance = ""
+                    showAddAccountDialog = true
+                },
                 onTapAccount = { acc ->
                     editingAccount = acc
                     editBalanceText = formatMoney(acc.balance, decimals = 2, grouping = false)
@@ -275,6 +307,31 @@ fun SharedAnalyticsAccountsTab(
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    TextButton(
+                        onClick = {
+                            val totalAccounts = accountsSummary?.items?.size ?: 0
+                            if (totalAccounts <= 1) {
+                                showPlatformToast(s.cannotDeleteLastAccount)
+                            } else {
+                                editingAccount = null
+                                pendingDeleteAccount = targetAccount
+                            }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = null,
+                            tint = ExpenseRed,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = s.delete,
+                            color = ExpenseRed,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -315,7 +372,282 @@ fun SharedAnalyticsAccountsTab(
             }
         )
     }
+
+    val accToDelete = pendingDeleteAccount
+    if (accToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { pendingDeleteAccount = null },
+            containerColor = Color.White,
+            title = {
+                Text(
+                    text = s.delete,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Slate900
+                )
+            },
+            text = {
+                Text(
+                    text = SharedStrings.format1(
+                        s.deleteAccountConfirmFmt,
+                        SharedStrings.localizeAccountName(accToDelete.name, currentLang)
+                    ),
+                    fontSize = 14.sp,
+                    color = Slate600
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val totalAccounts = accountsSummary?.items?.size ?: 0
+                        if (totalAccounts <= 1) {
+                            pendingDeleteAccount = null
+                            showPlatformToast(s.cannotDeleteLastAccount)
+                            return@Button
+                        }
+                        val targetId = accToDelete.id
+                        pendingDeleteAccount = null
+                        scope.launch {
+                            try {
+                                SharedLedgerEngine.deleteAccount(targetId)
+                                showPlatformToast(s.accountDeleted)
+                                onDataChanged()
+                            } catch (e: Exception) {
+                                println("Delete account failed: ${e.message}")
+                                showPlatformToast(s.balanceUpdateFailed)
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ExpenseRed,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(s.delete, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteAccount = null }) {
+                    Text(s.cancel, color = Slate600)
+                }
+            }
+        )
+    }
+
+    if (showAddAccountDialog) {
+        val accountTypeOptions = listOf(
+            "cash" to s.groupCash,
+            "savings" to s.groupBank,
+            "e_wallet" to s.groupEWallet,
+            "credit_card" to s.groupCreditCard
+        )
+        AlertDialog(
+            onDismissRequest = { showAddAccountDialog = false },
+            containerColor = Color.White,
+            title = {
+                Text(
+                    text = s.addAccountTitle,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Slate900
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = newAccountName,
+                        onValueChange = { if (it.length <= 32) newAccountName = it },
+                        label = { Text(s.accountNameLabel) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PrimaryTeal,
+                            unfocusedBorderColor = Slate200,
+                            focusedLabelColor = PrimaryTeal
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = s.accountTypeLabel,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Slate600
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        accountTypeOptions.forEach { (typeKey, label) ->
+                            val selected = newAccountType == typeKey
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (selected) PrimaryTeal else Color.White,
+                                border = BorderStroke(1.dp, if (selected) PrimaryTeal else Slate200),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable { newAccountType = typeKey }
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (selected) Color.White else Slate600,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = newAccountBalance,
+                        onValueChange = { newAccountBalance = it },
+                        label = { Text(s.initialBalanceLabel) },
+                        placeholder = { Text("0.00", color = Slate400) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PrimaryTeal,
+                            unfocusedBorderColor = Slate200,
+                            focusedLabelColor = PrimaryTeal
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val trimmedName = newAccountName.trim()
+                        if (trimmedName.isBlank()) {
+                            showPlatformToast(s.enterAccountName)
+                            return@Button
+                        }
+                        val parsedBalance = if (newAccountBalance.isBlank()) {
+                            0.0
+                        } else {
+                            newAccountBalance.trim().toDoubleOrNull() ?: run {
+                                showPlatformToast(s.enterValidNumber)
+                                return@Button
+                            }
+                        }
+                        showAddAccountDialog = false
+                        scope.launch {
+                            try {
+                                SharedLedgerEngine.createAccount(
+                                    name = trimmedName,
+                                    type = newAccountType,
+                                    balance = parsedBalance
+                                )
+                                showPlatformToast(s.accountCreated)
+                                onDataChanged()
+                            } catch (e: Exception) {
+                                println("Create account failed: ${e.message}")
+                                showPlatformToast(s.saveFailed)
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PrimaryTeal,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(s.save, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddAccountDialog = false }) {
+                    Text(s.cancel, color = Slate600)
+                }
+            }
+        )
+    }
+
+    val budgetCat = editingBudgetCategory
+    if (budgetCat != null) {
+        val displayCat = SharedStrings.localizeCategory(budgetCat, currentLang)
+        val existingLimit = categoryBudgets[budgetCat] ?: 0.0
+        AlertDialog(
+            onDismissRequest = { editingBudgetCategory = null },
+            containerColor = Color.White,
+            title = {
+                Text(
+                    text = SharedStrings.format1(s.categoryBudgetTitleFmt, displayCat),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Slate900
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = categoryBudgetInput,
+                        onValueChange = { categoryBudgetInput = it },
+                        label = { Text(s.budgetLimitLabel) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PrimaryTeal,
+                            unfocusedBorderColor = Slate200,
+                            focusedLabelColor = PrimaryTeal
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (existingLimit > 0.0) {
+                        TextButton(
+                            onClick = {
+                                BudgetStore.removeCategoryBudget(budgetCat)
+                                categoryBudgets = BudgetStore.getCategoryBudgets()
+                                editingBudgetCategory = null
+                                showPlatformToast(s.budgetCleared)
+                            }
+                        ) {
+                            Text(
+                                text = s.clearBudget,
+                                color = ExpenseRed,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val parsed = categoryBudgetInput.trim().toDoubleOrNull()
+                        if (parsed == null || parsed <= 0.0) {
+                            showPlatformToast(s.enterAmountGtZero)
+                            return@Button
+                        }
+                        BudgetStore.setCategoryBudget(budgetCat, parsed)
+                        categoryBudgets = BudgetStore.getCategoryBudgets()
+                        editingBudgetCategory = null
+                        showPlatformToast(s.budgetUpdated)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PrimaryTeal,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(s.save, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingBudgetCategory = null }) {
+                    Text(s.cancel, color = Slate600)
+                }
+            }
+        )
+    }
 }
+
+private val CategoryBudgetAmber = Color(0xFFF59E0B)
 
 @Composable
 private fun CashflowSection(
@@ -325,6 +657,8 @@ private fun CashflowSection(
     onNextMonth: () -> Unit,
     stats: SharedOverviewStats?,
     monthTransactions: List<LocalTransaction>,
+    categoryBudgets: Map<String, Double>,
+    onTapCategory: (String) -> Unit,
     lang: String,
     s: LedgerUiStrings
 ) {
@@ -439,12 +773,25 @@ private fun CashflowSection(
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                text = s.expenseBreakdown,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = Slate900
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = s.expenseBreakdown,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Slate900
+                )
+                if (slices.isNotEmpty()) {
+                    Text(
+                        text = s.tapToSetBudget,
+                        fontSize = 11.sp,
+                        color = Slate400
+                    )
+                }
+            }
 
             if (slices.isEmpty()) {
                 Column(
@@ -519,8 +866,29 @@ private fun CashflowSection(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     slices.forEach { slice ->
                         val pct = (slice.ratio * 100f).roundToInt()
+                        val catLimit = categoryBudgets[slice.category] ?: 0.0
+                        val catBudgetProgress = if (catLimit > 0.0) {
+                            BudgetStore.evaluateBudget(slice.amount, catLimit)
+                        } else {
+                            null
+                        }
+                        val barColor = when (catBudgetProgress?.level) {
+                            BudgetLevel.EXCEEDED -> ExpenseRed
+                            BudgetLevel.WARNING -> CategoryBudgetAmber
+                            BudgetLevel.OK -> PrimaryTeal
+                            null -> slice.color
+                        }
+                        val barRatio = if (catBudgetProgress != null) {
+                            catBudgetProgress.ratio.toFloat().coerceIn(0.02f, 1f)
+                        } else {
+                            slice.ratio.coerceAtLeast(0.02f)
+                        }
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onTapCategory(slice.category) }
+                                .padding(vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
@@ -564,10 +932,14 @@ private fun CashflowSection(
                                         )
                                     }
                                     Text(
-                                        text = "RM ${formatMoney(slice.amount)}",
+                                        text = if (catLimit > 0.0) {
+                                            "RM ${formatMoney(slice.amount)} / RM ${formatMoney(catLimit, decimals = 0)}"
+                                        } else {
+                                            "RM ${formatMoney(slice.amount)}"
+                                        },
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Slate900,
+                                        color = if (catBudgetProgress?.level == BudgetLevel.EXCEEDED) ExpenseRed else Slate900,
                                         style = TextStyle(fontFeatureSettings = "tnum")
                                     )
                                 }
@@ -580,10 +952,10 @@ private fun CashflowSection(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .fillMaxWidth(slice.ratio.coerceAtLeast(0.02f))
+                                            .fillMaxWidth(barRatio)
                                             .height(6.dp)
                                             .clip(RoundedCornerShape(4.dp))
-                                            .background(slice.color)
+                                            .background(barColor)
                                     )
                                 }
                             }
@@ -633,6 +1005,7 @@ private fun AccountsSection(
     summary: SharedAccountsSummary?,
     hideBalances: Boolean,
     onToggleHide: () -> Unit,
+    onTapAddAccount: () -> Unit,
     onTapAccount: (LocalAccount) -> Unit,
     lang: String,
     s: LedgerUiStrings
@@ -667,18 +1040,51 @@ private fun AccountsSection(
                     fontWeight = FontWeight.SemiBold,
                     color = Slate500
                 )
-                IconButton(
-                    onClick = onToggleHide,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .testTag("accounts_toggle_hide")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = if (hideBalances) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                        contentDescription = null,
-                        tint = Slate500,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Teal50,
+                        border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.25f)),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable(onClick = onTapAddAccount)
+                            .testTag("accounts_btn_add")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = null,
+                                tint = PrimaryTeal,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = s.addAccountBtn,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = PrimaryTeal
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = onToggleHide,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .testTag("accounts_toggle_hide")
+                    ) {
+                        Icon(
+                            imageVector = if (hideBalances) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                            contentDescription = null,
+                            tint = Slate500,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
 
@@ -730,12 +1136,13 @@ private fun AccountsSection(
         }
     }
 
-    val knownKeys = setOf("e_wallet", "savings", "credit_card", "cash")
+    val knownKeys = setOf("e_wallet", "ewallet", "savings", "bank", "credit_card", "cash")
     AccountGroups.forEach { group ->
-        val groupItems = if (group.typeKey == "other") {
-            items.filter { it.account.type !in knownKeys }
-        } else {
-            items.filter { it.account.type == group.typeKey }
+        val groupItems = when (group.typeKey) {
+            "other" -> items.filter { it.account.type !in knownKeys }
+            "e_wallet" -> items.filter { it.account.type == "e_wallet" || it.account.type == "ewallet" }
+            "savings" -> items.filter { it.account.type == "savings" || it.account.type == "bank" }
+            else -> items.filter { it.account.type == group.typeKey }
         }
         val groupLabel = when (group.typeKey) {
             "e_wallet" -> s.groupEWallet

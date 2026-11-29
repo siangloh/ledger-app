@@ -54,7 +54,8 @@ object RecurringBillStore {
                 )
             }
             result
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            println("RecurringBillStore: failed to parse recurring bills: ${e.message}")
             emptyList()
         }
     }

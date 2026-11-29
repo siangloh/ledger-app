@@ -60,12 +60,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.siangloh.ledger.core.format.todayDateString
 import com.siangloh.ledger.core.prefs.PlatformPrefs
+import com.siangloh.ledger.data.RecurringBillStore
 import com.siangloh.ledger.data.SharedLedgerEngine
 import com.siangloh.ledger.platform.LocaleStateHolder
 import com.siangloh.ledger.platform.PlatformToastBus
 import com.siangloh.ledger.platform.showPlatformToast
 import com.siangloh.ledger.ui.components.SharedAppLockOverlay
+import com.siangloh.ledger.ui.i18n.SharedStrings
 import com.siangloh.ledger.ui.screens.SharedAddTab
 import com.siangloh.ledger.ui.screens.SharedAnalyticsAccountsTab
 import com.siangloh.ledger.ui.screens.SharedMoreTab
@@ -123,10 +126,17 @@ fun LedgerSharedApp(runUiSmokeTest: Boolean = false) {
         val snackbarHostState = remember { SnackbarHostState() }
 
         LaunchedEffect(Unit) {
-            runCatching {
+            val posted = runCatching {
                 SharedLedgerEngine.initDefaultsIfNeeded()
-            }
+                RecurringBillStore.processDueBills(todayDateString())
+            }.onFailure {
+                println("LedgerSharedApp startup init/recurring failed: ${it.message}")
+            }.getOrDefault(0)
             dataRevision++
+            if (posted > 0) {
+                val strings = SharedStrings.forLanguage(LocaleStateHolder.language.value)
+                showPlatformToast(SharedStrings.format1(strings.recurringAutoPostedFmt, posted))
+            }
         }
 
         if (runUiSmokeTest) {

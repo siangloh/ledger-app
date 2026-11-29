@@ -2,6 +2,7 @@ package com.siangloh.ledger.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,14 +19,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,30 +40,38 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.siangloh.ledger.core.format.currentMonthString
 import com.siangloh.ledger.core.format.formatMoney
 import com.siangloh.ledger.core.format.shiftMonth
+import com.siangloh.ledger.data.BudgetLevel
+import com.siangloh.ledger.data.BudgetStore
 import com.siangloh.ledger.data.SharedAccountsSummary
 import com.siangloh.ledger.data.SharedLedgerEngine
 import com.siangloh.ledger.data.SharedOverviewStats
 import com.siangloh.ledger.data.entities.LocalTransaction
 import com.siangloh.ledger.platform.LocaleStateHolder
+import com.siangloh.ledger.platform.showPlatformToast
 import com.siangloh.ledger.ui.components.SharedCategoryBadge
 import com.siangloh.ledger.ui.components.SharedMonthSwitcher
 import com.siangloh.ledger.ui.i18n.LedgerUiStrings
 import com.siangloh.ledger.ui.i18n.SharedStrings
 import kotlinx.coroutines.CancellationException
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import com.siangloh.ledger.ui.theme.ExpenseRed
 import com.siangloh.ledger.ui.theme.IncomeGreen
 import com.siangloh.ledger.ui.theme.PrimaryTeal
@@ -103,6 +118,10 @@ fun SharedOverviewTab(
         )
     }
 
+    var monthlyBudget by remember { mutableDoubleStateOf(BudgetStore.getMonthlyBudget()) }
+    var showBudgetDialog by remember { mutableStateOf(false) }
+    var budgetInputText by remember { mutableStateOf("") }
+
     LaunchedEffect(selectedMonth, dataRevision) {
         try {
             SharedLedgerEngine.initDefaultsIfNeeded()
@@ -110,6 +129,7 @@ fun SharedOverviewTab(
             val loadedAccounts = SharedLedgerEngine.getAccountsSummary(selectedMonth)
             overviewStats = loadedStats
             accountsSummary = loadedAccounts
+            monthlyBudget = BudgetStore.getMonthlyBudget()
         } catch (e: CancellationException) {
             throw e
         } catch (err: Throwable) {
@@ -184,6 +204,22 @@ fun SharedOverviewTab(
 
         item {
             OverviewHeroCard(stats = overviewStats, s = s)
+        }
+
+        item {
+            OverviewMonthlyBudgetCard(
+                monthExpense = overviewStats.expense,
+                monthlyBudget = monthlyBudget,
+                s = s,
+                onEditClick = {
+                    budgetInputText = if (monthlyBudget > 0.0) {
+                        formatMoney(monthlyBudget, decimals = 2, grouping = false)
+                    } else {
+                        ""
+                    }
+                    showBudgetDialog = true
+                }
+            )
         }
 
         item {
@@ -311,6 +347,243 @@ fun SharedOverviewTab(
 
         item {
             Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+
+    if (showBudgetDialog) {
+        AlertDialog(
+            onDismissRequest = { showBudgetDialog = false },
+            containerColor = Color.White,
+            title = {
+                Text(
+                    text = s.editBudgetTitle,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Slate900
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = budgetInputText,
+                        onValueChange = { budgetInputText = it },
+                        label = { Text(s.budgetLimitLabel) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PrimaryTeal,
+                            unfocusedBorderColor = Slate200,
+                            focusedLabelColor = PrimaryTeal
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (monthlyBudget > 0.0) {
+                        TextButton(
+                            onClick = {
+                                BudgetStore.setMonthlyBudget(0.0)
+                                monthlyBudget = 0.0
+                                showBudgetDialog = false
+                                showPlatformToast(s.budgetCleared)
+                            }
+                        ) {
+                            Text(
+                                text = s.clearBudget,
+                                color = ExpenseRed,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val parsed = budgetInputText.trim().toDoubleOrNull()
+                        if (parsed == null || parsed <= 0.0) {
+                            showPlatformToast(s.enterAmountGtZero)
+                            return@Button
+                        }
+                        BudgetStore.setMonthlyBudget(parsed)
+                        monthlyBudget = BudgetStore.getMonthlyBudget()
+                        showBudgetDialog = false
+                        showPlatformToast(s.budgetUpdated)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PrimaryTeal,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(s.save, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBudgetDialog = false }) {
+                    Text(s.cancel, color = Slate600)
+                }
+            }
+        )
+    }
+}
+
+private val BudgetAmber = Color(0xFFF59E0B)
+
+@Composable
+private fun OverviewMonthlyBudgetCard(
+    monthExpense: Double,
+    monthlyBudget: Double,
+    s: LedgerUiStrings,
+    onEditClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onEditClick)
+            .testTag("overview_budget_card"),
+        shape = RoundedCornerShape(18.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Slate200)
+    ) {
+        if (monthlyBudget <= 0.0) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Teal50),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Savings,
+                            contentDescription = null,
+                            tint = PrimaryTeal,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Text(
+                        text = s.monthlyBudgetTitle,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Slate900
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Teal50,
+                    border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.25f))
+                ) {
+                    Text(
+                        text = s.setMonthlyBudgetBtn,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = PrimaryTeal,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        } else {
+            val progress = remember(monthExpense, monthlyBudget) {
+                BudgetStore.evaluateBudget(monthExpense, monthlyBudget)
+            }
+            val barColor = when (progress.level) {
+                BudgetLevel.EXCEEDED -> ExpenseRed
+                BudgetLevel.WARNING -> BudgetAmber
+                BudgetLevel.OK -> PrimaryTeal
+            }
+            val statusText = if (progress.remaining >= 0.0) {
+                SharedStrings.format1(s.budgetRemainingFmt, formatMoney(progress.remaining))
+            } else {
+                SharedStrings.format1(s.budgetOverspentFmt, formatMoney(abs(progress.remaining)))
+            }
+            val pct = (progress.ratio * 100.0).roundToInt().coerceAtLeast(0)
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = s.monthlyBudgetTitle,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Slate900
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = null,
+                            tint = Slate400,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                    Text(
+                        text = statusText,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = barColor
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Slate100)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(progress.ratio.toFloat().coerceIn(0f, 1f))
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(barColor)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = SharedStrings.format2(
+                            s.budgetSpentOfFmt,
+                            formatMoney(progress.spent),
+                            formatMoney(progress.limit)
+                        ),
+                        fontSize = 12.sp,
+                        color = Slate500
+                    )
+                    Text(
+                        text = "$pct%",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = barColor
+                    )
+                }
+            }
         }
     }
 }

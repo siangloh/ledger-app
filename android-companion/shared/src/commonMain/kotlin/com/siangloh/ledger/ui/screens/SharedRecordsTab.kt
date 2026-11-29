@@ -2,7 +2,9 @@ package com.siangloh.ledger.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,10 +19,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Add
@@ -47,12 +51,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,6 +67,8 @@ import com.siangloh.ledger.core.format.formatMoney
 import com.siangloh.ledger.core.format.shiftMonth
 import com.siangloh.ledger.data.AppDatabase
 import com.siangloh.ledger.data.SharedLedgerEngine
+import com.siangloh.ledger.data.entities.LocalAccount
+import com.siangloh.ledger.data.entities.LocalCategory
 import com.siangloh.ledger.data.entities.LocalTransaction
 import com.siangloh.ledger.platform.LocaleStateHolder
 import com.siangloh.ledger.platform.showPlatformToast
@@ -99,16 +107,31 @@ fun SharedRecordsTab(
     var selectedFilterIndex by remember { mutableStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
     var monthTransactions by remember { mutableStateOf<List<LocalTransaction>>(emptyList()) }
+    var accounts by remember { mutableStateOf<List<LocalAccount>>(emptyList()) }
+    var categories by remember { mutableStateOf<List<LocalCategory>>(emptyList()) }
     var pendingDeleteTx by remember { mutableStateOf<LocalTransaction?>(null) }
+    var editingTx by remember { mutableStateOf<LocalTransaction?>(null) }
+    var editAmount by remember { mutableStateOf("") }
+    var editCategory by remember { mutableStateOf("") }
+    var editDate by remember { mutableStateOf("") }
+    var editAccountId by remember { mutableStateOf<Int?>(null) }
+    var editNote by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
 
     LaunchedEffect(selectedMonth, dataRevision) {
         try {
-            val loaded = withContext(Dispatchers.IO) {
-                AppDatabase.getInstance().localTransactionDao().getByMonth("$selectedMonth%")
+            val (loaded, loadedAccounts, loadedCategories) = withContext(Dispatchers.IO) {
+                val db = AppDatabase.getInstance()
+                Triple(
+                    db.localTransactionDao().getByMonth("$selectedMonth%"),
+                    db.localAccountDao().getAll(),
+                    db.localCategoryDao().getAll()
+                )
             }
             monthTransactions = loaded
+            accounts = loadedAccounts
+            categories = loadedCategories
         } catch (e: CancellationException) {
             throw e
         } catch (err: Throwable) {
@@ -347,11 +370,232 @@ fun SharedRecordsTab(
                         tx = tx,
                         lang = currentLang,
                         deleteLabel = s.deleteTransactionTitle,
+                        onClick = {
+                            editingTx = tx
+                            editAmount = formatMoney(tx.amount, decimals = 2, grouping = false)
+                            editCategory = SharedLedgerEngine.cleanCategoryName(tx.category)
+                            editDate = tx.date
+                            editAccountId = tx.accountId
+                            editNote = tx.note
+                        },
                         onRequestDelete = { pendingDeleteTx = tx }
                     )
                 }
             }
         }
+    }
+
+    val txToEdit = editingTx
+    if (txToEdit != null) {
+        val typeCategories = remember(categories, txToEdit.type) {
+            val matching = categories.filter { it.type == txToEdit.type }.map { it.name }
+            if (editCategory.isNotBlank() && editCategory !in matching) {
+                listOf(editCategory) + matching
+            } else {
+                matching
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { editingTx = null },
+            containerColor = Color.White,
+            title = {
+                Text(
+                    text = s.editTransactionTitle,
+                    fontWeight = FontWeight.Bold,
+                    color = Slate900
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = editAmount,
+                        onValueChange = { editAmount = it },
+                        label = { Text("${s.amountLabel} (RM)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PrimaryTeal,
+                            unfocusedBorderColor = Slate200,
+                            focusedLabelColor = PrimaryTeal
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    if (txToEdit.type != "transfer") {
+                        Text(
+                            text = s.categoryLabel,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Slate600
+                        )
+                        if (typeCategories.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                typeCategories.forEach { catName ->
+                                    val selected = editCategory == catName
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (selected) PrimaryTeal else Color.White,
+                                        border = BorderStroke(1.dp, if (selected) PrimaryTeal else Slate200),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .clickable { editCategory = catName }
+                                    ) {
+                                        Text(
+                                            text = SharedStrings.localizeCategory(catName, currentLang),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (selected) Color.White else Slate600,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            OutlinedTextField(
+                                value = editCategory,
+                                onValueChange = { editCategory = it },
+                                label = { Text(s.categoryLabel) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = PrimaryTeal,
+                                    unfocusedBorderColor = Slate200,
+                                    focusedLabelColor = PrimaryTeal
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = editDate,
+                        onValueChange = { editDate = it },
+                        label = { Text(s.dateLabel) },
+                        placeholder = { Text("YYYY-MM-DD", color = Slate400) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PrimaryTeal,
+                            unfocusedBorderColor = Slate200,
+                            focusedLabelColor = PrimaryTeal
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    if (accounts.isNotEmpty()) {
+                        Text(
+                            text = s.accountLabel,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Slate600
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            accounts.forEach { acc ->
+                                val selected = editAccountId == acc.id
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (selected) PrimaryTeal else Color.White,
+                                    border = BorderStroke(1.dp, if (selected) PrimaryTeal else Slate200),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable { editAccountId = acc.id }
+                                ) {
+                                    Text(
+                                        text = SharedStrings.localizeAccountName(acc.name, currentLang),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (selected) Color.White else Slate600,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = editNote,
+                        onValueChange = { editNote = it },
+                        label = { Text(s.noteLabel) },
+                        placeholder = { Text(s.notePlaceholder, color = Slate400) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PrimaryTeal,
+                            unfocusedBorderColor = Slate200,
+                            focusedLabelColor = PrimaryTeal
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val parsedAmount = editAmount.trim().toDoubleOrNull()
+                        if (parsedAmount == null || parsedAmount <= 0.0) {
+                            showPlatformToast(s.enterAmountGtZero)
+                            return@Button
+                        }
+                        val trimmedDate = editDate.trim()
+                        if (!Regex("""^\d{4}-\d{2}-\d{2}$""").matches(trimmedDate)) {
+                            showPlatformToast(s.invalidDateFormat)
+                            return@Button
+                        }
+                        val target = txToEdit
+                        editingTx = null
+                        scope.launch {
+                            try {
+                                val updated = SharedLedgerEngine.updateTransaction(
+                                    txId = target.id,
+                                    newAmount = parsedAmount,
+                                    newType = target.type,
+                                    newCategory = editCategory.ifBlank { target.category },
+                                    newDate = trimmedDate,
+                                    newNote = editNote.trim(),
+                                    newAccountId = editAccountId,
+                                    newToAccountId = target.toAccountId
+                                )
+                                if (updated) {
+                                    showPlatformToast(s.transactionUpdated)
+                                    onDataChanged()
+                                }
+                            } catch (e: Exception) {
+                                println("Update transaction failed: ${e.message}")
+                                showPlatformToast(s.saveFailed)
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PrimaryTeal,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(s.save, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingTx = null }) {
+                    Text(s.cancel, color = Slate600)
+                }
+            }
+        )
     }
 
     val txToDelete = pendingDeleteTx
@@ -416,6 +660,7 @@ private fun RecordTransactionCard(
     tx: LocalTransaction,
     lang: String,
     deleteLabel: String,
+    onClick: () -> Unit,
     onRequestDelete: () -> Unit
 ) {
     val cleanCategory = remember(tx.category) { SharedLedgerEngine.cleanCategoryName(tx.category) }
@@ -435,7 +680,10 @@ private fun RecordTransactionCard(
     val subtitle = if (tx.note.isNotBlank()) "${tx.note.trim()} · $dateLabel" else dateLabel
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         color = Color.White,
         border = BorderStroke(1.dp, Slate200)

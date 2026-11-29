@@ -117,7 +117,8 @@ object BudgetStore {
         if (raw.isNullOrEmpty()) return JSONObject()
         return try {
             JSONObject(raw)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            println("BudgetStore: failed to parse budget config: ${e.message}")
             JSONObject()
         }
     }
