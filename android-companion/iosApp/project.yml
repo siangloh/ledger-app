@@ -22,10 +22,19 @@ targets:
         NSCameraUsageDescription: "Scan receipts locally on your iPhone to split bills or log expenses."
         LSApplicationQueriesSchemes:
           - shortcuts
+        CFBundleURLTypes:
+          - CFBundleTypeRole: Editor
+            CFBundleURLName: com.siangloh.ledger
+            CFBundleURLSchemes:
+              - ledgerapp
+    dependencies:
+      - target: LedgerWidget
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.siangloh.ledger
         PRODUCT_NAME: LedgerApp
+        SWIFT_VERSION: "5.0"
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         FRAMEWORK_SEARCH_PATHS:
           - "$(inherited)"
@@ -41,6 +50,31 @@ targets:
         script: |
           cd "$SRCROOT/.."
           ./gradlew :shared:embedAndSignAppleFrameworkForXcode
+  LedgerWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: LedgerWidget
+    info:
+      path: LedgerWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Ledger Widget
+        CFBundleShortVersionString: "1.0.5"
+        CFBundleVersion: "6"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.siangloh.ledger.LedgerWidget
+        PRODUCT_NAME: LedgerWidget
+        SWIFT_VERSION: "5.0"
+        SKIP_INSTALL: YES
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+          - "@executable_path/../../Frameworks"
   iosAppUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -59,6 +93,7 @@ schemes:
     build:
       targets:
         iosApp: all
+        LedgerWidget: all
         iosAppUITests: [test]
     test:
       targets:
