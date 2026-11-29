@@ -31,6 +31,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
@@ -52,6 +53,7 @@ import com.siangloh.ledger.ui.QuickAddActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 
@@ -70,6 +72,31 @@ class MainActivity : AppCompatActivity() {
     private var pendingScannedReceiptText: String? = null
     private var isWebViewInitialized = false
     private var networkCallback: android.net.ConnectivityManager.NetworkCallback? = null
+    private var pendingFilePickerCallback: ((String?) -> Unit)? = null
+    private var registeredFilePickerLauncher: (((String?) -> Unit) -> Unit)? = null
+
+    private val openBackupDocumentLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        val callback = pendingFilePickerCallback
+        pendingFilePickerCallback = null
+        if (callback == null) return@registerForActivityResult
+        if (uri == null) {
+            callback(null)
+            return@registerForActivityResult
+        }
+        lifecycleScope.launch(Dispatchers.IO) {
+            val content = try {
+                contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to read selected backup document: ${e.message}", e)
+                null
+            }
+            withContext(Dispatchers.Main) {
+                callback(content)
+            }
+        }
+    }
 
     companion object {
         private const val TAG = "LedgerMainActivity"
@@ -92,6 +119,7 @@ class MainActivity : AppCompatActivity() {
         composeView = findViewById(R.id.composeView)
 
         initViews()
+        registerPlatformFilePicker()
         // 关键启动性能优化：默认进入原生 Jetpack Compose 界面，延迟初始化 Chromium WebView 引擎
         // 避免在冷启动主线程同步唤醒重量级 Webview 渲染内核，冷启动耗时立降 ~800-1000ms
         initComposeOverview()
@@ -114,6 +142,24 @@ class MainActivity : AppCompatActivity() {
             com.siangloh.ledger.data.LocalLedgerRepository.initDefaultsIfNeeded(this@MainActivity)
             com.siangloh.ledger.data.LocalDataStore.syncAllUserData(this@MainActivity, force = true)
         }
+    }
+
+    private fun registerPlatformFilePicker() {
+        val launcher: ((String?) -> Unit) -> Unit = { callback ->
+            runOnUiThread {
+                pendingFilePickerCallback?.invoke(null)
+                pendingFilePickerCallback = callback
+                try {
+                    openBackupDocumentLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to launch document picker: ${e.message}", e)
+                    pendingFilePickerCallback = null
+                    callback(null)
+                }
+            }
+        }
+        registeredFilePickerLauncher = launcher
+        com.siangloh.ledger.platform.androidFilePickerLauncher = launcher
     }
 
     private fun ensureWebViewInitialized() {
@@ -265,6 +311,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (com.siangloh.ledger.platform.androidFilePickerLauncher === registeredFilePickerLauncher) {
+            com.siangloh.ledger.platform.androidFilePickerLauncher = null
+        }
+        registeredFilePickerLauncher = null
+        pendingFilePickerCallback = null
         networkCallback?.let {
             try {
                 val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
