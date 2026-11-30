@@ -21,7 +21,10 @@ data class BackupPayload(
     val exportedAt: String,
     val accounts: List<LocalAccount>,
     val categories: List<LocalCategory>,
-    val transactions: List<LocalTransaction>
+    val transactions: List<LocalTransaction>,
+    val monthlyBudget: Double? = null,
+    val categoryBudgets: Map<String, Double>? = null,
+    val recurringBills: List<RecurringBill>? = null
 )
 
 data class BackupExportSummary(
@@ -45,8 +48,19 @@ object LedgerBackupCore {
         val accounts = db.localAccountDao().getAll()
         val categories = db.localCategoryDao().getAll()
         val transactions = db.localTransactionDao().getAll()
+        val monthlyBudget = BudgetStore.getMonthlyBudget()
+        val categoryBudgets = BudgetStore.getCategoryBudgets()
+        val recurringBills = RecurringBillStore.getAll()
         val exportedAt = currentIsoTimestamp()
-        val json = buildBackupJson(accounts, categories, transactions, exportedAt)
+        val json = buildBackupJson(
+            accounts = accounts,
+            categories = categories,
+            transactions = transactions,
+            exportedAt = exportedAt,
+            monthlyBudget = monthlyBudget,
+            categoryBudgets = categoryBudgets,
+            recurringBills = recurringBills
+        )
         BackupExportSummary(
             accountCount = accounts.size,
             categoryCount = categories.size,
@@ -89,13 +103,41 @@ object LedgerBackupCore {
                 }
             }
         }
+        if (payload.monthlyBudget != null && payload.categoryBudgets != null) {
+            BudgetStore.clear()
+            BudgetStore.setMonthlyBudget(payload.monthlyBudget)
+            payload.categoryBudgets.forEach { (category, limit) ->
+                BudgetStore.setCategoryBudget(category, limit)
+            }
+        } else if (payload.monthlyBudget != null) {
+            BudgetStore.setMonthlyBudget(payload.monthlyBudget)
+        } else if (payload.categoryBudgets != null) {
+            val preservedMonthly = BudgetStore.getMonthlyBudget()
+            BudgetStore.clear()
+            if (preservedMonthly > 0.0) {
+                BudgetStore.setMonthlyBudget(preservedMonthly)
+            }
+            payload.categoryBudgets.forEach { (category, limit) ->
+                BudgetStore.setCategoryBudget(category, limit)
+            }
+        }
+        if (payload.recurringBills != null) {
+            RecurringBillStore.clear()
+            payload.recurringBills.forEach { bill ->
+                RecurringBillStore.upsert(bill)
+            }
+        }
+        SharedLedgerEngine.notifyDataChanged()
     }
 
     fun buildBackupJson(
         accounts: List<LocalAccount>,
         categories: List<LocalCategory>,
         transactions: List<LocalTransaction>,
-        exportedAt: String
+        exportedAt: String,
+        monthlyBudget: Double = 0.0,
+        categoryBudgets: Map<String, Double> = emptyMap(),
+        recurringBills: List<RecurringBill> = emptyList()
     ): String {
         val root = JSONObject()
         root.put("schema_version", CURRENT_SCHEMA_VERSION)
@@ -150,6 +192,34 @@ object LedgerBackupCore {
         }
         root.put("transactions", txArray)
 
+        val safeMonthlyBudget = if (monthlyBudget.isFinite() && monthlyBudget > 0.0) monthlyBudget else 0.0
+        root.put("monthly_budget", safeMonthlyBudget)
+
+        val catBudgetObj = JSONObject()
+        for ((cat, limit) in categoryBudgets) {
+            val trimmedCat = cat.trim()
+            if (trimmedCat.isNotBlank() && limit.isFinite() && limit > 0.0) {
+                catBudgetObj.put(trimmedCat, limit)
+            }
+        }
+        root.put("category_budgets", catBudgetObj)
+
+        val billArray = JSONArray()
+        for (bill in recurringBills) {
+            billArray.put(JSONObject().apply {
+                put("id", bill.id)
+                put("title", bill.title)
+                put("amount", if (bill.amount.isFinite() && bill.amount > 0.0) bill.amount else 0.0)
+                put("type", bill.type)
+                put("category", bill.category)
+                put("accountId", bill.accountId?.takeIf { it > 0 } ?: JSONObject.NULL_VALUE)
+                put("dayOfMonth", bill.dayOfMonth)
+                put("enabled", bill.enabled)
+                put("lastPostedMonth", bill.lastPostedMonth)
+            })
+        }
+        root.put("recurring_bills", billArray)
+
         return root.toString(2)
     }
 
@@ -159,8 +229,8 @@ object LedgerBackupCore {
         }
         val root = JSONObject(rawJson)
         val version = root.optInt("schema_version", -1)
-        if (version < 1 || !root.has("transactions") || !root.has("accounts")) {
-            throw IllegalArgumentException("Invalid ledger backup format")
+        if (version < 1 || version > CURRENT_SCHEMA_VERSION || !root.has("transactions") || !root.has("accounts")) {
+            throw IllegalArgumentException("Invalid or unsupported ledger backup format")
         }
 
         val accounts = mutableListOf<LocalAccount>()
@@ -172,8 +242,8 @@ object LedgerBackupCore {
                     id = o.optInt("id", 0),
                     name = o.optString("name", ""),
                     type = o.optString("type", "cash"),
-                    balance = o.optDouble("balance", 0.0),
-                    creditLimit = o.optDouble("creditLimit", 0.0),
+                    balance = requireFiniteDouble(o, "balance", 0.0),
+                    creditLimit = requireFiniteDouble(o, "creditLimit", 0.0),
                     currency = o.optString("currency", "RM"),
                     orderNum = o.optInt("orderNum", i)
                 )
@@ -210,11 +280,11 @@ object LedgerBackupCore {
                     time = o.optString("time", ""),
                     type = o.optString("type", "expense"),
                     category = o.optString("category", ""),
-                    amount = o.optDouble("amount", 0.0),
+                    amount = requireFiniteDouble(o, "amount", 0.0),
                     note = o.optString("note", ""),
                     tags = o.optString("tags", ""),
-                    accountId = if (o.isNull("accountId")) null else o.optInt("accountId"),
-                    toAccountId = if (o.isNull("toAccountId")) null else o.optInt("toAccountId"),
+                    accountId = if (o.isNull("accountId")) null else o.optInt("accountId", -1).takeIf { it > 0 },
+                    toAccountId = if (o.isNull("toAccountId")) null else o.optInt("toAccountId", -1).takeIf { it > 0 },
                     source = o.optString("source", "manual"),
                     channel = if (o.isNull("channel")) null else o.optString("channel"),
                     createdAt = o.optLong("createdAt", nowMs),
@@ -223,13 +293,78 @@ object LedgerBackupCore {
             )
         }
 
+        val monthlyBudget: Double? = if (root.has("monthly_budget") && !root.isNull("monthly_budget")) {
+            val value = requireFiniteDouble(root, "monthly_budget", 0.0)
+            if (value < 0.0) 0.0 else value
+        } else {
+            null
+        }
+
+        val categoryBudgets: Map<String, Double>? = if (root.has("category_budgets") && !root.isNull("category_budgets")) {
+            val catBudgetObj = root.optJSONObject("category_budgets")
+                ?: throw IllegalArgumentException("Invalid category_budgets format")
+            val parsedBudgets = LinkedHashMap<String, Double>()
+            val keys = catBudgetObj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val limit = requireFiniteDouble(catBudgetObj, key, 0.0)
+                if (key.isNotBlank() && limit > 0.0) {
+                    parsedBudgets[key.trim()] = limit
+                }
+            }
+            parsedBudgets
+        } else {
+            null
+        }
+
+        val recurringBills: List<RecurringBill>? = if (root.has("recurring_bills") && !root.isNull("recurring_bills")) {
+            val billArray = root.optJSONArray("recurring_bills")
+                ?: throw IllegalArgumentException("Invalid recurring_bills format")
+            val parsedBills = mutableListOf<RecurringBill>()
+            for (i in 0 until billArray.length()) {
+                val o = billArray.getJSONObject(i)
+                val id = o.optString("id", "").trim()
+                val title = o.optString("title", "").trim()
+                if (id.isBlank() || title.isBlank()) continue
+                val amount = requireFiniteDouble(o, "amount", 0.0)
+                parsedBills.add(
+                    RecurringBill(
+                        id = id,
+                        title = title,
+                        amount = if (amount > 0.0) amount else 0.0,
+                        type = o.optString("type", "expense").ifBlank { "expense" },
+                        category = SharedLedgerEngine.cleanCategoryName(o.optString("category", "账单")),
+                        accountId = if (o.isNull("accountId")) null else o.optInt("accountId", -1).takeIf { it > 0 },
+                        dayOfMonth = o.optInt("dayOfMonth", 1).coerceIn(1, 31),
+                        enabled = o.optBoolean("enabled", true),
+                        lastPostedMonth = o.optString("lastPostedMonth", "").trim()
+                    )
+                )
+            }
+            parsedBills
+        } else {
+            null
+        }
+
         return BackupPayload(
             schemaVersion = version,
             exportedAt = root.optString("exported_at", ""),
             accounts = accounts,
             categories = categories,
-            transactions = transactions
+            transactions = transactions,
+            monthlyBudget = monthlyBudget,
+            categoryBudgets = categoryBudgets,
+            recurringBills = recurringBills
         )
+    }
+
+    private fun requireFiniteDouble(obj: JSONObject, key: String, defaultValue: Double): Double {
+        if (!obj.has(key) || obj.isNull(key)) return defaultValue
+        val value = obj.optDouble(key, Double.NaN)
+        if (!value.isFinite()) {
+            throw IllegalArgumentException("Invalid non-finite number for '$key'")
+        }
+        return value
     }
 
     /**
@@ -260,9 +395,14 @@ object LedgerBackupCore {
     }
 
     fun csvEscape(value: String): String {
-        val needsQuotes = value.contains(',') || value.contains('"') || value.contains('\n') || value.contains('\r')
-        if (!needsQuotes) return value
-        return "\"" + value.replace("\"", "\"\"") + "\""
+        val sanitized = if (value.isNotEmpty() && value[0] in charArrayOf('=', '+', '-', '@')) {
+            "'$value"
+        } else {
+            value
+        }
+        val needsQuotes = sanitized.contains(',') || sanitized.contains('"') || sanitized.contains('\n') || sanitized.contains('\r')
+        if (!needsQuotes) return sanitized
+        return "\"" + sanitized.replace("\"", "\"\"") + "\""
     }
 
     private fun currentIsoTimestamp(timeZone: TimeZone = TimeZone.currentSystemDefault()): String {

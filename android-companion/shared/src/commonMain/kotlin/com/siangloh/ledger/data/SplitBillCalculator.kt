@@ -1,6 +1,7 @@
 package com.siangloh.ledger.data
 
 import com.siangloh.ledger.parser.ReceiptTextParser
+import kotlin.math.floor
 import kotlin.math.round
 
 data class SplitItem(
@@ -99,12 +100,45 @@ object SplitBillCalculator {
         val sst = round2(rawSubtotal * (safeSstPct / 100.0))
         val grandTotal = round2(subtotal + serviceCharge + sst)
 
-        val perPerson = LinkedHashMap<String, Double>(cleanParticipants.size)
-        for (person in cleanParticipants) {
+        val grandTotalCents = round(grandTotal * 100.0).toLong()
+        val rawCents = DoubleArray(cleanParticipants.size)
+        val floorCents = LongArray(cleanParticipants.size)
+        val remainders = DoubleArray(cleanParticipants.size)
+        var sumFloorCents = 0L
+
+        for (i in cleanParticipants.indices) {
+            val person = cleanParticipants[i]
             val personSub = rawPerPersonSubtotal[person] ?: 0.0
             val ratio = if (rawSubtotal > 0.0) personSub / rawSubtotal else 0.0
             val personTotal = personSub + (serviceCharge * ratio) + (sst * ratio)
-            perPerson[person] = round2(personTotal)
+            val exactCents = personTotal * 100.0
+            val floored = floor(exactCents).toLong()
+            rawCents[i] = exactCents
+            floorCents[i] = floored
+            remainders[i] = exactCents - floored.toDouble()
+            sumFloorCents += floored
+        }
+
+        val diffCents = (grandTotalCents - sumFloorCents).toInt()
+        if (diffCents > 0) {
+            val order = cleanParticipants.indices.sortedWith(
+                compareByDescending<Int> { remainders[it] }.thenBy { it }
+            )
+            for (k in 0 until minOf(diffCents, order.size)) {
+                floorCents[order[k]] += 1L
+            }
+        } else if (diffCents < 0) {
+            val order = cleanParticipants.indices
+                .filter { floorCents[it] > 0L }
+                .sortedWith(compareBy<Int> { remainders[it] }.thenByDescending { it })
+            for (k in 0 until minOf(-diffCents, order.size)) {
+                floorCents[order[k]] -= 1L
+            }
+        }
+
+        val perPerson = LinkedHashMap<String, Double>(cleanParticipants.size)
+        for (i in cleanParticipants.indices) {
+            perPerson[cleanParticipants[i]] = round2(floorCents[i] / 100.0)
         }
 
         return SplitBillResult(

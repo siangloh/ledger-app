@@ -7,6 +7,9 @@ import com.siangloh.ledger.data.entities.LocalCategory
 import com.siangloh.ledger.data.entities.LocalTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -42,6 +45,13 @@ object SharedLedgerEngine {
     private val initMutex = Mutex()
     private val writeMutex = Mutex()
     private val categoryJsonRegex = Regex("""['"]?(?:category|name)['"]?\s*:\s*['"]([^'"}]+)['"]""")
+
+    private val _dataChangeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
+    val dataChangeEvents: SharedFlow<Unit> = _dataChangeEvents.asSharedFlow()
+
+    fun notifyDataChanged() {
+        _dataChangeEvents.tryEmit(Unit)
+    }
 
     fun defaultAccounts(): List<LocalAccount> = listOf(
         LocalAccount(name = "现金", type = "cash", balance = 0.0, orderNum = 1),
@@ -164,6 +174,8 @@ object SharedLedgerEngine {
             if (acc.type == "credit_card") {
                 if (acc.balance < 0.0) {
                     liabilities += -acc.balance
+                } else if (acc.balance > 0.0) {
+                    assets += acc.balance
                 }
             } else {
                 if (acc.balance >= 0.0) {
@@ -308,13 +320,7 @@ object SharedLedgerEngine {
             if (existingAccounts.isEmpty()) {
                 accountDao.insertAll(defaultAccounts())
             } else {
-                val seenNames = mutableSetOf<String>()
-                for (acc in existingAccounts) {
-                    if (!seenNames.add(acc.name)) {
-                        accountDao.deleteById(acc.id)
-                    }
-                }
-                val hasPublicBank = existingAccounts.any { it.name.equals("Public Bank", ignoreCase = true) }
+                val hasPublicBank = existingAccounts.any { it.name.trim().equals("Public Bank", ignoreCase = true) }
                 if (!hasPublicBank) {
                     val maxOrder = existingAccounts.maxOfOrNull { it.orderNum } ?: 6
                     accountDao.insert(
@@ -427,6 +433,7 @@ object SharedLedgerEngine {
             for ((accId, delta) in deltas) {
                 accountDao.updateBalance(accId, delta)
             }
+            notifyDataChanged()
             insertedId
         }
     }
@@ -449,6 +456,7 @@ object SharedLedgerEngine {
                 accountDao.updateBalance(accId, roundCents(-delta))
             }
             txDao.deleteById(id)
+            notifyDataChanged()
             true
         }
     }
@@ -496,6 +504,7 @@ object SharedLedgerEngine {
             for ((accId, delta) in netDeltas) {
                 accountDao.updateBalance(accId, delta)
             }
+            notifyDataChanged()
             true
         }
     }
@@ -509,7 +518,8 @@ object SharedLedgerEngine {
     ): LocalAccount = withContext(Dispatchers.IO) {
         writeMutex.withLock {
             val accountDao = db.localAccountDao()
-            val nextOrder = (accountDao.getAll().maxOfOrNull { it.orderNum } ?: 0) + 1
+            val existingAccounts = accountDao.getAll()
+            val nextOrder = (existingAccounts.maxOfOrNull { it.orderNum } ?: 0) + 1
             val account = buildNewAccount(
                 name = name,
                 type = type,
@@ -517,8 +527,27 @@ object SharedLedgerEngine {
                 creditLimit = creditLimit,
                 orderNum = nextOrder
             )
+            if (existingAccounts.any { it.name.trim().equals(account.name, ignoreCase = true) }) {
+                throw IllegalArgumentException("Account with name '${account.name}' already exists")
+            }
             val insertedId = accountDao.insert(account).toInt()
+            notifyDataChanged()
             account.copy(id = insertedId)
+        }
+    }
+
+    suspend fun adjustAccountBalance(
+        accountId: Int,
+        newBalance: Double,
+        db: AppDatabase = AppDatabase.getInstance()
+    ): Boolean = withContext(Dispatchers.IO) {
+        writeMutex.withLock {
+            if (!newBalance.isFinite()) return@withLock false
+            val accountDao = db.localAccountDao()
+            val existing = accountDao.getById(accountId) ?: return@withLock false
+            accountDao.update(existing.copy(balance = roundCents(newBalance)))
+            notifyDataChanged()
+            true
         }
     }
 
@@ -528,6 +557,7 @@ object SharedLedgerEngine {
     ) = withContext(Dispatchers.IO) {
         writeMutex.withLock {
             db.localAccountDao().deleteById(accountId)
+            notifyDataChanged()
         }
     }
 
@@ -540,7 +570,8 @@ object SharedLedgerEngine {
     ): LocalCategory = withContext(Dispatchers.IO) {
         writeMutex.withLock {
             val categoryDao = db.localCategoryDao()
-            val nextOrder = (categoryDao.getAll().maxOfOrNull { it.orderNum } ?: 0) + 1
+            val existingCategories = categoryDao.getAll()
+            val nextOrder = (existingCategories.maxOfOrNull { it.orderNum } ?: 0) + 1
             val category = buildNewCategory(
                 name = name,
                 type = type,
@@ -548,7 +579,15 @@ object SharedLedgerEngine {
                 color = color,
                 orderNum = nextOrder
             )
+            if (existingCategories.any {
+                    it.name.trim().equals(category.name, ignoreCase = true) &&
+                        it.type.trim().equals(category.type, ignoreCase = true)
+                }
+            ) {
+                throw IllegalArgumentException("Category '${category.name}' (${category.type}) already exists")
+            }
             val insertedId = categoryDao.insert(category).toInt()
+            notifyDataChanged()
             category.copy(id = insertedId)
         }
     }
@@ -559,6 +598,7 @@ object SharedLedgerEngine {
     ) = withContext(Dispatchers.IO) {
         writeMutex.withLock {
             db.localCategoryDao().deleteById(categoryId)
+            notifyDataChanged()
         }
     }
 

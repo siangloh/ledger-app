@@ -43,11 +43,15 @@ class SmartPasteHelperTest {
     fun matchesAccountIdByChannelName() {
         val accounts = listOf(
             LocalAccount(id = 1, name = "现金", type = "cash", balance = 100.0),
-            LocalAccount(id = 2, name = "TNG eWallet", type = "ewallet", balance = 50.0),
-            LocalAccount(id = 3, name = "Maybank MAE", type = "bank", balance = 1000.0)
+            LocalAccount(id = 2, name = "GrabPay eWallet", type = "e_wallet", balance = 80.0),
+            LocalAccount(id = 3, name = "TNG eWallet", type = "ewallet", balance = 50.0),
+            LocalAccount(id = 4, name = "Maybank MAE", type = "bank", balance = 1000.0),
+            LocalAccount(id = 5, name = "ShopeePay", type = "e_wallet", balance = 40.0)
         )
-        assertEquals(2, SmartPasteHelper.matchAccountIdForChannel("Touch 'n Go", accounts))
-        assertEquals(3, SmartPasteHelper.matchAccountIdForChannel("Maybank", accounts))
+        assertEquals(3, SmartPasteHelper.matchAccountIdForChannel("Touch 'n Go", accounts))
+        assertEquals(2, SmartPasteHelper.matchAccountIdForChannel("Grab", accounts))
+        assertEquals(4, SmartPasteHelper.matchAccountIdForChannel("Maybank", accounts))
+        assertEquals(5, SmartPasteHelper.matchAccountIdForChannel("ShopeePay", accounts))
         assertNull(SmartPasteHelper.matchAccountIdForChannel("银行/卡", accounts))
     }
 }

@@ -37,9 +37,30 @@ class SplitBillCalculatorTest {
 
         assertEquals(10.00, result.subtotal)
         assertEquals(10.00, result.grandTotal)
-        assertEquals(3.33, result.perPerson["Me"])
+        assertEquals(3.34, result.perPerson["Me"])
         assertEquals(3.33, result.perPerson["Alice"])
         assertEquals(3.33, result.perPerson["Bob"])
+        val sumCents = result.perPerson.values.sumOf { kotlin.math.round(it * 100.0).toLong() }
+        assertEquals(1000L, sumCents)
+    }
+
+    @Test
+    fun largestRemainderMethodGuaranteesExactCentSumWithTaxes() {
+        val items = listOf(
+            SplitItem(id = "1", name = "Dish A", amount = 17.35, assignedTo = setOf("Me")),
+            SplitItem(id = "2", name = "Dish B", amount = 23.40, assignedTo = setOf("Alice")),
+            SplitItem(id = "3", name = "Shared", amount = 10.00, assignedTo = emptySet())
+        )
+        val result = SplitBillCalculator.calculate(
+            items = items,
+            participants = listOf("Me", "Alice", "Bob"),
+            serviceChargePercent = 10.0,
+            sstPercent = 6.0
+        )
+
+        val expectedCents = kotlin.math.round(result.grandTotal * 100.0).toLong()
+        val actualSumCents = result.perPerson.values.sumOf { kotlin.math.round(it * 100.0).toLong() }
+        assertEquals(expectedCents, actualSumCents)
     }
 
     @Test

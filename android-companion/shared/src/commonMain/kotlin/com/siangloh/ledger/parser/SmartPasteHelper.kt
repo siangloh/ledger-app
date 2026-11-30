@@ -27,8 +27,9 @@ object SmartPasteHelper {
         if (channel.isBlank() || accounts.isEmpty()) return null
         val lower = channel.lowercase()
         val keywords = when {
-            lower.contains("touch") || lower.contains("tng") -> listOf("tng", "touch", "ewallet", "钱包")
+            lower.contains("touch") || lower.contains("tng") -> listOf("tng", "touch")
             lower.contains("grab") -> listOf("grab")
+            lower.contains("shopee") -> listOf("shopee", "shopeepay")
             lower.contains("maybank") || lower.contains("mae") -> listOf("maybank", "mae", "m2u")
             lower.contains("public bank") || lower.contains("pbb") -> listOf("public", "pbb")
             lower.contains("cimb") -> listOf("cimb")

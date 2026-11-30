@@ -230,13 +230,39 @@ class PowerFeaturesTest {
             assertEquals(1, decCount)
             assertEquals("2026-12", RecurringBillStore.getAll().first { it.id == "bill-due" }.lastPostedMonth)
 
-            // Short month Feb 2026-02-28: dayOfMonth=31 clamps to 28 and posts
-            val febCount = runSuspendSync {
+            // Earlier month (clock skew / backdated 2026-02-28) must NOT re-post bills already posted in later months
+            val backdatedCount = runSuspendSync {
                 RecurringBillStore.processDueBills("2026-02-28") { bill, postDate ->
                     posted.add(bill.id to postDate)
                 }
             }
+            assertEquals(0, backdatedCount)
+
+            // Short month Feb 2027-02-28: dayOfMonth=31 clamps to 28 and all 3 enabled bills post
+            val febCount = runSuspendSync {
+                RecurringBillStore.processDueBills("2027-02-28") { bill, postDate ->
+                    posted.add(bill.id to postDate)
+                }
+            }
             assertEquals(3, febCount)
+
+            // Invalid calendar date (e.g. Feb 30, Apr 31) never crashes and posts 0
+            assertEquals(
+                0,
+                runSuspendSync {
+                    RecurringBillStore.processDueBills("2027-02-30") { bill, postDate ->
+                        posted.add(bill.id to postDate)
+                    }
+                }
+            )
+            assertEquals(
+                0,
+                runSuspendSync {
+                    RecurringBillStore.processDueBills("2027-04-31") { bill, postDate ->
+                        posted.add(bill.id to postDate)
+                    }
+                }
+            )
 
             // Malformed date never crashes and posts 0
             val badDateCount = runSuspendSync {
@@ -248,6 +274,85 @@ class PowerFeaturesTest {
         } finally {
             RecurringBillStore.clear()
         }
+    }
+
+    @Test
+    fun recurringBillStore_validatesFieldsAndPreservesConcurrentMutations() {
+        RecurringBillStore.clear()
+        try {
+            RecurringBillStore.upsert(
+                RecurringBill(
+                    id = "bill-1",
+                    title = "Valid Bill",
+                    amount = 100.0,
+                    type = "expense",
+                    category = "账单",
+                    accountId = 0, // invalid <= 0 should normalize to null
+                    dayOfMonth = 1
+                )
+            )
+            RecurringBillStore.upsert(
+                RecurringBill(
+                    id = "bill-nan",
+                    title = "NaN Bill",
+                    amount = Double.NaN,
+                    type = "expense",
+                    category = "账单",
+                    accountId = -5,
+                    dayOfMonth = 1
+                )
+            )
+            val saved1 = RecurringBillStore.getAll().first { it.id == "bill-1" }
+            assertEquals(null, saved1.accountId)
+            val savedNan = RecurringBillStore.getAll().first { it.id == "bill-nan" }
+            assertEquals(0.0, savedNan.amount)
+            assertEquals(null, savedNan.accountId)
+
+            val count = runSuspendSync {
+                RecurringBillStore.processDueBills("2026-11-10") { bill, _ ->
+                    // Simulate a concurrent upsert during posting; must NOT be clobbered by saveAll
+                    if (bill.id == "bill-1") {
+                        RecurringBillStore.upsert(
+                            RecurringBill(
+                                id = "bill-added-concurrently",
+                                title = "Added Mid-Run",
+                                amount = 50.0,
+                                type = "expense",
+                                category = "账单",
+                                accountId = 2,
+                                dayOfMonth = 20
+                            )
+                        )
+                    }
+                }
+            }
+            assertEquals(1, count)
+            val allAfter = RecurringBillStore.getAll()
+            assertTrue(allAfter.any { it.id == "bill-added-concurrently" && it.accountId == 2 })
+            assertEquals("2026-11", allAfter.first { it.id == "bill-1" }.lastPostedMonth)
+        } finally {
+            RecurringBillStore.clear()
+        }
+    }
+
+    @Test
+    fun sharedLedgerEngine_creditCardPositiveBalanceCountsInAssetsAndNetWorth() {
+        val accounts = listOf(
+            com.siangloh.ledger.data.entities.LocalAccount(id = 1, name = "Cash", type = "cash", balance = 1000.0),
+            com.siangloh.ledger.data.entities.LocalAccount(id = 2, name = "CC Debt", type = "credit_card", balance = -300.0, creditLimit = 5000.0),
+            com.siangloh.ledger.data.entities.LocalAccount(id = 3, name = "CC Overpaid", type = "credit_card", balance = 150.0, creditLimit = 5000.0)
+        )
+        val summary = SharedLedgerEngine.computeAccountsSummary(accounts, emptyList(), "2026-11")
+        assertEquals(1150.0, summary.totalAssets)
+        assertEquals(300.0, summary.totalLiabilities)
+        assertEquals(850.0, summary.netWorth)
+    }
+
+    @Test
+    fun sharedLedgerEngine_notifyDataChangedEmitsWithoutSuspending() {
+        // extraBufferCapacity = 16 ensures tryEmit succeeds even with no active collectors
+        SharedLedgerEngine.notifyDataChanged()
+        assertTrue(SharedLedgerEngine.dataChangeEvents.replayCache.isEmpty())
     }
 
     @Test

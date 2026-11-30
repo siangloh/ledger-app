@@ -121,6 +121,43 @@ class LocalNotificationParserKmpTest {
         assertNotNull(settledCashback)
         assertEquals("income", settledCashback.type)
         assertEquals("返现", settledCashback.category)
+
+        // Real expense receipt with cashback footer must NOT be misclassified as RM50 income
+        val expenseWithCashbackFooter = LocalNotificationParser.parse(
+            "You have paid RM50.00 to Starbucks. RM1.00 cashback has been credited",
+            "my.com.tngdigital.ewallet"
+        )
+        assertNotNull(expenseWithCashbackFooter)
+        assertFalse(expenseWithCashbackFooter.isPromo)
+        assertEquals("expense", expenseWithCashbackFooter.type)
+        assertEquals(50.0, expenseWithCashbackFooter.amount, 0.001)
+        assertEquals("餐饮", expenseWithCashbackFooter.category)
+
+        // Generic (no package) expense receipt with cashback footer also stays expense
+        val genericExpenseWithCashback = LocalNotificationParser.parse(
+            "You have paid RM50.00 to Starbucks. RM1.00 cashback has been credited",
+            null
+        )
+        assertNotNull(genericExpenseWithCashback)
+        assertEquals("expense", genericExpenseWithCashback.type)
+        assertEquals(50.0, genericExpenseWithCashback.amount, 0.001)
+
+        // Completed receipt with "Tap to view receipt" / "Tap here" must NOT be dropped
+        val tapToViewReceipt = LocalNotificationParser.parse(
+            "You have paid RM 22.50 to ZUS Coffee. Tap to view receipt.",
+            "my.com.tngdigital.ewallet"
+        )
+        assertNotNull(tapToViewReceipt)
+        assertFalse(tapToViewReceipt.isPromo)
+        assertEquals("expense", tapToViewReceipt.type)
+        assertEquals(22.50, tapToViewReceipt.amount, 0.001)
+
+        // Standalone promo with "Tap to" / "voucher" and no completed transaction verb is still blocked
+        val promoTap = LocalNotificationParser.parse(
+            "Tap to grab your RM10 voucher today!",
+            "my.com.tngdigital.ewallet"
+        )
+        assertTrue(promoTap == null || promoTap.isPromo)
     }
 
     @Test

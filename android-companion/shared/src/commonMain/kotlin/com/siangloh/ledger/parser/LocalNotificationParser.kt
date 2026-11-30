@@ -22,7 +22,7 @@ object LocalNotificationParser {
     // Layer A: 绝对广告/非动账强特征词（即便夹杂 received / paid / transaksi 等词也一律拦截）
     private val HARD_PROMO_KEYWORDS = listOf(
         // 券/折扣/满减
-        "voucher", "baucar", "coupon", "kupon", "promo code", "use code", "tebus", "rebut",
+        "baucar", "coupon", "kupon", "promo code", "use code", "tebus", "rebut",
         "penebusan", "claim now", "claim your", "claim voucher", "redeem now", "redeem great rewards",
         "% off", "off!", "diskaun", "discount", "min. spend", "min spend", "minimum spend",
         "no min. spend", "no min spend", "tiada perbelanjaan minimum", "belanja minimum",
@@ -42,12 +42,12 @@ object LocalNotificationParser {
         "limited slots", "penebusan terhad", "exclusive offer", "special offer", "special deal",
         "hot deal", "great deal", "don't miss", "dont miss", "hurry", "last chance",
         "ends today", "ends soon", "today only", "while stocks last", "valid until", "valid till",
-        "t&cs apply", "t&c apply", "terms and conditions", "tap here", "tap to ", "click here",
+        "t&cs apply", "t&c apply", "terms and conditions", "click here",
         "learn more", "find out more", "expiring soon", "expires soon", "waiting for you",
         "unclaimed", "free gift", "hadiah", "percuma", "限时", "特惠", "大促", "包邮", "秒杀", "好礼",
         // 诱导支付/充值/借贷/理财广告
         "top up now", "reload now", "pay now", "pay with duitnow", "pay with shopeepay",
-        "pay with grabpay", "pay with tng", "pay with", "bayar guna", "bayar dengan",
+        "pay with grabpay", "pay with tng", "bayar guna", "bayar dengan",
         "apply online", "apply & get", "apply for", "apply now", "cash loan", "personal loan",
         "credit cardmember", "eligible for", "double cashback", "0% interest", "p.a.",
         "interest rate", "returns up to", "bonus interest", "fixed deposit", "fd rate",
@@ -70,7 +70,12 @@ object LocalNotificationParser {
     private val SOFT_PROMO_KEYWORDS = listOf(
         "just for you", "cashback", "rebate", "rewards", "reward", "points", "coins",
         "promo", "offer", "deal", "sale", "bonus", "exclusive", "surprise", "unlock", "collect",
-        "pulangan tunai", "ganjaran", "mata ganjaran", "promosi", "tawaran"
+        "pulangan tunai", "ganjaran", "mata ganjaran", "promosi", "tawaran",
+        "tap to ", "tap here", "voucher", "pay with"
+    )
+
+    private val EXPLICIT_EXPENSE_PAYMENT_VERBS = listOf(
+        "you paid", "you have paid", "you've paid", "payment of", "deducted", "debited"
     )
 
     // 明确的已完成动账凭证（过去式/已扣款/已入账，用于与弱营销信号区分）
@@ -469,7 +474,8 @@ object LocalNotificationParser {
         // 7. 通用兜底解析 (Setel, DuitNow QR, CIMB, Public Bank, 银行短信等)
         // 严禁仅凭孤立名词 (如 fuel/petrol/transfer/bayar) 触发，必须具备明确已完成/过去式动账动作词，防止广告漏网
         val isOutgoingTransfer = listOf("transferred to", "has been transferred to", "duitnow transfer to", "转账给", "转账成功").any { lower.contains(it) }
-        val isIncome = !isOutgoingTransfer && listOf(
+        val hasExplicitExpenseVerb = EXPLICIT_EXPENSE_PAYMENT_VERBS.any { lower.contains(it) }
+        val isIncome = !isOutgoingTransfer && !hasExplicitExpenseVerb && listOf(
             "received from", "you have received", "you've received", "credited",
             "duitnow transfer from", "transfer from", "已收款", "已到账", "已入账", "收款", "转入"
         ).any { lower.contains(it) }
@@ -522,9 +528,25 @@ object LocalNotificationParser {
         channel: String,
         today: String
     ): LocalParsedResult? {
-        val isRebate = listOf("rebate", "cashback", "回扣", "返现").any { lower.contains(it) }
+        val rebateKeywords = listOf("rebate", "cashback", "回扣", "返现")
+        val isRebate = rebateKeywords.any { lower.contains(it) }
         val isRefund = listOf("refunded", "refund of", "payment refunded", "has been refunded", "退款", "退回", "pulangan").any { lower.contains(it) }
         if (!isRebate && !isRefund) return null
+
+        // 若真实消费收据末尾附带返现提示（例如 "You have paid RM50.00 to Starbucks. RM1.00 cashback has been credited"），
+        // 明确支出动词出现在返现词之前，应交回常规支出解析，避免将整笔消费误判为返现收入。
+        if (isRebate && !isRefund) {
+            val firstRebateIndex = rebateKeywords
+                .mapNotNull { kw -> lower.indexOf(kw).takeIf { it >= 0 } }
+                .minOrNull() ?: -1
+            if (firstRebateIndex > 0) {
+                val hasPrecedingExpenseVerb = EXPLICIT_EXPENSE_PAYMENT_VERBS.any { verb ->
+                    val idx = lower.indexOf(verb)
+                    idx in 0 until firstRebateIndex
+                }
+                if (hasPrecedingExpenseVerb) return null
+            }
+        }
 
         // 返现/回扣必须明确包含已入账/已发放动词，严禁把“消费满50返10元”类广告当成真实收入
         if (isRebate && !isRefund) {

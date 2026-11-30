@@ -153,5 +153,87 @@ class BackupRestoreFlowTest {
         assertFailsWith<IllegalArgumentException> {
             LedgerBackupCore.parseBackupJson("""{"schema_version": 1, "transactions": []}""")
         }
+        assertFailsWith<IllegalArgumentException> {
+            LedgerBackupCore.parseBackupJson("""{"schema_version": 99, "accounts": [], "transactions": []}""")
+        }
+        assertFailsWith<IllegalArgumentException> {
+            LedgerBackupCore.parseBackupJson(
+                """{"schema_version": 1, "accounts": [{"id": 1, "name": "Cash", "type": "cash", "balance": "NaN"}], "transactions": []}"""
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            LedgerBackupCore.parseBackupJson(
+                """{"schema_version": 1, "accounts": [], "transactions": [{"id": 1, "date": "2026-11-29", "amount": "Infinity"}]}"""
+            )
+        }
+    }
+
+    @Test
+    fun exportThenParse_preservesBudgetsAndRecurringBillsAndHandlesLegacyMissingFields() {
+        val bills = listOf(
+            RecurringBill(
+                id = "rent-1",
+                title = "房租",
+                amount = 1500.0,
+                type = "expense",
+                category = "账单",
+                accountId = 1,
+                dayOfMonth = 5,
+                enabled = true,
+                lastPostedMonth = "2026-11"
+            )
+        )
+        val json = LedgerBackupCore.buildBackupJson(
+            accounts = listOf(LocalAccount(id = 1, name = "Maybank", type = "savings", balance = 5000.0)),
+            categories = emptyList(),
+            transactions = listOf(
+                LocalTransaction(
+                    id = 1L,
+                    date = "2026-11-29",
+                    type = "expense",
+                    category = "餐饮",
+                    amount = 20.0,
+                    accountId = 0, // non-positive should parse back as null
+                    toAccountId = -1
+                )
+            ),
+            exportedAt = "2026-11-29T20:00:00",
+            monthlyBudget = 3000.0,
+            categoryBudgets = mapOf("餐饮" to 900.0, "交通" to 400.0),
+            recurringBills = bills
+        )
+
+        val parsed = LedgerBackupCore.parseBackupJson(json)
+        assertEquals(3000.0, parsed.monthlyBudget)
+        assertEquals(mapOf("餐饮" to 900.0, "交通" to 400.0), parsed.categoryBudgets)
+        assertEquals(1, parsed.recurringBills?.size)
+        assertEquals("rent-1", parsed.recurringBills?.first()?.id)
+        assertEquals(1500.0, parsed.recurringBills?.first()?.amount)
+        assertNull(parsed.transactions[0].accountId)
+        assertNull(parsed.transactions[0].toAccountId)
+
+        // Backwards-compatible with older backup JSON lacking budgets & recurring bills
+        val legacyJson = """
+            {
+              "schema_version": 1,
+              "exported_at": "2026-01-01T00:00:00",
+              "accounts": [],
+              "transactions": []
+            }
+        """.trimIndent()
+        val legacyParsed = LedgerBackupCore.parseBackupJson(legacyJson)
+        assertNull(legacyParsed.monthlyBudget)
+        assertNull(legacyParsed.categoryBudgets)
+        assertNull(legacyParsed.recurringBills)
+    }
+
+    @Test
+    fun csvEscape_neutralizesFormulaInjectionPrefixes() {
+        assertEquals("'=SUM(A1:A10)", LedgerBackupCore.csvEscape("=SUM(A1:A10)"))
+        assertEquals("'+cmd|' /C calc'!A0", LedgerBackupCore.csvEscape("+cmd|' /C calc'!A0"))
+        assertEquals("'-1+1", LedgerBackupCore.csvEscape("-1+1"))
+        assertEquals("'@SUM(1+1)", LedgerBackupCore.csvEscape("@SUM(1+1)"))
+        assertEquals("\"'=1,2\"", LedgerBackupCore.csvEscape("=1,2"))
+        assertEquals("Normal note", LedgerBackupCore.csvEscape("Normal note"))
     }
 }

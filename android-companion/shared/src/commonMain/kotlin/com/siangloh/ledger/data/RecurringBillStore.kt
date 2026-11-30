@@ -5,6 +5,8 @@ import com.siangloh.ledger.core.json.JSONArray
 import com.siangloh.ledger.core.json.JSONObject
 import com.siangloh.ledger.core.prefs.PlatformContextHolder
 import com.siangloh.ledger.core.prefs.PlatformPrefs
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.Clock
 import kotlin.math.round
 
@@ -26,6 +28,7 @@ object RecurringBillStore {
 
     private val memoryFallback = mutableMapOf<String, String>()
     private val prefs: PlatformPrefs by lazy { PlatformPrefs(PREFS_NAME) }
+    private val processMutex = Mutex()
 
     fun getAll(): List<RecurringBill> {
         val raw = readRaw(KEY_BILLS_JSON)?.trim()
@@ -38,18 +41,20 @@ object RecurringBillStore {
                 val id = obj.optString("id", "").trim()
                 val title = obj.optString("title", "").trim()
                 if (id.isBlank() || title.isBlank()) continue
-                val accountId = if (obj.isNull("accountId")) null else obj.optInt("accountId", -1).takeIf { it >= 0 }
+                val rawAmount = obj.optDouble("amount", 0.0)
+                val safeAmount = if (rawAmount.isFinite() && rawAmount > 0.0) roundCents(rawAmount) else 0.0
+                val accountId = if (obj.isNull("accountId")) null else obj.optInt("accountId", -1).takeIf { it > 0 }
                 result.add(
                     RecurringBill(
                         id = id,
                         title = title,
-                        amount = roundCents(obj.optDouble("amount", 0.0).coerceAtLeast(0.0)),
+                        amount = safeAmount,
                         type = obj.optString("type", "expense").ifBlank { "expense" },
                         category = SharedLedgerEngine.cleanCategoryName(obj.optString("category", "账单")),
                         accountId = accountId,
                         dayOfMonth = obj.optInt("dayOfMonth", 1).coerceIn(1, 31),
                         enabled = obj.optBoolean("enabled", true),
-                        lastPostedMonth = obj.optString("lastPostedMonth", "")
+                        lastPostedMonth = obj.optString("lastPostedMonth", "").trim()
                     )
                 )
             }
@@ -71,6 +76,7 @@ object RecurringBillStore {
             amount = if (bill.amount.isFinite() && bill.amount > 0.0) roundCents(bill.amount) else 0.0,
             type = bill.type.trim().lowercase().ifBlank { "expense" },
             category = SharedLedgerEngine.cleanCategoryName(bill.category),
+            accountId = bill.accountId?.takeIf { it > 0 },
             dayOfMonth = bill.dayOfMonth.coerceIn(1, 31),
             lastPostedMonth = bill.lastPostedMonth.trim()
         )
@@ -125,30 +131,33 @@ object RecurringBillStore {
     suspend fun processDueBills(
         todayDate: String,
         postTransaction: suspend (bill: RecurringBill, postDate: String) -> Unit
-    ): Int {
-        val parsed = parseDateParts(todayDate) ?: return 0
+    ): Int = processMutex.withLock {
+        val parsed = parseDateParts(todayDate) ?: return@withLock 0
         val (currentMonth, todayDay, normalizedDate) = parsed
         val maxDayInMonth = daysInMonth(currentMonth)
 
-        val bills = getAll().toMutableList()
-        if (bills.isEmpty()) return 0
+        val candidates = getAll()
+        if (candidates.isEmpty()) return@withLock 0
 
         var postedCount = 0
-        for (i in bills.indices) {
-            val bill = bills[i]
+        for (bill in candidates) {
             if (!bill.enabled) continue
-            if (bill.amount <= 0.0) continue
-            if (bill.lastPostedMonth == currentMonth) continue
+            if (!bill.amount.isFinite() || bill.amount <= 0.0) continue
+            if (bill.lastPostedMonth.isNotBlank() && bill.lastPostedMonth >= currentMonth) continue
 
             val effectiveDueDay = bill.dayOfMonth.coerceIn(1, maxDayInMonth)
             if (todayDay >= effectiveDueDay) {
                 postTransaction(bill, normalizedDate)
-                bills[i] = bill.copy(lastPostedMonth = currentMonth)
-                saveAll(bills)
+                val freshBills = getAll().toMutableList()
+                val idx = freshBills.indexOfFirst { it.id == bill.id }
+                if (idx >= 0) {
+                    freshBills[idx] = freshBills[idx].copy(lastPostedMonth = currentMonth)
+                    saveAll(freshBills)
+                }
                 postedCount++
             }
         }
-        return postedCount
+        postedCount
     }
 
     private fun saveAll(bills: List<RecurringBill>) {
@@ -176,6 +185,7 @@ object RecurringBillStore {
         val month = parts[1].toIntOrNull()?.takeIf { it in 1..12 } ?: return null
         val day = parts[2].toIntOrNull()?.takeIf { it in 1..31 } ?: return null
         val yearMonth = "${year.toString().padStart(4, '0')}-${month.toString().padStart(2, '0')}"
+        if (day > daysInMonth(yearMonth)) return null
         val normalizedDate = "$yearMonth-${day.toString().padStart(2, '0')}"
         return Triple(yearMonth, day, normalizedDate)
     }
