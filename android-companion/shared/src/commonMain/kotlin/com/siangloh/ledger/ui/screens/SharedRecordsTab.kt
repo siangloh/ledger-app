@@ -73,6 +73,7 @@ import com.siangloh.ledger.data.entities.LocalTransaction
 import com.siangloh.ledger.platform.LocaleStateHolder
 import com.siangloh.ledger.platform.showPlatformToast
 import com.siangloh.ledger.ui.components.SharedCategoryBadge
+import com.siangloh.ledger.ui.components.SharedSourceBrandBadge
 import com.siangloh.ledger.ui.components.SharedMonthSwitcher
 import com.siangloh.ledger.ui.components.SharedSegmentedTabs
 import com.siangloh.ledger.ui.i18n.SharedStrings
@@ -366,8 +367,10 @@ fun SharedRecordsTab(
                     items = filteredTransactions,
                     key = { it.id }
                 ) { tx ->
+                    val accName = accounts.firstOrNull { it.id == tx.accountId }?.name
                     RecordTransactionCard(
                         tx = tx,
+                        accountName = accName,
                         lang = currentLang,
                         deleteLabel = s.deleteTransactionTitle,
                         onClick = {
@@ -658,6 +661,7 @@ fun SharedRecordsTab(
 @Composable
 private fun RecordTransactionCard(
     tx: LocalTransaction,
+    accountName: String?,
     lang: String,
     deleteLabel: String,
     onClick: () -> Unit,
@@ -703,14 +707,27 @@ private fun RecordTransactionCard(
             Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = displayCategory,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Slate900,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = displayCategory,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Slate900,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    SharedSourceBrandBadge(
+                        channel = tx.channel,
+                        accountName = accountName,
+                        source = tx.source,
+                        note = tx.note,
+                        lang = lang
+                    )
+                }
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,

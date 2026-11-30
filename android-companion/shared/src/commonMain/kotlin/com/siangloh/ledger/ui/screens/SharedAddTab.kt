@@ -132,6 +132,7 @@ fun SharedAddTab(
     var selectedCategory by remember { mutableStateOf("") }
     var dateText by remember { mutableStateOf(todayDateString()) }
     var noteText by remember { mutableStateOf("") }
+    var detectedChannel by remember { mutableStateOf<String?>(null) }
 
     var accounts by remember { mutableStateOf<List<LocalAccount>>(emptyList()) }
     var categories by remember { mutableStateOf<List<LocalCategory>>(emptyList()) }
@@ -257,6 +258,7 @@ fun SharedAddTab(
                         if (parsed.note.isNotBlank()) {
                             noteText = parsed.note
                         }
+                        detectedChannel = parsed.channel.takeIf { it.isNotBlank() }
                         SmartPasteHelper.matchAccountIdForChannel(parsed.channel, accounts)?.let { matchedId ->
                             selectedAccountId = matchedId
                         }
@@ -747,10 +749,12 @@ fun SharedAddTab(
                                 note = noteText.trim(),
                                 accountId = selectedAccountId,
                                 toAccountId = if (txType == "transfer" || txType == "savings") selectedToAccountId else null,
-                                source = "manual"
+                                source = if (detectedChannel != null) "smart_paste" else "manual",
+                                channel = detectedChannel
                             )
                             amountText = ""
                             noteText = ""
+                            detectedChannel = null
                             showPlatformToast(SharedStrings.format1(s.savedAmountFmt, formatMoney(parsedAmount)))
                             onSaved()
                         } catch (e: Exception) {

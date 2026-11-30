@@ -2,8 +2,10 @@ package com.siangloh.ledger.shared
 
 import com.siangloh.ledger.core.format.formatMoney
 import com.siangloh.ledger.core.format.todayDateString
+import com.siangloh.ledger.data.AppDatabase
 import com.siangloh.ledger.data.SharedLedgerEngine
 import com.siangloh.ledger.parser.LocalNotificationParser
+import com.siangloh.ledger.parser.SmartPasteHelper
 import com.siangloh.ledger.platform.PlatformToastBus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +40,10 @@ object IosLedgerBridge {
                     fullTextLower = "$cleanMerchant $cleanNote".lowercase()
                 )
                 val category = if (predicted == "其他") "餐饮" else predicted
+                val accounts = AppDatabase.getInstance().localAccountDao().getAll()
+                val matchedAccountId = SmartPasteHelper.matchAccountIdForChannel("$cleanMerchant $cleanNote", accounts)
+                    ?: accounts.firstOrNull { it.type == "credit_card" }?.id
+                    ?: accounts.firstOrNull { it.type == "savings" || it.type == "bank" }?.id
 
                 SharedLedgerEngine.recordTransaction(
                     date = todayDateString(),
@@ -45,6 +51,7 @@ object IosLedgerBridge {
                     category = category,
                     amount = amount,
                     note = resolvedNote,
+                    accountId = matchedAccountId,
                     source = "ios_shortcut_apple_pay",
                     channel = "Apple Pay"
                 )
@@ -91,12 +98,15 @@ object IosLedgerBridge {
                 }
 
                 SharedLedgerEngine.initDefaultsIfNeeded()
+                val accounts = AppDatabase.getInstance().localAccountDao().getAll()
+                val matchedAccountId = SmartPasteHelper.matchAccountIdForChannel(parsed.channel, accounts)
                 SharedLedgerEngine.recordTransaction(
                     date = parsed.date.ifBlank { todayDateString() },
                     type = parsed.type,
                     category = parsed.category,
                     amount = parsed.amount,
                     note = parsed.note.ifBlank { parsed.merchant },
+                    accountId = matchedAccountId,
                     source = "ios_shortcut_bank_sms",
                     channel = parsed.channel
                 )

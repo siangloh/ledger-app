@@ -66,6 +66,7 @@ import com.siangloh.ledger.data.entities.LocalTransaction
 import com.siangloh.ledger.platform.LocaleStateHolder
 import com.siangloh.ledger.platform.showPlatformToast
 import com.siangloh.ledger.ui.components.SharedCategoryBadge
+import com.siangloh.ledger.ui.components.SharedSourceBrandBadge
 import com.siangloh.ledger.ui.components.SharedMonthSwitcher
 import com.siangloh.ledger.ui.i18n.LedgerUiStrings
 import com.siangloh.ledger.ui.i18n.SharedStrings
@@ -341,7 +342,8 @@ fun SharedOverviewTab(
                 items = overviewStats.recentTransactions,
                 key = { it.id }
             ) { tx ->
-                OverviewTransactionRow(tx = tx, lang = currentLang)
+                val accName = accountsSummary.items.firstOrNull { it.account.id == tx.accountId }?.account?.name
+                OverviewTransactionRow(tx = tx, accountName = accName, lang = currentLang)
             }
         }
 
@@ -677,7 +679,11 @@ private fun HeroMetricItem(
 }
 
 @Composable
-private fun OverviewTransactionRow(tx: LocalTransaction, lang: String) {
+private fun OverviewTransactionRow(
+    tx: LocalTransaction,
+    accountName: String?,
+    lang: String
+) {
     val cleanCategory = remember(tx.category) { SharedLedgerEngine.cleanCategoryName(tx.category) }
     val displayCategory = remember(cleanCategory, lang) { SharedStrings.localizeCategory(cleanCategory, lang) }
     val amountPrefix = when (tx.type) {
@@ -720,14 +726,27 @@ private fun OverviewTransactionRow(tx: LocalTransaction, lang: String) {
             Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = displayCategory,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Slate900,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = displayCategory,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Slate900,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    SharedSourceBrandBadge(
+                        channel = tx.channel,
+                        accountName = accountName,
+                        source = tx.source,
+                        note = tx.note,
+                        lang = lang
+                    )
+                }
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
