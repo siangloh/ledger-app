@@ -88,6 +88,7 @@ import com.siangloh.ledger.parser.SmartPasteHelper
 import com.siangloh.ledger.platform.LocaleStateHolder
 import com.siangloh.ledger.platform.readPlatformClipboardText
 import com.siangloh.ledger.platform.showPlatformToast
+import com.siangloh.ledger.ui.components.SharedBrandLogoOrNull
 import com.siangloh.ledger.ui.components.SharedCategoryBadge
 import com.siangloh.ledger.ui.components.SharedSegmentedTabs
 import com.siangloh.ledger.ui.i18n.SharedStrings
@@ -834,12 +835,14 @@ private fun AccountChipRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        imageVector = accountTypeIcon(acc.type),
-                        contentDescription = null,
-                        tint = if (isSelected) accentColor else Slate500,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    if (!SharedBrandLogoOrNull(accountName = acc.name, size = 18.dp)) {
+                        Icon(
+                            imageVector = accountTypeIcon(acc.type),
+                            contentDescription = null,
+                            tint = if (isSelected) accentColor else Slate500,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                     Text(
                         text = SharedStrings.localizeAccountName(acc.name, lang),
                         fontSize = 13.sp,

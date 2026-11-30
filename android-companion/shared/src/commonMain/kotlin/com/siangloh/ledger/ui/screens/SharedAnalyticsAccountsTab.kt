@@ -90,6 +90,7 @@ import com.siangloh.ledger.data.entities.LocalAccount
 import com.siangloh.ledger.data.entities.LocalTransaction
 import com.siangloh.ledger.platform.LocaleStateHolder
 import com.siangloh.ledger.platform.showPlatformToast
+import com.siangloh.ledger.ui.components.SharedBrandLogoOrNull
 import com.siangloh.ledger.ui.components.SharedCategoryBadge
 import com.siangloh.ledger.ui.components.SharedMonthSwitcher
 import com.siangloh.ledger.ui.components.SharedSegmentedTabs
@@ -1230,12 +1231,14 @@ private fun AccountItemCard(
                             .background(Teal50),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = PrimaryTeal,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        if (!SharedBrandLogoOrNull(accountName = acc.name, size = 38.dp)) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = PrimaryTeal,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                     Column {
                         Text(
