@@ -65,6 +65,7 @@ import com.siangloh.ledger.data.RecurringBillStore
 import com.siangloh.ledger.data.SharedLedgerEngine
 import com.siangloh.ledger.platform.LocaleStateHolder
 import com.siangloh.ledger.platform.PlatformToastBus
+import com.siangloh.ledger.platform.SharedDeepLinkBus
 import com.siangloh.ledger.platform.showPlatformToast
 import com.siangloh.ledger.ui.components.SharedAppLockOverlay
 import com.siangloh.ledger.ui.i18n.SharedStrings
@@ -83,6 +84,7 @@ import com.siangloh.ledger.ui.theme.Slate900
 import com.siangloh.ledger.ui.theme.Teal50
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 
 private const val SECURITY_PREFS_NAME = "ledger_security_prefs"
 private const val KEY_APP_LOCK_ENABLED = "app_lock_enabled"
@@ -114,10 +116,13 @@ fun LedgerSharedApp(runUiSmokeTest: Boolean = false) {
     LedgerSharedTheme {
         var selectedTab by rememberSaveable { mutableIntStateOf(0) }
         var dataRevision by remember { mutableIntStateOf(0) }
+        var smartPasteTrigger by remember { mutableIntStateOf(0) }
         var isLocked by remember {
             mutableStateOf(
                 runCatching {
                     PlatformPrefs(SECURITY_PREFS_NAME).getBoolean(KEY_APP_LOCK_ENABLED, false)
+                }.onFailure {
+                    println("LedgerSharedApp read app lock failed: ${it.message}")
                 }.getOrDefault(false)
             )
         }
@@ -136,6 +141,27 @@ fun LedgerSharedApp(runUiSmokeTest: Boolean = false) {
                 val strings = SharedStrings.forLanguage(LocaleStateHolder.language.value)
                 showPlatformToast(SharedStrings.format1(strings.recurringAutoPostedFmt, posted))
             }
+        }
+
+        LaunchedEffect(Unit) {
+            SharedLedgerEngine.dataChangeEvents.collect {
+                dataRevision++
+            }
+        }
+
+        LaunchedEffect(Unit) {
+            SharedDeepLinkBus.pendingRoute
+                .filterNotNull()
+                .collect {
+                    val route = SharedDeepLinkBus.consume() ?: return@collect
+                    when (route.lowercase()) {
+                        "add" -> selectedTab = 2
+                        "smart-paste" -> {
+                            selectedTab = 2
+                            smartPasteTrigger++
+                        }
+                    }
+                }
         }
 
         if (runUiSmokeTest) {
@@ -309,7 +335,8 @@ fun LedgerSharedApp(runUiSmokeTest: Boolean = false) {
                             0 -> SharedOverviewTab(
                                 dataRevision = dataRevision,
                                 onNavigateToAdd = { selectedTab = 2 },
-                                onNavigateToRecords = { selectedTab = 1 }
+                                onNavigateToRecords = { selectedTab = 1 },
+                                onDataChanged = { dataRevision++ }
                             )
                             1 -> SharedRecordsTab(
                                 dataRevision = dataRevision,
@@ -318,6 +345,8 @@ fun LedgerSharedApp(runUiSmokeTest: Boolean = false) {
                             )
                             2 -> SharedAddTab(
                                 dataRevision = dataRevision,
+                                autoSmartPasteToken = smartPasteTrigger,
+                                onAutoSmartPasteConsumed = { smartPasteTrigger = 0 },
                                 onSaved = {
                                     dataRevision++
                                     selectedTab = 0

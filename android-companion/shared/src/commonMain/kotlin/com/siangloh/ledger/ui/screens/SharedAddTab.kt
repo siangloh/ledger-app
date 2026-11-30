@@ -117,7 +117,9 @@ private val QuickAddAmounts = listOf(10, 50, 100)
 @Composable
 fun SharedAddTab(
     dataRevision: Int,
-    onSaved: () -> Unit
+    onSaved: () -> Unit,
+    autoSmartPasteToken: Int = 0,
+    onAutoSmartPasteConsumed: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
@@ -199,6 +201,58 @@ fun SharedAddTab(
         }
     }
 
+    fun triggerSmartPaste() {
+        focusManager.clearFocus()
+        val clipText = readPlatformClipboardText()
+        if (clipText.isNullOrBlank()) {
+            showPlatformToast(s.smartPasteEmpty)
+            return
+        }
+        val parsed = SmartPasteHelper.parseClipboardTransaction(clipText)
+        if (parsed == null) {
+            showPlatformToast(s.smartPasteNoMatch)
+            return
+        }
+        val targetTypeIdx = TypeKeys.indexOf(parsed.type).takeIf { it >= 0 } ?: 0
+        selectedTypeIndex = targetTypeIdx
+        amountText = formatMoney(parsed.amount, decimals = 2, grouping = false)
+        selectedCategory = parsed.category
+        if (parsed.date.isNotBlank()) {
+            dateText = parsed.date
+        }
+        if (parsed.note.isNotBlank()) {
+            noteText = parsed.note
+        }
+        detectedChannel = parsed.channel.takeIf { it.isNotBlank() }
+        SmartPasteHelper.matchAccountIdForChannel(parsed.channel, accounts)?.let { matchedId ->
+            selectedAccountId = matchedId
+        }
+        val catLabel = SharedStrings.localizeCategory(parsed.category, currentLang)
+        showPlatformToast(
+            SharedStrings.format2(
+                s.smartPasteFilledFmt,
+                catLabel,
+                formatMoney(parsed.amount, decimals = 2, grouping = true)
+            )
+        )
+    }
+
+    LaunchedEffect(autoSmartPasteToken) {
+        if (autoSmartPasteToken > 0) {
+            onAutoSmartPasteConsumed()
+            if (accounts.isEmpty()) {
+                runCatching {
+                    SharedLedgerEngine.initDefaultsIfNeeded()
+                    accounts = AppDatabase.getInstance().localAccountDao().getAll()
+                }.onFailure {
+                    if (it is CancellationException) throw it
+                    println("SharedAddTab smart paste accounts preload error: ${it.message}")
+                }
+            }
+            triggerSmartPaste()
+        }
+    }
+
     val accentColor by animateColorAsState(
         targetValue = when (txType) {
             "expense" -> ExpenseRed
@@ -256,41 +310,7 @@ fun SharedAddTab(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
                     .testTag("add_btn_smart_paste")
-                    .clickable {
-                        focusManager.clearFocus()
-                        val clipText = readPlatformClipboardText()
-                        if (clipText.isNullOrBlank()) {
-                            showPlatformToast(s.smartPasteEmpty)
-                            return@clickable
-                        }
-                        val parsed = SmartPasteHelper.parseClipboardTransaction(clipText)
-                        if (parsed == null) {
-                            showPlatformToast(s.smartPasteNoMatch)
-                            return@clickable
-                        }
-                        val targetTypeIdx = TypeKeys.indexOf(parsed.type).takeIf { it >= 0 } ?: 0
-                        selectedTypeIndex = targetTypeIdx
-                        amountText = formatMoney(parsed.amount, decimals = 2, grouping = false)
-                        selectedCategory = parsed.category
-                        if (parsed.date.isNotBlank()) {
-                            dateText = parsed.date
-                        }
-                        if (parsed.note.isNotBlank()) {
-                            noteText = parsed.note
-                        }
-                        detectedChannel = parsed.channel.takeIf { it.isNotBlank() }
-                        SmartPasteHelper.matchAccountIdForChannel(parsed.channel, accounts)?.let { matchedId ->
-                            selectedAccountId = matchedId
-                        }
-                        val catLabel = SharedStrings.localizeCategory(parsed.category, currentLang)
-                        showPlatformToast(
-                            SharedStrings.format2(
-                                s.smartPasteFilledFmt,
-                                catLabel,
-                                formatMoney(parsed.amount, decimals = 2, grouping = true)
-                            )
-                        )
-                    }
+                    .clickable { triggerSmartPaste() }
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
