@@ -17,51 +17,24 @@ private enum LedgerWidgetPalette {
 
 struct LedgerWidgetEntry: TimelineEntry {
     let date: Date
-    let currencySymbol: String
-    let monthlySpendText: String?
-    let subtitleText: String
 }
 
 struct LedgerTimelineProvider: TimelineProvider {
     func placeholder(in context: Context) -> LedgerWidgetEntry {
-        LedgerWidgetEntry(
-            date: Date(),
-            currencySymbol: "RM",
-            monthlySpendText: nil,
-            subtitleText: "Quick Record"
-        )
+        LedgerWidgetEntry(date: Date())
     }
 
     func getSnapshot(in context: Context, completion: @escaping (LedgerWidgetEntry) -> Void) {
-        completion(loadEntry())
+        completion(LedgerWidgetEntry(date: Date()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<LedgerWidgetEntry>) -> Void) {
-        let entry = loadEntry()
-        let nextRefresh = Calendar.current.date(byAdding: .hour, value: 1, to: Date())
-            ?? Date().addingTimeInterval(3600)
-        completion(Timeline(entries: [entry], policy: .after(nextRefresh)))
-    }
-
-    private func loadEntry() -> LedgerWidgetEntry {
-        // Use standard UserDefaults without custom App Group entitlements so the
-        // unsigned IPA remains compatible with free Apple ID Sideloadly signing.
-        let defaults = UserDefaults.standard
-        let currency = defaults.string(forKey: "ledger_widget_currency") ?? "RM"
-        let spend = defaults.string(forKey: "ledger_widget_monthly_spend")
-        let subtitle = defaults.string(forKey: "ledger_widget_subtitle") ?? "Quick Record"
-        return LedgerWidgetEntry(
-            date: Date(),
-            currencySymbol: currency,
-            monthlySpendText: spend,
-            subtitleText: subtitle
-        )
+        let entry = LedgerWidgetEntry(date: Date())
+        completion(Timeline(entries: [entry], policy: .never))
     }
 }
 
 private struct LedgerSmallWidgetView: View {
-    let entry: LedgerWidgetEntry
-
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
@@ -76,19 +49,14 @@ private struct LedgerSmallWidgetView: View {
 
             Spacer(minLength: 2)
 
-            if let spend = entry.monthlySpendText, !spend.isEmpty {
-                Text("This Month")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(LedgerWidgetPalette.slate500)
-                Text("\(entry.currencySymbol) \(spend)")
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
-                    .foregroundColor(LedgerWidgetPalette.slate900)
-                    .minimumScaleFactor(0.75)
-                    .lineLimit(1)
-            } else {
-                Text(entry.subtitleText)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Quick Actions")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(LedgerWidgetPalette.slate900)
+                    .lineLimit(1)
+                Text("One-tap expense entry")
+                    .font(.system(size: 11, weight: .regular))
+                    .foregroundColor(LedgerWidgetPalette.slate500)
                     .lineLimit(2)
             }
 
@@ -112,8 +80,6 @@ private struct LedgerSmallWidgetView: View {
 }
 
 private struct LedgerMediumWidgetView: View {
-    let entry: LedgerWidgetEntry
-
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center) {
@@ -128,19 +94,12 @@ private struct LedgerMediumWidgetView: View {
 
                 Spacer()
 
-                if let spend = entry.monthlySpendText, !spend.isEmpty {
-                    Text("\(entry.currencySymbol) \(spend)")
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundColor(LedgerWidgetPalette.primaryTeal)
-                        .lineLimit(1)
-                } else {
-                    Text(entry.subtitleText)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(LedgerWidgetPalette.slate500)
-                }
+                Text("Quick Actions")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(LedgerWidgetPalette.slate500)
             }
 
-            Text("Log a transaction or paste a bank alert in one tap.")
+            Text("Log a transaction or smart-paste a bank alert in one tap.")
                 .font(.system(size: 12, weight: .regular))
                 .foregroundColor(LedgerWidgetPalette.slate500)
                 .lineLimit(2)
@@ -195,9 +154,9 @@ struct LedgerWidgetEntryView: View {
         Group {
             switch family {
             case .systemMedium:
-                LedgerMediumWidgetView(entry: entry)
+                LedgerMediumWidgetView()
             default:
-                LedgerSmallWidgetView(entry: entry)
+                LedgerSmallWidgetView()
             }
         }
         .ledgerWidgetContainerBackground()

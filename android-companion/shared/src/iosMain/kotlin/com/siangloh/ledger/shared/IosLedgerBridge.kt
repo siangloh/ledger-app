@@ -7,6 +7,7 @@ import com.siangloh.ledger.data.SharedLedgerEngine
 import com.siangloh.ledger.parser.LocalNotificationParser
 import com.siangloh.ledger.parser.SmartPasteHelper
 import com.siangloh.ledger.platform.PlatformToastBus
+import com.siangloh.ledger.platform.SharedDeepLinkBus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -120,6 +121,10 @@ object IosLedgerBridge {
                 dispatchMain { onDone("Could not process bank message. Please try again.") }
             }
         }
+    }
+
+    fun handleDeepLink(route: String) {
+        SharedDeepLinkBus.emit(route)
     }
 
     private fun dispatchMain(block: () -> Unit) {

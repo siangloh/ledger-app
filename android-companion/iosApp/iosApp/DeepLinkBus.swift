@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import Shared
 
 enum LedgerDeepLinkRoute: String, Equatable {
     case add = "add"
@@ -33,6 +34,7 @@ final class DeepLinkBus: ObservableObject {
         }
 
         pendingRoute = route
+        IosLedgerBridge.shared.handleDeepLink(route: route.rawValue)
         NotificationCenter.default.post(
             name: .ledgerDeepLinkReceived,
             object: nil,
