@@ -112,7 +112,10 @@ import com.siangloh.ledger.ui.theme.Slate900
 import com.siangloh.ledger.ui.theme.Teal50
 import com.siangloh.ledger.ui.theme.WarningAmber
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 private val DonutPalette = listOf(
@@ -182,11 +185,18 @@ fun SharedAnalyticsAccountsTab(
 
     LaunchedEffect(selectedMonth, dataRevision) {
         try {
-            SharedLedgerEngine.initDefaultsIfNeeded()
-            val db = AppDatabase.getInstance()
-            stats = SharedLedgerEngine.getOverviewStats(selectedMonth, db)
-            monthTxs = db.localTransactionDao().getByMonth("$selectedMonth%")
-            accountsSummary = SharedLedgerEngine.getAccountsSummary(selectedMonth, db)
+            val (loadedStats, loadedTxs, loadedAccounts) = withContext(Dispatchers.IO) {
+                SharedLedgerEngine.initDefaultsIfNeeded()
+                val db = AppDatabase.getInstance()
+                Triple(
+                    SharedLedgerEngine.getOverviewStats(selectedMonth, db),
+                    db.localTransactionDao().getByMonth("$selectedMonth%"),
+                    SharedLedgerEngine.getAccountsSummary(selectedMonth, db)
+                )
+            }
+            stats = loadedStats
+            monthTxs = loadedTxs
+            accountsSummary = loadedAccounts
             categoryBudgets = BudgetStore.getCategoryBudgets()
         } catch (e: CancellationException) {
             throw e
@@ -290,24 +300,55 @@ fun SharedAnalyticsAccountsTab(
                         fontWeight = FontWeight.SemiBold,
                         color = Slate600
                     )
-                    OutlinedTextField(
-                        value = editBalanceText,
-                        onValueChange = { editBalanceText = it },
-                        label = { Text(s.currentBalanceLabel) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Decimal,
-                            imeAction = ImeAction.Done
-                        ),
-                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryTeal,
-                            unfocusedBorderColor = Slate200,
-                            focusedLabelColor = PrimaryTeal
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    val isEditNegative = editBalanceText.trim().startsWith("-")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isEditNegative) Rose50 else Slate100,
+                            border = BorderStroke(1.dp, if (isEditNegative) ExpenseRed.copy(alpha = 0.4f) else Slate200),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .testTag("adjust_balance_sign_toggle")
+                                .clickable {
+                                    val trimmed = editBalanceText.trim()
+                                    editBalanceText = if (trimmed.startsWith("-")) {
+                                        trimmed.removePrefix("-")
+                                    } else {
+                                        "-$trimmed"
+                                    }
+                                }
+                        ) {
+                            Text(
+                                text = "+/-",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isEditNegative) ExpenseRed else Slate700,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp)
+                            )
+                        }
+                        OutlinedTextField(
+                            value = editBalanceText,
+                            onValueChange = { editBalanceText = it },
+                            label = { Text(s.currentBalanceLabel) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Decimal,
+                                imeAction = ImeAction.Done
+                            ),
+                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = PrimaryTeal,
+                                unfocusedBorderColor = Slate200,
+                                focusedLabelColor = PrimaryTeal
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                     TextButton(
                         onClick = {
                             val totalAccounts = accountsSummary?.items?.size ?: 0
@@ -339,18 +380,22 @@ fun SharedAnalyticsAccountsTab(
                 Button(
                     onClick = {
                         val parsed = editBalanceText.trim().toDoubleOrNull()
-                        if (parsed == null) {
+                        if (parsed == null || !parsed.isFinite()) {
                             showPlatformToast(s.enterValidNumber)
                             return@Button
                         }
                         scope.launch {
                             try {
-                                AppDatabase.getInstance()
-                                    .localAccountDao()
-                                    .update(targetAccount.copy(balance = parsed))
+                                withContext(Dispatchers.IO) {
+                                    AppDatabase.getInstance()
+                                        .localAccountDao()
+                                        .update(targetAccount.copy(balance = parsed))
+                                }
                                 editingAccount = null
                                 showPlatformToast(s.balanceUpdated)
                                 onDataChanged()
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 println("Update account balance failed: ${e.message}")
                                 showPlatformToast(s.balanceUpdateFailed)
@@ -410,9 +455,13 @@ fun SharedAnalyticsAccountsTab(
                         pendingDeleteAccount = null
                         scope.launch {
                             try {
-                                SharedLedgerEngine.deleteAccount(targetId)
+                                withContext(Dispatchers.IO) {
+                                    SharedLedgerEngine.deleteAccount(targetId)
+                                }
                                 showPlatformToast(s.accountDeleted)
                                 onDataChanged()
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 println("Delete account failed: ${e.message}")
                                 showPlatformToast(s.balanceUpdateFailed)
@@ -501,21 +550,52 @@ fun SharedAnalyticsAccountsTab(
                             }
                         }
                     }
-                    OutlinedTextField(
-                        value = newAccountBalance,
-                        onValueChange = { newAccountBalance = it },
-                        label = { Text(s.initialBalanceLabel) },
-                        placeholder = { Text("0.00", color = Slate400) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryTeal,
-                            unfocusedBorderColor = Slate200,
-                            focusedLabelColor = PrimaryTeal
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    val isNewNegative = newAccountBalance.trim().startsWith("-")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isNewNegative) Rose50 else Slate100,
+                            border = BorderStroke(1.dp, if (isNewNegative) ExpenseRed.copy(alpha = 0.4f) else Slate200),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .testTag("new_account_sign_toggle")
+                                .clickable {
+                                    val trimmed = newAccountBalance.trim()
+                                    newAccountBalance = if (trimmed.startsWith("-")) {
+                                        trimmed.removePrefix("-")
+                                    } else {
+                                        "-$trimmed"
+                                    }
+                                }
+                        ) {
+                            Text(
+                                text = "+/-",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isNewNegative) ExpenseRed else Slate700,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp)
+                            )
+                        }
+                        OutlinedTextField(
+                            value = newAccountBalance,
+                            onValueChange = { newAccountBalance = it },
+                            label = { Text(s.initialBalanceLabel) },
+                            placeholder = { Text("0.00", color = Slate400) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = PrimaryTeal,
+                                unfocusedBorderColor = Slate200,
+                                focusedLabelColor = PrimaryTeal
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -529,7 +609,7 @@ fun SharedAnalyticsAccountsTab(
                         val parsedBalance = if (newAccountBalance.isBlank()) {
                             0.0
                         } else {
-                            newAccountBalance.trim().toDoubleOrNull() ?: run {
+                            newAccountBalance.trim().toDoubleOrNull()?.takeIf { it.isFinite() } ?: run {
                                 showPlatformToast(s.enterValidNumber)
                                 return@Button
                             }
@@ -537,13 +617,17 @@ fun SharedAnalyticsAccountsTab(
                         showAddAccountDialog = false
                         scope.launch {
                             try {
-                                SharedLedgerEngine.createAccount(
-                                    name = trimmedName,
-                                    type = newAccountType,
-                                    balance = parsedBalance
-                                )
+                                withContext(Dispatchers.IO) {
+                                    SharedLedgerEngine.createAccount(
+                                        name = trimmedName,
+                                        type = newAccountType,
+                                        balance = parsedBalance
+                                    )
+                                }
                                 showPlatformToast(s.accountCreated)
                                 onDataChanged()
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 println("Create account failed: ${e.message}")
                                 showPlatformToast(s.saveFailed)
@@ -604,6 +688,7 @@ fun SharedAnalyticsAccountsTab(
                                 BudgetStore.removeCategoryBudget(budgetCat)
                                 categoryBudgets = BudgetStore.getCategoryBudgets()
                                 editingBudgetCategory = null
+                                onDataChanged()
                                 showPlatformToast(s.budgetCleared)
                             }
                         ) {
@@ -621,13 +706,14 @@ fun SharedAnalyticsAccountsTab(
                 Button(
                     onClick = {
                         val parsed = categoryBudgetInput.trim().toDoubleOrNull()
-                        if (parsed == null || parsed <= 0.0) {
+                        if (parsed == null || !parsed.isFinite() || parsed <= 0.0) {
                             showPlatformToast(s.enterAmountGtZero)
                             return@Button
                         }
                         BudgetStore.setCategoryBudget(budgetCat, parsed)
                         categoryBudgets = BudgetStore.getCategoryBudgets()
                         editingBudgetCategory = null
+                        onDataChanged()
                         showPlatformToast(s.budgetUpdated)
                     },
                     colors = ButtonDefaults.buttonColors(

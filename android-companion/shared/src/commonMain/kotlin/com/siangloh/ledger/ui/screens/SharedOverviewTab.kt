@@ -90,7 +90,8 @@ import com.siangloh.ledger.ui.theme.Teal50
 fun SharedOverviewTab(
     dataRevision: Int,
     onNavigateToAdd: () -> Unit,
-    onNavigateToRecords: () -> Unit
+    onNavigateToRecords: () -> Unit,
+    onDataChanged: () -> Unit = {}
 ) {
     val currentLang by LocaleStateHolder.language.collectAsState()
     val s = remember(currentLang) { SharedStrings.forLanguage(currentLang) }
@@ -177,7 +178,7 @@ fun SharedOverviewTab(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = "${s.netWorth} RM ${formatMoney(accountsSummary.netWorth)}",
+                            text = "${s.netWorth} ${formatSignedRm(accountsSummary.netWorth)}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Slate900,
@@ -387,6 +388,7 @@ fun SharedOverviewTab(
                                 BudgetStore.setMonthlyBudget(0.0)
                                 monthlyBudget = 0.0
                                 showBudgetDialog = false
+                                onDataChanged()
                                 showPlatformToast(s.budgetCleared)
                             }
                         ) {
@@ -404,13 +406,14 @@ fun SharedOverviewTab(
                 Button(
                     onClick = {
                         val parsed = budgetInputText.trim().toDoubleOrNull()
-                        if (parsed == null || parsed <= 0.0) {
+                        if (parsed == null || !parsed.isFinite() || parsed <= 0.0) {
                             showPlatformToast(s.enterAmountGtZero)
                             return@Button
                         }
                         BudgetStore.setMonthlyBudget(parsed)
                         monthlyBudget = BudgetStore.getMonthlyBudget()
                         showBudgetDialog = false
+                        onDataChanged()
                         showPlatformToast(s.budgetUpdated)
                     },
                     colors = ButtonDefaults.buttonColors(
@@ -432,6 +435,9 @@ fun SharedOverviewTab(
 }
 
 private val BudgetAmber = Color(0xFFF59E0B)
+
+private fun formatSignedRm(amount: Double): String =
+    if (amount < 0.0) "-RM ${formatMoney(abs(amount))}" else "RM ${formatMoney(amount)}"
 
 @Composable
 private fun OverviewMonthlyBudgetCard(
@@ -634,7 +640,7 @@ private fun OverviewHeroCard(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "RM ${formatMoney(stats.netBalance)}",
+                text = formatSignedRm(stats.netBalance),
                 fontSize = 30.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = if (stats.netBalance < 0.0) ExpenseRed else Slate900,
@@ -800,7 +806,7 @@ private fun HeroMetricItem(
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "RM ${formatMoney(amount)}",
+            text = formatSignedRm(amount),
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             color = valueColor,

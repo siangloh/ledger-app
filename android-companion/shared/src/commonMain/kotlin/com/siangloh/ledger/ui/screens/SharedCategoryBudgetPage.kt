@@ -87,7 +87,10 @@ import com.siangloh.ledger.ui.theme.Slate700
 import com.siangloh.ledger.ui.theme.Slate900
 import com.siangloh.ledger.ui.theme.Teal50
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val LimitAmber = Color(0xFFF59E0B)
 private val LimitAmberBg = Color(0xFFFEF3C7)
@@ -204,15 +207,21 @@ fun SharedCategoryBudgetPage(
 
     LaunchedEffect(activeType, dataRevision, localReload) {
         try {
-            SharedLedgerEngine.initDefaultsIfNeeded()
-            categories = AppDatabase.getInstance().localCategoryDao().getByType(activeType)
-            val stats = SharedLedgerEngine.getOverviewStats(currentMonth)
-            monthExpense = stats.expense
-            val monthTxs = AppDatabase.getInstance().localTransactionDao().getAll()
-                .filter { it.type == "expense" && it.date.startsWith(currentMonth) }
-            spentByCategory = monthTxs
-                .groupBy { SharedLedgerEngine.cleanCategoryName(it.category) }
-                .mapValues { (_, list) -> list.sumOf { it.amount } }
+            val (loadedCategories, loadedExpense, loadedSpent) = withContext(Dispatchers.IO) {
+                SharedLedgerEngine.initDefaultsIfNeeded()
+                val db = AppDatabase.getInstance()
+                val cats = db.localCategoryDao().getByType(activeType)
+                val stats = SharedLedgerEngine.getOverviewStats(currentMonth, db)
+                val monthTxs = db.localTransactionDao().getByMonth("$currentMonth%")
+                    .filter { it.type == "expense" }
+                val byCategory = monthTxs
+                    .groupBy { SharedLedgerEngine.cleanCategoryName(it.category) }
+                    .mapValues { (_, list) -> list.sumOf { it.amount } }
+                Triple(cats, stats.expense, byCategory)
+            }
+            categories = loadedCategories
+            monthExpense = loadedExpense
+            spentByCategory = loadedSpent
             overallBudget = BudgetStore.getMonthlyBudget()
             categoryBudgets = BudgetStore.getCategoryBudgets()
         } catch (e: CancellationException) {
@@ -445,11 +454,23 @@ fun SharedCategoryBudgetPage(
                                         showPlatformToast(s.enterCategoryName)
                                         return@Button
                                     }
-                                    val limitVal = newCategoryLimit.trim().toDoubleOrNull()
+                                    val trimmedLimit = newCategoryLimit.trim()
+                                    val limitVal = if (activeType == "expense" && trimmedLimit.isNotEmpty()) {
+                                        val parsed = trimmedLimit.toDoubleOrNull()
+                                        if (parsed == null || !parsed.isFinite() || parsed <= 0.0) {
+                                            showPlatformToast(s.enterAmountGtZero)
+                                            return@Button
+                                        }
+                                        parsed
+                                    } else {
+                                        null
+                                    }
                                     scope.launch {
                                         try {
-                                            SharedLedgerEngine.createCategory(trimmed, activeType)
-                                            if (activeType == "expense" && limitVal != null && limitVal > 0.0) {
+                                            withContext(Dispatchers.IO) {
+                                                SharedLedgerEngine.createCategory(trimmed, activeType)
+                                            }
+                                            if (activeType == "expense" && limitVal != null) {
                                                 BudgetStore.setCategoryBudget(trimmed, limitVal)
                                             }
                                             newCategoryName = ""
@@ -457,6 +478,8 @@ fun SharedCategoryBudgetPage(
                                             localReload++
                                             onDataChanged()
                                             showPlatformToast(s.categoryAdded)
+                                        } catch (e: CancellationException) {
+                                            throw e
                                         } catch (e: Exception) {
                                             println("Create category failed: ${e.message}")
                                             showPlatformToast(s.saveFailed)
@@ -614,11 +637,15 @@ fun SharedCategoryBudgetPage(
                                     }
                                     scope.launch {
                                         try {
-                                            SharedLedgerEngine.deleteCategory(cat.id)
+                                            withContext(Dispatchers.IO) {
+                                                SharedLedgerEngine.deleteCategory(cat.id)
+                                            }
                                             BudgetStore.removeCategoryBudget(cat.name)
                                             localReload++
                                             onDataChanged()
                                             showPlatformToast(s.categoryDeleted)
+                                        } catch (e: CancellationException) {
+                                            throw e
                                         } catch (e: Exception) {
                                             println("Delete category failed: ${e.message}")
                                             showPlatformToast(s.saveFailed)

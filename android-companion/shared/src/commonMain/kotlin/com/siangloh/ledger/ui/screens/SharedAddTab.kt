@@ -150,13 +150,32 @@ fun SharedAddTab(
             if (selectedAccountId == null || loadedAccounts.none { it.id == selectedAccountId }) {
                 selectedAccountId = loadedAccounts.firstOrNull()?.id
             }
-            if (selectedToAccountId == null || loadedAccounts.none { it.id == selectedToAccountId }) {
-                selectedToAccountId = loadedAccounts.getOrNull(1)?.id ?: loadedAccounts.firstOrNull()?.id
+            if (txType == "transfer") {
+                if (selectedToAccountId == null || loadedAccounts.none { it.id == selectedToAccountId }) {
+                    selectedToAccountId = loadedAccounts.firstOrNull { it.id != selectedAccountId }?.id
+                        ?: loadedAccounts.firstOrNull()?.id
+                }
+            } else if (txType == "savings") {
+                if (selectedToAccountId != null && loadedAccounts.none { it.id == selectedToAccountId }) {
+                    selectedToAccountId = null
+                }
+            } else if (selectedToAccountId == null || loadedAccounts.none { it.id == selectedToAccountId }) {
+                selectedToAccountId = loadedAccounts.firstOrNull { it.id != selectedAccountId }?.id
+                    ?: loadedAccounts.firstOrNull()?.id
             }
         } catch (e: CancellationException) {
             throw e
         } catch (err: Throwable) {
             println("SharedAddTab accounts load error: ${err.message}")
+        }
+    }
+
+    LaunchedEffect(txType) {
+        if (txType == "savings") {
+            selectedToAccountId = null
+        } else if (txType == "transfer" && (selectedToAccountId == null || selectedToAccountId == selectedAccountId)) {
+            selectedToAccountId = accounts.firstOrNull { it.id != selectedAccountId }?.id
+                ?: accounts.firstOrNull()?.id
         }
     }
 
@@ -714,7 +733,7 @@ fun SharedAddTab(
                 onClick = {
                     focusManager.clearFocus()
                     val parsedAmount = amountText.toDoubleOrNull()
-                    if (parsedAmount == null || parsedAmount <= 0.0) {
+                    if (parsedAmount == null || !parsedAmount.isFinite() || parsedAmount <= 0.0) {
                         showPlatformToast(s.enterAmountGtZero)
                         return@Button
                     }
@@ -727,6 +746,9 @@ fun SharedAddTab(
                             showPlatformToast(s.accountsMustDiffer)
                             return@Button
                         }
+                    } else if (txType == "savings" && selectedToAccountId != null && selectedAccountId == selectedToAccountId) {
+                        showPlatformToast(s.accountsMustDiffer)
+                        return@Button
                     }
                     val cleanDate = dateText.trim().ifBlank { todayDateString() }
                     if (runCatching { LocalDate.parse(cleanDate) }.isFailure) {
@@ -758,6 +780,8 @@ fun SharedAddTab(
                             detectedChannel = null
                             showPlatformToast(SharedStrings.format1(s.savedAmountFmt, formatMoney(parsedAmount)))
                             onSaved()
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             println("SharedAddTab save error: ${e.message}")
                             showPlatformToast(s.saveFailed)

@@ -58,10 +58,8 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -85,7 +83,6 @@ import com.siangloh.ledger.data.LedgerBackupCore
 import com.siangloh.ledger.data.RecurringBill
 import com.siangloh.ledger.data.RecurringBillStore
 import com.siangloh.ledger.data.SharedLedgerEngine
-import com.siangloh.ledger.data.entities.LocalCategory
 import com.siangloh.ledger.platform.LocaleStateHolder
 import com.siangloh.ledger.platform.PlatformBiometricAuth
 import com.siangloh.ledger.platform.PlatformCapabilities
@@ -109,6 +106,7 @@ import com.siangloh.ledger.ui.theme.Slate600
 import com.siangloh.ledger.ui.theme.Slate700
 import com.siangloh.ledger.ui.theme.Slate900
 import com.siangloh.ledger.ui.theme.Teal50
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
@@ -372,6 +370,8 @@ fun SharedMoreTab(
                                         )
                                     }
                                     onDataChanged()
+                                } catch (e: CancellationException) {
+                                    throw e
                                 } catch (e: Exception) {
                                     println("Backup export error: ${e.message}")
                                     showPlatformToast(s.backupFailed)
@@ -424,6 +424,8 @@ fun SharedMoreTab(
                                             detail = s.csvDialogDetail
                                         )
                                     }
+                                } catch (e: CancellationException) {
+                                    throw e
                                 } catch (e: Exception) {
                                     println("CSV export error: ${e.message}")
                                     showPlatformToast(s.csvFailed)
@@ -464,6 +466,8 @@ fun SharedMoreTab(
                             try {
                                 val payload = LedgerBackupCore.parseBackupJson(rawText)
                                 pendingRestorePayload = payload
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 println("Parse backup failed: ${e.message}")
                                 showPlatformToast(s.restoreInvalidFile)
@@ -658,6 +662,8 @@ fun SharedMoreTab(
                                     )
                                 )
                                 onDataChanged()
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 println("Restore backup failed: ${e.message}")
                                 showPlatformToast(s.restoreFailed)
@@ -685,6 +691,7 @@ fun SharedMoreTab(
         RecurringBillsDialog(
             lang = currentLang,
             s = s,
+            onDataChanged = onDataChanged,
             onDismiss = { showRecurringDialog = false }
         )
     }
@@ -696,13 +703,19 @@ fun SharedMoreTab(
                 showSplitBillDialog = false
                 scope.launch {
                     try {
-                        val defaultAccountId = withContext(Dispatchers.IO) {
-                            AppDatabase.getInstance().localAccountDao().getAll().firstOrNull()?.id
+                        val (defaultAccountId, resolvedCategory) = withContext(Dispatchers.IO) {
+                            val db = AppDatabase.getInstance()
+                            val accId = db.localAccountDao().getAll().firstOrNull()?.id
+                            val expenseCategories = db.localCategoryDao().getByType("expense")
+                            val cat = expenseCategories.firstOrNull { it.name == "餐饮" }?.name
+                                ?: expenseCategories.firstOrNull()?.name
+                                ?: "餐饮"
+                            accId to cat
                         }
                         SharedLedgerEngine.recordTransaction(
                             date = todayDateString(),
                             type = "expense",
-                            category = "餐饮",
+                            category = resolvedCategory,
                             amount = amount,
                             note = note,
                             accountId = defaultAccountId,
@@ -712,6 +725,8 @@ fun SharedMoreTab(
                             SharedStrings.format1(s.savedAmountFmt, formatMoney(amount))
                         )
                         onDataChanged()
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         println("Split bill record failed: ${e.message}")
                         showPlatformToast(s.saveFailed)
@@ -780,8 +795,10 @@ private fun SmartToolActionRow(
 private fun RecurringBillsDialog(
     lang: String,
     s: LedgerUiStrings,
+    onDataChanged: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val scope = rememberCoroutineScope()
     var bills by remember { mutableStateOf(RecurringBillStore.getAll()) }
     var showAddForm by remember { mutableStateOf(false) }
     var titleInput by remember { mutableStateOf("") }
@@ -952,6 +969,19 @@ private fun RecurringBillsDialog(
                                     dayInput = "1"
                                     showAddForm = false
                                     showPlatformToast(s.recurringSaved)
+                                    scope.launch {
+                                        try {
+                                            withContext(Dispatchers.IO) {
+                                                RecurringBillStore.processDueBills(todayDateString())
+                                            }
+                                            bills = RecurringBillStore.getAll()
+                                            onDataChanged()
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            println("Process due recurring bills failed: ${e.message}")
+                                        }
+                                    }
                                 },
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(
@@ -1020,175 +1050,6 @@ private fun RecurringBillsDialog(
                                         RecurringBillStore.delete(bill.id)
                                         bills = RecurringBillStore.getAll()
                                         showPlatformToast(s.recurringDeleted)
-                                    },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.DeleteOutline,
-                                        contentDescription = s.delete,
-                                        tint = Slate400,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = PrimaryTeal,
-                    contentColor = Color.White
-                )
-            ) {
-                Text(s.done, fontWeight = FontWeight.SemiBold)
-            }
-        }
-    )
-}
-
-@Composable
-private fun CustomCategoriesDialog(
-    lang: String,
-    s: LedgerUiStrings,
-    onDismiss: () -> Unit,
-    onCategoriesChanged: () -> Unit
-) {
-    val scope = rememberCoroutineScope()
-    var selectedTypeIndex by remember { mutableIntStateOf(0) }
-    val selectedType = if (selectedTypeIndex == 0) "expense" else "income"
-    var categories by remember { mutableStateOf<List<LocalCategory>>(emptyList()) }
-    var newCategoryName by remember { mutableStateOf("") }
-
-    suspend fun reloadCategories() {
-        categories = withContext(Dispatchers.IO) {
-            AppDatabase.getInstance().localCategoryDao().getAll()
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        reloadCategories()
-    }
-
-    val filtered = remember(categories, selectedType) {
-        categories.filter { it.type == selectedType }
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Color.White,
-        title = {
-            Text(
-                text = s.customCategoriesTitle,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = Slate900
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                SharedSegmentedTabs(
-                    options = listOf(s.expense, s.income),
-                    selectedIndex = selectedTypeIndex,
-                    onSelect = { selectedTypeIndex = it },
-                    itemTestTagPrefix = "cat_type"
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(
-                        value = newCategoryName,
-                        onValueChange = { if (it.length <= 24) newCategoryName = it },
-                        label = { Text(s.categoryNameLabel) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(10.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryTeal,
-                            unfocusedBorderColor = Slate200,
-                            focusedLabelColor = PrimaryTeal
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
-                    Button(
-                        onClick = {
-                            val clean = newCategoryName.trim()
-                            if (clean.isBlank()) {
-                                showPlatformToast(s.enterCategoryName)
-                                return@Button
-                            }
-                            scope.launch {
-                                try {
-                                    SharedLedgerEngine.createCategory(
-                                        name = clean,
-                                        type = selectedType
-                                    )
-                                    newCategoryName = ""
-                                    reloadCategories()
-                                    showPlatformToast(s.categoryAdded)
-                                    onCategoriesChanged()
-                                } catch (e: Exception) {
-                                    println("Create category failed: ${e.message}")
-                                    showPlatformToast(s.saveFailed)
-                                }
-                            }
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = PrimaryTeal,
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Text(s.addCategoryBtn, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-
-                filtered.forEach { cat ->
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Slate50,
-                        border = BorderStroke(1.dp, Slate200),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = SharedStrings.localizeCategory(cat.name, lang),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = Slate900
-                            )
-                            if (filtered.size > 1) {
-                                IconButton(
-                                    onClick = {
-                                        scope.launch {
-                                            try {
-                                                SharedLedgerEngine.deleteCategory(cat.id)
-                                                reloadCategories()
-                                                showPlatformToast(s.categoryDeleted)
-                                                onCategoriesChanged()
-                                            } catch (e: Exception) {
-                                                println("Delete category failed: ${e.message}")
-                                                showPlatformToast(s.saveFailed)
-                                            }
-                                        }
                                     },
                                     modifier = Modifier.size(32.dp)
                                 ) {

@@ -92,6 +92,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 
 @Composable
 fun SharedRecordsTab(
@@ -101,7 +102,9 @@ fun SharedRecordsTab(
 ) {
     val currentLang by LocaleStateHolder.language.collectAsState()
     val s = remember(currentLang) { SharedStrings.forLanguage(currentLang) }
-    val filterOptions = remember(s) { listOf(s.filterAll, s.filterExpense, s.filterIncome, s.filterTransfer) }
+    val filterOptions = remember(s) {
+        listOf(s.filterAll, s.filterExpense, s.filterIncome, s.filterTransfer, s.savings)
+    }
 
     var selectedMonth by remember { mutableStateOf(currentMonthString()) }
     var slideDir by remember { mutableStateOf(0) }
@@ -140,20 +143,24 @@ fun SharedRecordsTab(
         }
     }
 
-    val filteredTransactions = remember(monthTransactions, selectedFilterIndex, searchQuery) {
+    val filteredTransactions = remember(monthTransactions, selectedFilterIndex, searchQuery, currentLang) {
         val query = searchQuery.trim().lowercase()
         monthTransactions.filter { tx ->
             val matchesType = when (selectedFilterIndex) {
                 1 -> tx.type == "expense"
                 2 -> tx.type == "income"
                 3 -> tx.type == "transfer"
+                4 -> tx.type == "savings"
                 else -> true
             }
             if (!matchesType) return@filter false
             if (query.isEmpty()) return@filter true
 
-            val cleanCat = SharedLedgerEngine.cleanCategoryName(tx.category).lowercase()
+            val cleanCatRaw = SharedLedgerEngine.cleanCategoryName(tx.category)
+            val cleanCat = cleanCatRaw.lowercase()
+            val localizedCat = SharedStrings.localizeCategory(cleanCatRaw, currentLang).lowercase()
             cleanCat.contains(query) ||
+                localizedCat.contains(query) ||
                 tx.note.lowercase().contains(query) ||
                 tx.tags.lowercase().contains(query) ||
                 tx.date.lowercase().contains(query) ||
@@ -390,7 +397,7 @@ fun SharedRecordsTab(
 
     val txToEdit = editingTx
     if (txToEdit != null) {
-        val typeCategories = remember(categories, txToEdit.type) {
+        val typeCategories = remember(categories, txToEdit.id, txToEdit.type) {
             val matching = categories.filter { it.type == txToEdit.type }.map { it.name }
             if (editCategory.isNotBlank() && editCategory !in matching) {
                 listOf(editCategory) + matching
@@ -551,16 +558,20 @@ fun SharedRecordsTab(
                 Button(
                     onClick = {
                         val parsedAmount = editAmount.trim().toDoubleOrNull()
-                        if (parsedAmount == null || parsedAmount <= 0.0) {
+                        if (parsedAmount == null || !parsedAmount.isFinite() || parsedAmount <= 0.0) {
                             showPlatformToast(s.enterAmountGtZero)
                             return@Button
                         }
                         val trimmedDate = editDate.trim()
-                        if (!Regex("""^\d{4}-\d{2}-\d{2}$""").matches(trimmedDate)) {
+                        if (runCatching { LocalDate.parse(trimmedDate) }.isFailure) {
                             showPlatformToast(s.invalidDateFormat)
                             return@Button
                         }
                         val target = txToEdit
+                        if (target.type == "transfer" && editAccountId != null && editAccountId == target.toAccountId) {
+                            showPlatformToast(s.accountsMustDiffer)
+                            return@Button
+                        }
                         editingTx = null
                         scope.launch {
                             try {
@@ -578,6 +589,8 @@ fun SharedRecordsTab(
                                     showPlatformToast(s.transactionUpdated)
                                     onDataChanged()
                                 }
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 println("Update transaction failed: ${e.message}")
                                 showPlatformToast(s.saveFailed)
@@ -633,10 +646,17 @@ fun SharedRecordsTab(
                         val targetId = txToDelete.id
                         pendingDeleteTx = null
                         scope.launch {
-                            val deleted = SharedLedgerEngine.deleteTransaction(targetId)
-                            if (deleted) {
-                                showPlatformToast(s.transactionDeleted)
-                                onDataChanged()
+                            try {
+                                val deleted = SharedLedgerEngine.deleteTransaction(targetId)
+                                if (deleted) {
+                                    showPlatformToast(s.transactionDeleted)
+                                    onDataChanged()
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                println("Delete transaction failed: ${e.message}")
+                                showPlatformToast(s.saveFailed)
                             }
                         }
                     },

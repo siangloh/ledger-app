@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -87,6 +88,8 @@ import com.siangloh.ledger.ui.theme.Slate600
 import com.siangloh.ledger.ui.theme.Slate700
 import com.siangloh.ledger.ui.theme.Slate900
 import com.siangloh.ledger.ui.theme.Teal50
+
+private const val ME_PARTICIPANT_KEY = "me"
 
 /**
  * Optional host-provided image picker hook that delivers receipt image bytes for
@@ -272,8 +275,8 @@ fun SharedSplitBillDialog(
     var showPastePanel by remember { mutableStateOf(false) }
     var rawReceiptText by remember { mutableStateOf("") }
 
-    val meKey = s.meLabel
-    val participants = remember(meKey, friends) {
+    val meKey = ME_PARTICIPANT_KEY
+    val participants = remember(friends) {
         listOf(meKey) + friends
     }
 
@@ -324,7 +327,10 @@ fun SharedSplitBillDialog(
     fun addFriend() {
         val clean = newFriendName.trim()
         if (clean.isEmpty()) return
-        if (clean.equals(meKey, ignoreCase = true) || friends.any { it.equals(clean, ignoreCase = true) }) {
+        if (clean.equals(meKey, ignoreCase = true) ||
+            clean.equals(s.meLabel, ignoreCase = true) ||
+            friends.any { it.equals(clean, ignoreCase = true) }
+        ) {
             newFriendName = ""
             return
         }
@@ -350,6 +356,7 @@ fun SharedSplitBillDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .padding(horizontal = 14.dp, vertical = 20.dp)
                 .heightIn(max = 760.dp)
                 .testTag("split_bill_dialog"),
@@ -451,7 +458,8 @@ fun SharedSplitBillDialog(
                                                 isScanning = false
                                                 result.onSuccess { lines ->
                                                     appendExtractedItems(lines.joinToString("\n"))
-                                                }.onFailure {
+                                                }.onFailure { err ->
+                                                    println("SharedSplitBillDialog receipt scan failed: ${err.message}")
                                                     showPlatformToast(s.scanFailed)
                                                 }
                                             }
@@ -660,7 +668,7 @@ fun SharedSplitBillDialog(
                                             modifier = Modifier.size(14.dp)
                                         )
                                         Text(
-                                            text = meKey,
+                                            text = s.meLabel,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = PrimaryTeal
@@ -855,6 +863,8 @@ fun SharedSplitBillDialog(
                                         SplitItemRow(
                                             item = item,
                                             participants = participants,
+                                            meKey = meKey,
+                                            meLabel = s.meLabel,
                                             splitEquallyLabel = s.splitEquallyLabel,
                                             onToggleAssignee = { person ->
                                                 items = items.map { existing ->
@@ -1013,7 +1023,7 @@ fun SharedSplitBillDialog(
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Text(
-                                                text = person,
+                                                text = if (isMe) s.meLabel else person,
                                                 fontSize = 14.sp,
                                                 fontWeight = if (isMe) FontWeight.Bold else FontWeight.Medium,
                                                 color = if (isMe) PrimaryTeal else Slate900
@@ -1083,6 +1093,8 @@ fun SharedSplitBillDialog(
 private fun SplitItemRow(
     item: SplitItem,
     participants: List<String>,
+    meKey: String,
+    meLabel: String,
     splitEquallyLabel: String,
     onToggleAssignee: (String) -> Unit,
     onSelectAll: () -> Unit,
@@ -1149,7 +1161,7 @@ private fun SplitItemRow(
                     participants.forEach { person ->
                         val selected = person in item.assignedTo
                         AssigneeMiniChip(
-                            label = person,
+                            label = if (person == meKey) meLabel else person,
                             selected = selected,
                             onClick = { onToggleAssignee(person) }
                         )
