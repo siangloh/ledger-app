@@ -54,7 +54,7 @@ class SyncWorker(
 
             WorkManager.getInstance(context).enqueueUniqueWork(
                 WORK_NAME,
-                ExistingWorkPolicy.REPLACE,
+                ExistingWorkPolicy.KEEP,
                 syncRequest
             )
         }
@@ -80,6 +80,14 @@ class SyncWorker(
         val db = AppDatabase.getInstance(applicationContext)
 
         try {
+            // 0. 启动时重置上次异常中断或超时遗留的 syncing 状态通知，避免永久卡死
+            val staleSyncing = db.pendingNotificationDao().getAllNotifications()
+                .filter { it.sync_status == "syncing" }
+            if (staleSyncing.isNotEmpty()) {
+                Log.w(TAG, "Resetting ${staleSyncing.size} stale syncing notifications back to pending.")
+                staleSyncing.forEach { db.pendingNotificationDao().markAsPending(it.id) }
+            }
+
             // 1. 同步离线记账交易记录（待同步与失败重试）
             val pendingTxs = db.pendingTransactionDao().getSyncableTransactions()
             if (pendingTxs.isNotEmpty()) {
@@ -165,7 +173,8 @@ class SyncWorker(
                     }
                     val completed = latch.await(35, TimeUnit.SECONDS)
                     if (!completed) {
-                        Log.w(TAG, "Syncing pending notification ${notif.id} timed out after 35s.")
+                        Log.w(TAG, "Syncing pending notification ${notif.id} timed out after 35s; resetting to pending.")
+                        db.pendingNotificationDao().markAsPending(notif.id)
                     }
                 }
             }

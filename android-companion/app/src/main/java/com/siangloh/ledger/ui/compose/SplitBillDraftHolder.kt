@@ -200,6 +200,38 @@ object SplitBillDraftHolder {
         launchOcrForJob(appCtx, jobId, uri)
     }
 
+    fun enqueueRecognizedText(context: Context, rawText: String, defaultMe: String) {
+        ensureInitialized(context.applicationContext, defaultMe)
+        val lines = rawText.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val parsed = ReceiptOcrParser.parseLinesToReceiptResult(lines)
+        val jobId = UUID.randomUUID().toString()
+        val defaultAssignees = members.toSet()
+        val splitItems = parsed.items.map { item ->
+            SplitItemState(
+                id = "${jobId}_${item.id}",
+                name = item.name,
+                price = item.price,
+                assignedMembers = defaultAssignees
+            )
+        }
+        val newJob = ReceiptJobState(
+            id = jobId,
+            uri = null,
+            isAnalyzing = false,
+            thumbnail = null,
+            merchant = parsed.merchant,
+            items = splitItems,
+            serviceCharge = parsed.detectedServiceCharge,
+            sst = parsed.detectedSst,
+            adjustment = parsed.detectedAdjustment,
+            detectedTotal = parsed.detectedTotal,
+            rawLines = parsed.rawLines,
+            errorMsg = null
+        )
+        receiptJobs = receiptJobs + newJob
+        activeJobId = jobId
+    }
+
     fun retryJob(context: Context, jobId: String) {
         val appCtx = context.applicationContext
         val target = receiptJobs.firstOrNull { it.id == jobId } ?: return

@@ -53,6 +53,7 @@ import java.util.*
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddTransactionScreen(
+    openSplitBillToken: Int = 0,
     onFinished: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -67,7 +68,15 @@ fun AddTransactionScreen(
     var savingsCategories by remember { mutableStateOf<List<CategoryRecord>>(emptyList()) }
     var showAllCategories by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
-    var addMode by rememberSaveable { mutableIntStateOf(0) } // 0 = Manual Add, 1 = Split Bill
+    var addMode by rememberSaveable { mutableIntStateOf(if (openSplitBillToken > 0) 1 else 0) } // 0 = Manual Add, 1 = Split Bill
+    var lastHandledSplitBillToken by rememberSaveable { mutableIntStateOf(openSplitBillToken) }
+
+    LaunchedEffect(openSplitBillToken) {
+        if (openSplitBillToken > lastHandledSplitBillToken) {
+            lastHandledSplitBillToken = openSplitBillToken
+            addMode = 1
+        }
+    }
 
     LaunchedEffect(Unit) {
         draft.ensureInitialized(context)

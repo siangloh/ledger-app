@@ -2,6 +2,7 @@ package com.siangloh.ledger.ui.compose.components
 
 import android.util.Log
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -47,6 +48,10 @@ private const val SECURITY_TAG = "SecurityAndBackupUI"
 fun AppLockOverlay(
     onUnlocked: () -> Unit
 ) {
+    BackHandler(enabled = true) {
+        // Consume back press while app lock overlay is visible so tabs behind it cannot mutate
+    }
+
     val context = LocalContext.current
     val promptTitle = stringResource(R.string.security_app_lock_prompt_title)
     val promptSubtitle = stringResource(R.string.security_app_lock_prompt_subtitle)

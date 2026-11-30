@@ -110,7 +110,11 @@ class NotificationService : NotificationListenerService() {
         val now = System.currentTimeMillis()
         val lastSeen = recentNotifications[cacheKey]
         if (lastSeen != null && (now - lastSeen) < 30_000L) {
-            Log.d(TAG, "Suppressed duplicate notification from system update: $cacheKey")
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "Suppressed duplicate notification from system update: $cacheKey")
+            } else {
+                Log.d(TAG, "Suppressed duplicate notification from [$pkgName]")
+            }
             return
         }
         recentNotifications[cacheKey] = now
@@ -120,7 +124,11 @@ class NotificationService : NotificationListenerService() {
             recentNotifications.entries.removeIf { it.value < cutoff }
         }
 
-        Log.i(TAG, "Captured notification from [$pkgName]: $fullContent")
+        if (BuildConfig.DEBUG) {
+            Log.i(TAG, "Captured notification from [$pkgName]: $fullContent")
+        } else {
+            Log.i(TAG, "Captured notification from [$pkgName]")
+        }
 
         val lower = fullContent.lowercase()
         val db = AppDatabase.getInstance(this)
@@ -130,7 +138,11 @@ class NotificationService : NotificationListenerService() {
 
         // 3. Phase-1 统一营销/广告拦截：调用 LocalNotificationParser 统一强/弱广告规则引擎
         if (com.siangloh.ledger.parser.LocalNotificationParser.isPromotionalOrAd(fullContent)) {
-            Log.d(TAG, "Phase-1 Filtered: promotional/ad notification -> $fullContent")
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "Phase-1 Filtered: promotional/ad notification -> $fullContent")
+            } else {
+                Log.d(TAG, "Phase-1 Filtered: promotional/ad notification from [$pkgName]")
+            }
             serviceScope.launch {
                 insertLogAndPrune(
                     db,
@@ -148,7 +160,11 @@ class NotificationService : NotificationListenerService() {
 
         // 4. Phase-1 交易关键词与金额验证
         if (!hasVerb || !hasAmount) {
-            Log.d(TAG, "Phase-1 Filtered: lacks transaction verb or valid RM amount -> $fullContent")
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "Phase-1 Filtered: lacks transaction verb or valid RM amount -> $fullContent")
+            } else {
+                Log.d(TAG, "Phase-1 Filtered: lacks transaction verb or valid RM amount from [$pkgName]")
+            }
             // 省电优化：如果既没有金额也没有动词（例如纯聊天、验证码短信、系统通知），直接过滤跳过，
             // 严禁对海量无关消息频繁唤醒磁盘执行 Room 事务，大幅保护电池与闪存寿命。
             val shouldLogForDiagnosis = hasAmount || hasVerb || AppSelectionManager.KNOWN_BANK_KEYWORDS.any { pkgName.lowercase().contains(it) }

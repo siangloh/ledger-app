@@ -42,24 +42,43 @@ data class NavItem(
 @Composable
 fun MainAppScreen(
     initialTab: Int = 0,
-    openCashflowOnStart: Boolean = false,
+    openCashflowToken: Int = 0,
+    openSplitBillToken: Int = 0,
     onScanReceipt: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onLogout: () -> Unit = {},
     onOpenWebUrl: (String) -> Unit = {}
 ) {
-    var selectedTab by rememberSaveable { mutableIntStateOf(if (openCashflowOnStart) 3 else initialTab) }
+    var selectedTab by rememberSaveable {
+        mutableIntStateOf(
+            when {
+                openCashflowToken > 0 -> 3
+                openSplitBillToken > 0 -> 2
+                else -> initialTab
+            }
+        )
+    }
+    var lastHandledCashflowToken by rememberSaveable { mutableIntStateOf(openCashflowToken) }
+    var lastHandledSplitBillToken by rememberSaveable { mutableIntStateOf(openSplitBillToken) }
     val currentMonthStr = remember { java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date()) }
     var cashflowMonth by rememberSaveable { mutableStateOf(currentMonthStr) }
     var cashflowStartDate by rememberSaveable { mutableStateOf<String?>(null) }
     var cashflowEndDate by rememberSaveable { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(openCashflowOnStart) {
-        if (openCashflowOnStart) {
+    LaunchedEffect(openCashflowToken) {
+        if (openCashflowToken > lastHandledCashflowToken) {
+            lastHandledCashflowToken = openCashflowToken
             cashflowMonth = currentMonthStr
             cashflowStartDate = null
             cashflowEndDate = null
             selectedTab = 3
+        }
+    }
+
+    LaunchedEffect(openSplitBillToken) {
+        if (openSplitBillToken > lastHandledSplitBillToken) {
+            lastHandledSplitBillToken = openSplitBillToken
+            selectedTab = 2
         }
     }
     var cashflowRevision by remember { mutableIntStateOf(0) }
@@ -170,6 +189,7 @@ fun MainAppScreen(
                         }
                         2 -> {
                             AddTransactionScreen(
+                                openSplitBillToken = openSplitBillToken,
                                 onFinished = {
                                     selectedTab = 1
                                 }

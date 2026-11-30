@@ -252,8 +252,8 @@ object AuthManager {
             Log.w(TAG, "Turso cloud login failed: ${e.message}")
         }
 
-        // 3. 默认管理员离线登录兜底 (保证首次安装/完全无网络下直接进入)
-        if (userKey == "admin" && cleanPass == "admin123") {
+        // 3. 默认管理员离线登录兜底 (仅 Debug 构建启用，Release 构建严禁硬编码后门凭据)
+        if (com.siangloh.ledger.BuildConfig.DEBUG && userKey == "admin" && cleanPass == "admin123") {
             val defaultAdminId = TursoCloudClient.ADMIN_TURSO_UUID
             val defaultRecord = JSONObject().apply {
                 put("username", "admin")

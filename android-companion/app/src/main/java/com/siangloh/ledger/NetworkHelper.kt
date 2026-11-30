@@ -14,11 +14,15 @@ import java.net.URL
 
 object NetworkHelper {
     private const val TAG = "LedgerNetwork"
-    const val DEFAULT_BASE_URL = "http://192.168.1.12:5000"
+    private const val DEBUG_DEFAULT_BASE_URL = "http://192.168.1.12:5000"
+    val DEFAULT_BASE_URL: String
+        get() = if (BuildConfig.DEBUG) DEBUG_DEFAULT_BASE_URL else ""
     private const val PREFS_NAME = "ledger_network_prefs"
     private const val KEY_SERVER_URL = "custom_server_url"
 
-    const val DEFAULT_API_KEY = "zo}SxK_}_%0LO8w;"
+    private const val DEBUG_DEFAULT_API_KEY = "zo}SxK_}_%0LO8w;"
+    val DEFAULT_API_KEY: String
+        get() = if (BuildConfig.DEBUG) DEBUG_DEFAULT_API_KEY else ""
     private const val KEY_API_KEY = "custom_api_key"
 
     private const val KEY_USERNAME = "custom_username"
@@ -63,13 +67,13 @@ object NetworkHelper {
         if (!spKey.isNullOrEmpty()) return spKey
         val buildKey = BuildConfig.API_KEY.trim()
         if (buildKey.isNotEmpty()) return buildKey
-        return DEFAULT_API_KEY
+        return if (BuildConfig.DEBUG) DEFAULT_API_KEY else ""
     }
 
     fun setApiKey(context: Context, key: String) {
         val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val clean = key.trim()
-        if (clean.isEmpty() || clean == DEFAULT_API_KEY) {
+        if (clean.isEmpty() || (BuildConfig.DEBUG && clean == DEFAULT_API_KEY)) {
             sp.edit().remove(KEY_API_KEY).apply()
         } else {
             sp.edit().putString(KEY_API_KEY, clean).apply()
@@ -91,7 +95,7 @@ object NetworkHelper {
     fun setServerUrl(context: Context, url: String) {
         val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val clean = url.trim().trimEnd('/')
-        if (clean.isEmpty() || clean.equals(DEFAULT_BASE_URL, ignoreCase = true)) {
+        if (clean.isEmpty() || (BuildConfig.DEBUG && clean.equals(DEFAULT_BASE_URL, ignoreCase = true))) {
             sp.edit().remove(KEY_SERVER_URL).apply()
         } else {
             sp.edit().putString(KEY_SERVER_URL, clean).apply()
@@ -157,6 +161,11 @@ object NetworkHelper {
     ) {
         networkExecutor.execute {
             try {
+                val baseUrl = getServerUrl(context)
+                if (baseUrl.isBlank()) {
+                    callback?.invoke(false, "Server URL not configured", null)
+                    return@execute
+                }
                 val key = getApiKey(context)
                 val username = getUsername(context)
                 val encodedUser = try { java.net.URLEncoder.encode(username, "UTF-8") } catch (_: Exception) { "" }
@@ -165,9 +174,9 @@ object NetworkHelper {
                 if (encodedUser.isNotEmpty()) queryParams.add("username=$encodedUser")
 
                 val fullUrl = if (queryParams.isNotEmpty()) {
-                    "${getServerUrl(context)}/api/auto-track?" + queryParams.joinToString("&")
+                    "$baseUrl/api/auto-track?" + queryParams.joinToString("&")
                 } else {
-                    "${getServerUrl(context)}/api/auto-track"
+                    "$baseUrl/api/auto-track"
                 }
                 val url = URL(fullUrl)
                 val conn = url.openConnection() as HttpURLConnection
@@ -239,7 +248,13 @@ object NetworkHelper {
             val syncedIds = mutableListOf<Long>()
             val failedErrors = mutableMapOf<Long, String>()
             try {
-                val fullUrl = "${getServerUrl(context)}/api/transactions/sync"
+                val baseUrl = getServerUrl(context)
+                if (baseUrl.isBlank()) {
+                    transactions.forEach { tx -> failedErrors[tx.id] = "未配置服务器地址" }
+                    callback?.invoke(false, emptyList(), failedErrors)
+                    return@execute
+                }
+                val fullUrl = "$baseUrl/api/transactions/sync"
                 val url = URL(fullUrl)
                 val conn = url.openConnection() as HttpURLConnection
                 conn.requestMethod = "POST"
@@ -345,12 +360,17 @@ object NetworkHelper {
     fun fetchCategories(callback: ((Boolean, List<CachedCategory>) -> Unit)? = null) {
         networkExecutor.execute {
             try {
+                val baseUrl = getServerUrl()
+                if (baseUrl.isBlank()) {
+                    callback?.invoke(false, emptyList())
+                    return@execute
+                }
                 val username = getUsername()
                 val encodedUser = try { java.net.URLEncoder.encode(username, "UTF-8") } catch (_: Exception) { "" }
                 val fullUrl = if (encodedUser.isNotEmpty()) {
-                    "${getServerUrl()}/api/categories?username=$encodedUser"
+                    "$baseUrl/api/categories?username=$encodedUser"
                 } else {
-                    "${getServerUrl()}/api/categories"
+                    "$baseUrl/api/categories"
                 }
                 val url = URL(fullUrl)
                 val conn = url.openConnection() as HttpURLConnection
@@ -395,9 +415,14 @@ object NetworkHelper {
     fun getRecycleBinItems(page: Int = 1, callback: ((Boolean, List<JSONObject>, Int, String?) -> Unit)?) {
         networkExecutor.execute {
             try {
+                val baseUrl = getServerUrl()
+                if (baseUrl.isBlank()) {
+                    callback?.invoke(false, emptyList(), 0, "Server URL not configured")
+                    return@execute
+                }
                 val username = getUsername()
                 val encodedUser = try { java.net.URLEncoder.encode(username, "UTF-8") } catch (_: Exception) { "" }
-                val fullUrl = "${getServerUrl()}/api/native/recycle-bin?username=$encodedUser&page=$page"
+                val fullUrl = "$baseUrl/api/native/recycle-bin?username=$encodedUser&page=$page"
                 val url = URL(fullUrl)
                 val conn = url.openConnection() as HttpURLConnection
                 conn.requestMethod = "GET"
@@ -436,9 +461,14 @@ object NetworkHelper {
     fun restoreRecycleBinItem(id: Long, callback: ((Boolean, String?) -> Unit)?) {
         networkExecutor.execute {
             try {
+                val baseUrl = getServerUrl()
+                if (baseUrl.isBlank()) {
+                    callback?.invoke(false, "Server URL not configured")
+                    return@execute
+                }
                 val username = getUsername()
                 val encodedUser = try { java.net.URLEncoder.encode(username, "UTF-8") } catch (_: Exception) { "" }
-                val fullUrl = "${getServerUrl()}/api/native/recycle-bin/$id/restore?username=$encodedUser"
+                val fullUrl = "$baseUrl/api/native/recycle-bin/$id/restore?username=$encodedUser"
                 val url = URL(fullUrl)
                 val conn = url.openConnection() as HttpURLConnection
                 conn.requestMethod = "POST"
@@ -465,9 +495,14 @@ object NetworkHelper {
     fun permanentDeleteRecycleBinItem(id: Long, callback: ((Boolean, String?) -> Unit)?) {
         networkExecutor.execute {
             try {
+                val baseUrl = getServerUrl()
+                if (baseUrl.isBlank()) {
+                    callback?.invoke(false, "Server URL not configured")
+                    return@execute
+                }
                 val username = getUsername()
                 val encodedUser = try { java.net.URLEncoder.encode(username, "UTF-8") } catch (_: Exception) { "" }
-                val fullUrl = "${getServerUrl()}/api/native/recycle-bin/$id/permanent-delete?username=$encodedUser"
+                val fullUrl = "$baseUrl/api/native/recycle-bin/$id/permanent-delete?username=$encodedUser"
                 val url = URL(fullUrl)
                 val conn = url.openConnection() as HttpURLConnection
                 conn.requestMethod = "POST"
@@ -494,9 +529,14 @@ object NetworkHelper {
     fun emptyRecycleBin(callback: ((Boolean, String?) -> Unit)?) {
         networkExecutor.execute {
             try {
+                val baseUrl = getServerUrl()
+                if (baseUrl.isBlank()) {
+                    callback?.invoke(false, "Server URL not configured")
+                    return@execute
+                }
                 val username = getUsername()
                 val encodedUser = try { java.net.URLEncoder.encode(username, "UTF-8") } catch (_: Exception) { "" }
-                val fullUrl = "${getServerUrl()}/api/native/recycle-bin/empty?username=$encodedUser"
+                val fullUrl = "$baseUrl/api/native/recycle-bin/empty?username=$encodedUser"
                 val url = URL(fullUrl)
                 val conn = url.openConnection() as HttpURLConnection
                 conn.requestMethod = "POST"

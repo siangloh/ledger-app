@@ -169,7 +169,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private val openCashflowState = androidx.compose.runtime.mutableStateOf(false)
+    private val openCashflowToken = androidx.compose.runtime.mutableIntStateOf(0)
+    private val openSplitBillToken = androidx.compose.runtime.mutableIntStateOf(0)
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
@@ -182,7 +183,7 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, QuickAddActivity::class.java))
         }
         if (intent?.getBooleanExtra("open_cashflow", false) == true || intent?.getStringExtra("navigate_tab") == "bills") {
-            openCashflowState.value = true
+            openCashflowToken.intValue += 1
         }
     }
 
@@ -218,7 +219,8 @@ class MainActivity : AppCompatActivity() {
                         modifier = androidx.compose.ui.Modifier.fillMaxSize()
                     ) {
                         com.siangloh.ledger.ui.compose.MainAppScreen(
-                            openCashflowOnStart = openCashflowState.value,
+                            openCashflowToken = openCashflowToken.intValue,
+                            openSplitBillToken = openSplitBillToken.intValue,
                             onScanReceipt = { showReceiptScanChooser() },
                             onOpenSettings = { showAppSettingsDialog() },
                             onLogout = {
@@ -796,6 +798,7 @@ class MainActivity : AppCompatActivity() {
                             .setMessage("确定要退出当前账号 ($currentBound) 吗？退出后将返回登录页。")
                             .setPositiveButton("退出登录") { _, _ ->
                                 com.siangloh.ledger.data.AuthManager.logout(this)
+                                com.siangloh.ledger.util.AppLockManager.resetSessionLock()
                                 Toast.makeText(this, "已退出登录", Toast.LENGTH_SHORT).show()
                                 onLogoutCallback?.invoke()
                             }
@@ -895,12 +898,10 @@ class MainActivity : AppCompatActivity() {
                     0 -> {
                         NetworkHelper.setServerUrl(this, "http://192.168.1.12:5000")
                         Toast.makeText(this, "已切换为电脑本地局域网服务器", Toast.LENGTH_SHORT).show()
-                        loadContent()
                     }
                     1 -> {
                         NetworkHelper.setServerUrl(this, "http://127.0.0.1:5000")
                         Toast.makeText(this, "已切换为 USB 本地代理服务器", Toast.LENGTH_SHORT).show()
-                        loadContent()
                     }
                     2 -> showCustomServerUrlInput(currentUrl)
                 }
@@ -921,13 +922,11 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("保存") { _, _ ->
                 val newUrl = input.text.toString().trim()
                 NetworkHelper.setServerUrl(this, newUrl)
-                Toast.makeText(this, "服务器地址已更新并重新加载", Toast.LENGTH_SHORT).show()
-                loadContent()
+                Toast.makeText(this, "服务器地址已更新", Toast.LENGTH_SHORT).show()
             }
             .setNeutralButton("恢复默认") { _, _ ->
                 NetworkHelper.setServerUrl(this, "")
                 Toast.makeText(this, "已恢复为默认服务器地址", Toast.LENGTH_SHORT).show()
-                loadContent()
             }
             .setNegativeButton("取消", null)
             .show()
@@ -1105,10 +1104,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun sendRecognizedTextToWebView(text: String) {
-        val intent = Intent(this, QuickAddActivity::class.java).apply {
-            putExtra("extra_note", text.take(60))
-        }
-        startActivity(intent)
+        val defaultMe = getString(R.string.split_me_default)
+        com.siangloh.ledger.ui.compose.SplitBillDraftHolder.enqueueRecognizedText(this, text, defaultMe)
+        showNativeComposeMode()
+        openSplitBillToken.intValue += 1
     }
 
     private var lastBackPressedTime = 0L
