@@ -568,7 +568,10 @@ fun SharedRecordsTab(
                             return@Button
                         }
                         val target = txToEdit
-                        if (target.type == "transfer" && editAccountId != null && editAccountId == target.toAccountId) {
+                        if ((target.type == "transfer" || target.type == "savings") &&
+                            target.toAccountId != null &&
+                            editAccountId == target.toAccountId
+                        ) {
                             showPlatformToast(s.accountsMustDiffer)
                             return@Button
                         }

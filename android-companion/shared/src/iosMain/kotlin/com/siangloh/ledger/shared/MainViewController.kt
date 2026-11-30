@@ -17,7 +17,7 @@ import platform.UIKit.UIImageJPEGRepresentation
 import platform.UIKit.UIImagePickerController
 import platform.UIKit.UIImagePickerControllerDelegateProtocol
 import platform.UIKit.UIImagePickerControllerOriginalImage
-import platform.UIKit.UIImagePickerControllerSourceTypePhotoLibrary
+import platform.UIKit.UIImagePickerControllerSourceType
 import platform.UIKit.UINavigationControllerDelegateProtocol
 import platform.UIKit.UISceneActivationStateForegroundActive
 import platform.UIKit.UIViewController
@@ -46,7 +46,10 @@ fun MainViewController() = ComposeUIViewController(
 private fun pickIosReceiptImage(onPicked: (ByteArray) -> Unit) {
     dispatch_async(dispatch_get_main_queue()) {
         try {
-            if (!UIImagePickerController.isSourceTypeAvailable(UIImagePickerControllerSourceTypePhotoLibrary)) {
+            if (!UIImagePickerController.isSourceTypeAvailable(
+                    UIImagePickerControllerSourceType.UIImagePickerControllerSourceTypePhotoLibrary
+                )
+            ) {
                 println("pickIosReceiptImage: photo library source type is unavailable")
                 return@dispatch_async
             }
@@ -60,7 +63,7 @@ private fun pickIosReceiptImage(onPicked: (ByteArray) -> Unit) {
             activeReceiptPickerDelegate?.cancelSilently()
 
             val picker = UIImagePickerController()
-            picker.sourceType = UIImagePickerControllerSourceTypePhotoLibrary
+            picker.sourceType = UIImagePickerControllerSourceType.UIImagePickerControllerSourceTypePhotoLibrary
             picker.allowsEditing = false
 
             val delegate = ReceiptImagePickerDelegate(onPicked)

@@ -386,14 +386,17 @@ fun SharedAnalyticsAccountsTab(
                         }
                         scope.launch {
                             try {
-                                withContext(Dispatchers.IO) {
-                                    AppDatabase.getInstance()
-                                        .localAccountDao()
-                                        .update(targetAccount.copy(balance = parsed))
+                                val updated = SharedLedgerEngine.adjustAccountBalance(
+                                    accountId = targetAccount.id,
+                                    newBalance = parsed
+                                )
+                                if (updated) {
+                                    editingAccount = null
+                                    showPlatformToast(s.balanceUpdated)
+                                    onDataChanged()
+                                } else {
+                                    showPlatformToast(s.balanceUpdateFailed)
                                 }
-                                editingAccount = null
-                                showPlatformToast(s.balanceUpdated)
-                                onDataChanged()
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {

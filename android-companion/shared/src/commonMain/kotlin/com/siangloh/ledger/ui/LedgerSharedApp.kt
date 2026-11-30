@@ -149,7 +149,8 @@ fun LedgerSharedApp(runUiSmokeTest: Boolean = false) {
             }
         }
 
-        LaunchedEffect(Unit) {
+        LaunchedEffect(isLocked) {
+            if (isLocked) return@LaunchedEffect
             SharedDeepLinkBus.pendingRoute
                 .filterNotNull()
                 .collect {

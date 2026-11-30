@@ -237,9 +237,14 @@ fun SharedAddTab(
         )
     }
 
+    var lastHandledToken by remember { mutableIntStateOf(0) }
     LaunchedEffect(autoSmartPasteToken) {
-        if (autoSmartPasteToken > 0) {
-            onAutoSmartPasteConsumed()
+        if (autoSmartPasteToken == 0) {
+            lastHandledToken = 0
+            return@LaunchedEffect
+        }
+        if (autoSmartPasteToken > 0 && autoSmartPasteToken != lastHandledToken) {
+            lastHandledToken = autoSmartPasteToken
             if (accounts.isEmpty()) {
                 runCatching {
                     SharedLedgerEngine.initDefaultsIfNeeded()
@@ -250,6 +255,7 @@ fun SharedAddTab(
                 }
             }
             triggerSmartPaste()
+            onAutoSmartPasteConsumed()
         }
     }
 
