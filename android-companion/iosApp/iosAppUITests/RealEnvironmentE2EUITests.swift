@@ -129,6 +129,38 @@ final class RealEnvironmentE2EUITests: XCTestCase {
         }
     }
 
+    private func captureShowcase(_ name: String) {
+        Thread.sleep(forTimeInterval: 0.7)
+        let shot = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        let dir = URL(fileURLWithPath: "/tmp/ios_showcase", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let fileUrl = dir.appendingPathComponent("\(name).png")
+        try? shot.pngRepresentation.write(to: fileUrl)
+    }
+
+    private func dismissModalDialog() {
+        let closePredicate = NSPredicate(
+            format: "label IN %@ OR label CONTAINS[c] 'close' OR label CONTAINS[c] '关闭'",
+            ["完成", "关闭", "取消", "Done", "Close", "Cancel", "Selesai", "Tutup", "Batal"]
+        )
+        let closeBtn = app.descendants(matching: .any).matching(closePredicate).firstMatch
+        if closeBtn.waitForExistence(timeout: 3.0) {
+            if closeBtn.isHittable {
+                closeBtn.tap()
+            } else {
+                closeBtn.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+    }
+
     func testRealEnvironmentE2EFlows() {
         // Flow 1: Tab 4 (More) -> Language switching (English -> Melayu -> 中文)
         tapElement(tag: "nav_tab_4", labels: ["更多", "More", "Lagi"])
@@ -141,6 +173,7 @@ final class RealEnvironmentE2EUITests: XCTestCase {
 
         tapElement(tag: "more_lang_0", labels: ["中文"])
         assertTextExists(["更多设置"])
+        captureShowcase("01_more_settings")
 
         // Flow 2: Backup JSON & Export CSV
         tapElement(tag: "more_btn_backup", labels: ["备份数据", "Backup"])
@@ -153,21 +186,42 @@ final class RealEnvironmentE2EUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "App must stay runningForeground after Export CSV")
         dismissAnySheetOrAlert()
 
+        // Flow 2b: Capture Smart Tools & iPhone Auto-Tracking Guide + Feature Modals
+        app.swipeUp()
+        captureShowcase("02_more_tools_shortcuts")
+
+        tapElement(tag: "more_btn_recurring", labels: ["固定周期账单", "Recurring Bills"])
+        captureShowcase("03_recurring_bills")
+        dismissModalDialog()
+
+        tapElement(tag: "more_btn_split_bill", labels: ["AA 聚餐分账", "Split Bill"])
+        captureShowcase("04_split_bill")
+        dismissModalDialog()
+
+        tapElement(tag: "more_btn_categories", labels: ["自定义分类", "Custom Categories"])
+        captureShowcase("05_custom_categories")
+        dismissModalDialog()
+
         // Flow 3: Tab 2 (Add) -> Quick +50 and +10 -> Save -> Verify 60.00 on Overview
         tapElement(tag: "nav_tab_2", labels: ["记账", "Add", "Catat"])
         tapElement(tag: "add_quick_50", labels: ["+50"])
         tapElement(tag: "add_quick_10", labels: ["+10"])
+        captureShowcase("06_add_smart_paste")
         tapElement(tag: "add_btn_save", labels: ["保存记录", "保存", "Save"])
         assertTextExists(["60.00"])
         XCTAssertEqual(app.state, .runningForeground)
+        captureShowcase("07_overview_budget_badge")
 
         // Flow 4: Tab 1 (Records) filters & Tab 3 (Analytics) Accounts + hide toggle
         tapElement(tag: "nav_tab_1", labels: ["账单", "Records", "Rekod"])
+        captureShowcase("08_records_badge")
         tapElement(tag: "records_filter_1", labels: ["支出", "Expense", "Perbelanjaan"])
         tapElement(tag: "records_filter_0", labels: ["全部", "All", "Semua"])
 
         tapElement(tag: "nav_tab_3", labels: ["分析", "Analytics", "Analisis"])
+        captureShowcase("09_analytics_cashflow")
         tapElement(tag: "analytics_subtab_1", labels: ["资产账户", "Accounts", "Akaun"])
+        captureShowcase("10_analytics_accounts")
         tapElement(tag: "accounts_toggle_hide", labels: ["隐藏", "显示", "Hide", "Show"])
         XCTAssertEqual(app.state, .runningForeground)
 

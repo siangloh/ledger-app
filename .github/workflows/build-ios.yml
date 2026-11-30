@@ -156,15 +156,19 @@ jobs:
       - name: Publish latest iOS Simulator screenshot to repo
         run: |
           set -e
-          mkdir -p static/download
+          mkdir -p static/download/ios_showcase
           cp android-companion/iosApp/ios_simulator_boot.png static/download/ios_simulator_latest.png
+          if [ -d /tmp/ios_showcase ] && ls /tmp/ios_showcase/*.png >/dev/null 2>&1; then
+            cp /tmp/ios_showcase/*.png static/download/ios_showcase/
+            ls -lh static/download/ios_showcase/
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          if git diff --quiet -- static/download/ios_simulator_latest.png && [ -n "$(git ls-files static/download/ios_simulator_latest.png)" ]; then
-            echo "iOS screenshot unchanged, nothing to publish."
+          if git diff --quiet -- static/download/ios_simulator_latest.png static/download/ios_showcase && [ -n "$(git ls-files static/download/ios_simulator_latest.png)" ]; then
+            echo "iOS screenshots unchanged, nothing to publish."
           else
-            git add static/download/ios_simulator_latest.png
-            git commit -m "chore(ios): publish latest iOS simulator screenshot [skip ci]"
+            git add static/download/ios_simulator_latest.png static/download/ios_showcase
+            git commit -m "chore(ios): publish latest iOS simulator screenshots [skip ci]"
             git pull --rebase origin main
             git push origin main
           fi
