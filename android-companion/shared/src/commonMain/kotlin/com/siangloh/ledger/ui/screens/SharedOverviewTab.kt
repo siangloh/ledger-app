@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -204,7 +205,7 @@ fun SharedOverviewTab(
         }
 
         item {
-            OverviewHeroCard(stats = overviewStats, s = s)
+            OverviewHeroCard(stats = overviewStats, lang = currentLang, s = s)
         }
 
         item {
@@ -591,7 +592,29 @@ private fun OverviewMonthlyBudgetCard(
 }
 
 @Composable
-private fun OverviewHeroCard(stats: SharedOverviewStats, s: LedgerUiStrings) {
+private fun OverviewHeroCard(
+    stats: SharedOverviewStats,
+    lang: String,
+    s: LedgerUiStrings
+) {
+    val income = stats.income.coerceAtLeast(0.0)
+    val expense = stats.expense.coerceAtLeast(0.0)
+    val savings = stats.savings.coerceAtLeast(0.0)
+    val net = stats.netBalance
+    val isPositive = net >= 0.0
+    val absNet = if (net < 0.0) -net else net
+
+    val spentLabel = when (lang) {
+        "en" -> "Spent RM ${formatMoney(expense)}"
+        "ms" -> "Belanja RM ${formatMoney(expense)}"
+        else -> "已花 RM ${formatMoney(expense)}"
+    }
+    val statusLabel = when (lang) {
+        "en" -> if (isPositive) "Left RM ${formatMoney(absNet)}" else "Over RM ${formatMoney(absNet)}"
+        "ms" -> if (isPositive) "Baki RM ${formatMoney(absNet)}" else "Defisit RM ${formatMoney(absNet)}"
+        else -> if (isPositive) "剩余 RM ${formatMoney(absNet)}" else "超支 RM ${formatMoney(absNet)}"
+    }
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -619,9 +642,9 @@ private fun OverviewHeroCard(stats: SharedOverviewStats, s: LedgerUiStrings) {
                 overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(modifier = Modifier.height(18.dp))
-            HorizontalDivider(color = Slate100, thickness = 1.dp)
             Spacer(modifier = Modifier.height(16.dp))
+            HorizontalDivider(color = Slate100, thickness = 1.dp)
+            Spacer(modifier = Modifier.height(14.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -645,6 +668,115 @@ private fun OverviewHeroCard(stats: SharedOverviewStats, s: LedgerUiStrings) {
                     valueColor = PrimaryTeal,
                     modifier = Modifier.weight(1f)
                 )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Android-parity 3-color spent / savings / remaining progress bar
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(ExpenseRed)
+                    )
+                    Text(
+                        text = spentLabel,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Slate600
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(if (isPositive) IncomeGreen else ExpenseRed)
+                    )
+                    Text(
+                        text = statusLabel,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isPositive) IncomeGreen else ExpenseRed
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(7.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Slate100)
+            ) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    if (income > 0.0) {
+                        val expW = (expense / income).coerceIn(0.0, 1.0).toFloat()
+                        val savW = (savings / income).coerceIn(0.0, 1.0).toFloat()
+                        val availW = if (isPositive) (net / income).coerceIn(0.0, 1.0).toFloat() else 0f
+                        val sumW = expW + savW + availW
+                        if (sumW > 0f) {
+                            if (expW > 0f) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(expW)
+                                        .fillMaxHeight()
+                                        .background(ExpenseRed)
+                                )
+                            }
+                            if (savW > 0f) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(savW)
+                                        .fillMaxHeight()
+                                        .background(Color(0xFFD97706))
+                                )
+                            }
+                            if (availW > 0f) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(availW)
+                                        .fillMaxHeight()
+                                        .background(IncomeGreen)
+                                )
+                            }
+                        }
+                    } else if (expense > 0.0 || savings > 0.0) {
+                        val totalOut = expense + savings
+                        val expW = (expense / totalOut).toFloat()
+                        val savW = (savings / totalOut).toFloat()
+                        if (expW > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(expW)
+                                    .fillMaxHeight()
+                                    .background(ExpenseRed)
+                            )
+                        }
+                        if (savW > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(savW)
+                                    .fillMaxHeight()
+                                    .background(Color(0xFFD97706))
+                            )
+                        }
+                    }
+                }
             }
         }
     }
