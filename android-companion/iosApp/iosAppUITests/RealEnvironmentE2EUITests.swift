@@ -144,7 +144,7 @@ final class RealEnvironmentE2EUITests: XCTestCase {
 
     private func dismissModalDialog() {
         let closePredicate = NSPredicate(
-            format: "label IN %@ OR label CONTAINS[c] 'close' OR label CONTAINS[c] '关闭'",
+            format: "identifier == 'split_bill_close' OR label IN %@ OR label CONTAINS[c] 'close' OR label CONTAINS[c] '关闭'",
             ["完成", "关闭", "取消", "Done", "Close", "Cancel", "Selesai", "Tutup", "Batal"]
         )
         let closeBtn = app.descendants(matching: .any).matching(closePredicate).firstMatch
@@ -154,10 +154,21 @@ final class RealEnvironmentE2EUITests: XCTestCase {
             } else {
                 closeBtn.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             }
-            Thread.sleep(forTimeInterval: 0.5)
+            Thread.sleep(forTimeInterval: 1.0)
         } else {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
-            Thread.sleep(forTimeInterval: 0.5)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+            Thread.sleep(forTimeInterval: 1.0)
+        }
+    }
+
+    private func switchToTab(tag: String, labels: [String], expectedTag: String) {
+        tapElement(tag: tag, labels: labels)
+        let expected = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == %@", expectedTag))
+            .firstMatch
+        if !expected.waitForExistence(timeout: 4.0) {
+            // Retry tap once in case a prior modal scrim absorbed the first tap
+            tapElement(tag: tag, labels: labels)
         }
     }
 
@@ -203,7 +214,7 @@ final class RealEnvironmentE2EUITests: XCTestCase {
         dismissModalDialog()
 
         // Flow 3: Tab 2 (Add) -> Quick +50 and +10 -> Save -> Verify 60.00 on Overview
-        tapElement(tag: "nav_tab_2", labels: ["记账", "Add", "Catat"])
+        switchToTab(tag: "nav_tab_2", labels: ["记账", "Add", "Catat"], expectedTag: "add_quick_50")
         tapElement(tag: "add_quick_50", labels: ["+50"])
         tapElement(tag: "add_quick_10", labels: ["+10"])
         captureShowcase("06_add_smart_paste")
