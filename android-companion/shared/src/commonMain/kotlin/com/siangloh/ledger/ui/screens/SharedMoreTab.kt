@@ -150,6 +150,15 @@ fun SharedMoreTab(
     var showSplitBillDialog by remember { mutableStateOf(false) }
     var showCategoriesDialog by remember { mutableStateOf(false) }
 
+    if (showCategoriesDialog) {
+        SharedCategoryBudgetPage(
+            dataRevision = dataRevision,
+            onDataChanged = onDataChanged,
+            onBack = { showCategoriesDialog = false }
+        )
+        return
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -709,15 +718,6 @@ fun SharedMoreTab(
                     }
                 }
             }
-        )
-    }
-
-    if (showCategoriesDialog) {
-        CustomCategoriesDialog(
-            lang = currentLang,
-            s = s,
-            onDismiss = { showCategoriesDialog = false },
-            onCategoriesChanged = onDataChanged
         )
     }
 }

@@ -209,14 +209,16 @@ final class RealEnvironmentE2EUITests: XCTestCase {
         captureShowcase("04_split_bill")
         dismissModalDialog()
 
-        tapElement(tag: "more_btn_categories", labels: ["自定义分类", "Custom Categories"])
+        tapElement(tag: "more_btn_categories", labels: ["分类与月度限额", "自定义分类", "Categories"])
         captureShowcase("05_custom_categories")
-        dismissModalDialog()
+        tapElement(tag: "category_budget_back", labels: ["Back", "返回"])
+        Thread.sleep(forTimeInterval: 0.6)
 
-        // Flow 3: Tab 2 (Add) -> Quick +50 and +10 -> Save -> Verify 60.00 on Overview
+        // Flow 3: Tab 2 (Add) -> Quick +50 and +10 -> Select Touch 'n Go -> Save -> Verify 60.00 on Overview
         switchToTab(tag: "nav_tab_2", labels: ["记账", "Add", "Catat"], expectedTag: "add_quick_50")
         tapElement(tag: "add_quick_50", labels: ["+50"])
         tapElement(tag: "add_quick_10", labels: ["+10"])
+        tapElement(tag: "Touch 'n Go", labels: ["Touch 'n Go"])
         captureShowcase("06_add_smart_paste")
         tapElement(tag: "add_btn_save", labels: ["保存记录", "保存", "Save"])
         assertTextExists(["60.00"])
