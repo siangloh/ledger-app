@@ -509,6 +509,91 @@ object SharedLedgerEngine {
         }
     }
 
+    suspend fun batchUpdateCategory(
+        txIds: Collection<Long>,
+        newCategory: String,
+        db: AppDatabase = AppDatabase.getInstance()
+    ): Int = withContext(Dispatchers.IO) {
+        if (txIds.isEmpty()) return@withContext 0
+        val cleanCat = cleanCategoryName(newCategory)
+        writeMutex.withLock {
+            val txDao = db.localTransactionDao()
+            val nowMs = Clock.System.now().toEpochMilliseconds()
+            var count = 0
+            for (id in txIds.distinct()) {
+                val existing = txDao.getById(id) ?: continue
+                if (existing.type == "transfer") continue
+                txDao.update(existing.copy(category = cleanCat, updatedAt = nowMs))
+                count++
+            }
+            if (count > 0) notifyDataChanged()
+            count
+        }
+    }
+
+    suspend fun batchUpdateAccount(
+        txIds: Collection<Long>,
+        newAccountId: Int,
+        db: AppDatabase = AppDatabase.getInstance()
+    ): Int = withContext(Dispatchers.IO) {
+        if (txIds.isEmpty()) return@withContext 0
+        writeMutex.withLock {
+            val txDao = db.localTransactionDao()
+            val accountDao = db.localAccountDao()
+            val nowMs = Clock.System.now().toEpochMilliseconds()
+            var count = 0
+            for (id in txIds.distinct()) {
+                val existing = txDao.getById(id) ?: continue
+                if (existing.accountId == newAccountId) continue
+                if ((existing.type == "transfer" || existing.type == "savings") && existing.toAccountId == newAccountId) {
+                    continue
+                }
+                val netDeltas = computeUpdateAccountDeltas(
+                    oldTx = existing,
+                    newType = existing.type,
+                    newAmount = existing.amount,
+                    newAccountId = newAccountId,
+                    newToAccountId = existing.toAccountId
+                )
+                txDao.update(existing.copy(accountId = newAccountId, updatedAt = nowMs))
+                for ((accId, delta) in netDeltas) {
+                    accountDao.updateBalance(accId, delta)
+                }
+                count++
+            }
+            if (count > 0) notifyDataChanged()
+            count
+        }
+    }
+
+    suspend fun batchDeleteTransactions(
+        txIds: Collection<Long>,
+        db: AppDatabase = AppDatabase.getInstance()
+    ): Int = withContext(Dispatchers.IO) {
+        if (txIds.isEmpty()) return@withContext 0
+        writeMutex.withLock {
+            val txDao = db.localTransactionDao()
+            val accountDao = db.localAccountDao()
+            var count = 0
+            for (id in txIds.distinct()) {
+                val existing = txDao.getById(id) ?: continue
+                val deltas = computeAccountDeltas(
+                    type = existing.type,
+                    amount = existing.amount,
+                    accountId = existing.accountId,
+                    toAccountId = existing.toAccountId
+                )
+                for ((accId, delta) in deltas) {
+                    accountDao.updateBalance(accId, roundCents(-delta))
+                }
+                txDao.deleteById(id)
+                count++
+            }
+            if (count > 0) notifyDataChanged()
+            count
+        }
+    }
+
     suspend fun createAccount(
         name: String,
         type: String,

@@ -1107,4 +1107,22 @@
     <string name="security_restore_confirm_btn">Restore Now</string>
     <string name="security_restore_success_fmt">Restored %1$d records successfully</string>
     <string name="security_restore_invalid_file">Invalid or corrupted backup file</string>
+
+    <!-- Multi-select Batch Operations -->
+    <string name="records_batch_selected_fmt">%1$d selected</string>
+    <string name="records_batch_select_all">Select All</string>
+    <string name="records_batch_deselect_all">Clear</string>
+    <string name="records_batch_change_category">Category</string>
+    <string name="records_batch_change_account">Account</string>
+    <string name="records_batch_delete">Delete</string>
+    <string name="records_batch_category_title">Batch Change Category</string>
+    <string name="records_batch_category_desc_fmt">Change category for %1$d selected records to:</string>
+    <string name="records_batch_account_title">Batch Change Account</string>
+    <string name="records_batch_account_desc_fmt">Move %1$d selected records to account (balances recalculate automatically):</string>
+    <string name="records_batch_delete_title">Delete Selected Records?</string>
+    <string name="records_batch_delete_desc_fmt">Delete %1$d selected records? Account balances will be restored automatically.</string>
+    <string name="records_batch_delete_confirm">Delete</string>
+    <string name="records_batch_updated_cat_fmt">Updated %1$d records to \"%2$s\"</string>
+    <string name="records_batch_updated_acc_fmt">Moved %1$d records to \"%2$s\"</string>
+    <string name="records_batch_deleted_fmt">Deleted %1$d records</string>
 </resources>

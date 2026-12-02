@@ -1177,4 +1177,22 @@
     <string name="security_restore_confirm_btn">Pulihkan Sekarang</string>
     <string name="security_restore_success_fmt">Berjaya memulihkan %1$d rekod</string>
     <string name="security_restore_invalid_file">Fail sandaran tidak sah atau rosak</string>
+
+    <!-- Pilih Berbilang & Operasi Berkelompok -->
+    <string name="records_batch_selected_fmt">%1$d dipilih</string>
+    <string name="records_batch_select_all">Pilih Semua</string>
+    <string name="records_batch_deselect_all">Batal Pilih</string>
+    <string name="records_batch_change_category">Kategori</string>
+    <string name="records_batch_change_account">Akaun</string>
+    <string name="records_batch_delete">Padam</string>
+    <string name="records_batch_category_title">Tukar Kategori Berkelompok</string>
+    <string name="records_batch_category_desc_fmt">Tukar kategori bagi %1$d rekod dipilih kepada:</string>
+    <string name="records_batch_account_title">Tukar Akaun Berkelompok</string>
+    <string name="records_batch_account_desc_fmt">Pindahkan %1$d rekod dipilih ke akaun berikut (baki dikira semula secara automatik):</string>
+    <string name="records_batch_delete_title">Padam Rekod Dipilih?</string>
+    <string name="records_batch_delete_desc_fmt">Padam %1$d rekod dipilih? Baki akaun akan dipulihkan secara automatik.</string>
+    <string name="records_batch_delete_confirm">Padam</string>
+    <string name="records_batch_updated_cat_fmt">%1$d rekod dikemas kini ke \"%2$s\"</string>
+    <string name="records_batch_updated_acc_fmt">%1$d rekod dipindahkan ke \"%2$s\"</string>
+    <string name="records_batch_deleted_fmt">%1$d rekod dipadamkan</string>
 </resources>

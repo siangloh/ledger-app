@@ -4,6 +4,7 @@ import android.app.DatePickerDialog
 import android.content.Context
 import android.util.Log
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -26,7 +27,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
@@ -95,6 +99,18 @@ fun RecordsScreen(
     var showDeleteConfirm by remember { mutableStateOf<TransactionRecord?>(null) }
     var loadJob by remember { mutableStateOf<Job?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // 长按多选与批量编辑状态
+    var selectedTxIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    val isSelectionMode = selectedTxIds.isNotEmpty()
+    var showBatchCategoryDialog by remember { mutableStateOf(false) }
+    var showBatchAccountDialog by remember { mutableStateOf(false) }
+    var showBatchDeleteConfirm by remember { mutableStateOf(false) }
+    var isBatchRunning by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = isSelectionMode) {
+        selectedTxIds = emptySet()
+    }
 
     // 筛选预设与多维度高级筛选状态
     var savedFilters by remember { mutableStateOf<List<SavedFilterRecord>>(emptyList()) }
@@ -360,6 +376,7 @@ fun RecordsScreen(
     }
 
     LaunchedEffect(selectedType, selectedMonth, debouncedSearchQuery, filterCategory, filterAccountId, filterMinAmount, filterMaxAmount, filterStartDate, filterEndDate, filterSource, filterChannel) {
+        selectedTxIds = emptySet()
         loadData(resetPage = true)
     }
 
@@ -376,6 +393,64 @@ fun RecordsScreen(
                 )
             }
         },
+        bottomBar = {
+            AnimatedVisibility(
+                visible = isSelectionMode,
+                enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = Slate900,
+                    shadowElevation = 10.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    if (isBatchRunning) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                color = Color.White,
+                                strokeWidth = 2.dp
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RecordsBatchActionButton(
+                                icon = Icons.Default.Category,
+                                label = stringResource(R.string.records_batch_change_category),
+                                tint = Color.White,
+                                onClick = { showBatchCategoryDialog = true }
+                            )
+                            RecordsBatchActionButton(
+                                icon = Icons.Default.AccountBalanceWallet,
+                                label = stringResource(R.string.records_batch_change_account),
+                                tint = Color.White,
+                                onClick = { showBatchAccountDialog = true }
+                            )
+                            RecordsBatchActionButton(
+                                icon = Icons.Default.Delete,
+                                label = stringResource(R.string.records_batch_delete),
+                                tint = Color(0xFFFB7185),
+                                onClick = { showBatchDeleteConfirm = true }
+                            )
+                        }
+                    }
+                }
+            }
+        },
         topBar = {
             Column(
                 modifier = Modifier
@@ -384,30 +459,80 @@ fun RecordsScreen(
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                // 顶部标题与快速记账
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.records_title),
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Slate900
-                    )
-                    IconButton(
-                        onClick = onNavigateToAdd,
+                // 顶部标题与快速记账（多选模式下切换为批量选择顶栏）
+                if (isSelectionMode) {
+                    val visibleIds = remember(transactions) { transactions.map { it.id }.toSet() }
+                    val allSelected = visibleIds.isNotEmpty() && visibleIds.all { it in selectedTxIds }
+                    Row(
                         modifier = Modifier
-                            .size(36.dp)
-                            .background(PrimaryTeal, CircleShape)
+                            .fillMaxWidth()
+                            .background(PrimaryTealSubtle, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = stringResource(R.string.nav_add),
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = { selectedTxIds = emptySet() },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = stringResource(R.string.common_cancel),
+                                    tint = Slate800,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.records_batch_selected_fmt, selectedTxIds.size),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Slate900
+                            )
+                        }
+                        TextButton(
+                            onClick = {
+                                selectedTxIds = if (allSelected) emptySet() else visibleIds
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (allSelected) R.string.records_batch_deselect_all
+                                    else R.string.records_batch_select_all
+                                ),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = PrimaryTeal
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.records_title),
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Slate900
                         )
+                        IconButton(
+                            onClick = onNavigateToAdd,
+                            modifier = Modifier
+                                .size(36.dp)
+                                .background(PrimaryTeal, CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = stringResource(R.string.nav_add),
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
 
@@ -1139,9 +1264,21 @@ fun RecordsScreen(
                         }
                     }
                     items(transactions, key = { it.id }) { tx ->
+                        val isSelected = tx.id in selectedTxIds
                         TransactionCard(
                             tx = tx,
-                            onClick = { editingTx = tx }
+                            isSelectionMode = isSelectionMode,
+                            isSelected = isSelected,
+                            onClick = {
+                                if (isSelectionMode) {
+                                    selectedTxIds = if (isSelected) selectedTxIds - tx.id else selectedTxIds + tx.id
+                                } else {
+                                    editingTx = tx
+                                }
+                            },
+                            onLongClick = {
+                                selectedTxIds = if (isSelected) selectedTxIds - tx.id else selectedTxIds + tx.id
+                            }
                         )
                     }
                     if (hasMore) {
@@ -1264,6 +1401,268 @@ fun RecordsScreen(
         )
     }
 
+    // 批量修改分类弹窗
+    if (showBatchCategoryDialog && isSelectionMode) {
+        val selectedTxs = remember(transactions, selectedTxIds) {
+            transactions.filter { it.id in selectedTxIds }
+        }
+        val catList = remember(availableCategories) {
+            availableCategories.ifEmpty {
+                listOf("餐饮", "交通", "购物", "杂货", "居家", "娱乐", "医疗", "通讯", "人情", "其他")
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { if (!isBatchRunning) showBatchCategoryDialog = false },
+            containerColor = Color.White,
+            titleContentColor = Slate900,
+            textContentColor = Slate800,
+            title = {
+                Text(
+                    stringResource(R.string.records_batch_category_title),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
+                    color = Slate900
+                )
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        stringResource(R.string.records_batch_category_desc_fmt, selectedTxs.size),
+                        fontSize = 13.sp,
+                        color = Slate600
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 300.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        catList.forEach { cat ->
+                            val locCat = CategoryUiHelper.getLocalizedCategoryName(context, cat)
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Slate50,
+                                border = BorderStroke(1.dp, Slate200),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !isBatchRunning) {
+                                        showBatchCategoryDialog = false
+                                        isBatchRunning = true
+                                        scope.launch {
+                                            var updated = 0
+                                            for (tx in selectedTxs) {
+                                                if (tx.type == "transfer") continue
+                                                val res = NativeLedgerApi.updateTransaction(
+                                                    context = context,
+                                                    txId = tx.id,
+                                                    type = tx.type,
+                                                    amount = tx.amount,
+                                                    category = cat,
+                                                    date = tx.date,
+                                                    note = tx.note,
+                                                    tags = tx.tags,
+                                                    accountId = tx.accountId,
+                                                    toAccountId = tx.toAccountId
+                                                )
+                                                if (res.isSuccess) updated++
+                                            }
+                                            isBatchRunning = false
+                                            selectedTxIds = emptySet()
+                                            loadData(resetPage = true, forceRefresh = true)
+                                            Toast.makeText(
+                                                context,
+                                                context.getString(R.string.records_batch_updated_cat_fmt, updated, locCat),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    CategoryIconBadge(category = cat, type = "expense", size = 30.dp, iconSize = 15.dp)
+                                    Text(locCat, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Slate900)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showBatchCategoryDialog = false }) {
+                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                }
+            }
+        )
+    }
+
+    // 批量修改账户弹窗
+    if (showBatchAccountDialog && isSelectionMode) {
+        val selectedTxs = remember(transactions, selectedTxIds) {
+            transactions.filter { it.id in selectedTxIds }
+        }
+        AlertDialog(
+            onDismissRequest = { if (!isBatchRunning) showBatchAccountDialog = false },
+            containerColor = Color.White,
+            titleContentColor = Slate900,
+            textContentColor = Slate800,
+            title = {
+                Text(
+                    stringResource(R.string.records_batch_account_title),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
+                    color = Slate900
+                )
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        stringResource(R.string.records_batch_account_desc_fmt, selectedTxs.size),
+                        fontSize = 13.sp,
+                        color = Slate600
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 300.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        availableAccounts.forEach { acc ->
+                            val locAcc = CategoryUiHelper.getLocalizedAccountName(context, acc.name)
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Slate50,
+                                border = BorderStroke(1.dp, Slate200),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !isBatchRunning) {
+                                        showBatchAccountDialog = false
+                                        isBatchRunning = true
+                                        scope.launch {
+                                            var updated = 0
+                                            for (tx in selectedTxs) {
+                                                if (tx.accountId == acc.id) continue
+                                                if (tx.type == "transfer" && tx.toAccountId == acc.id) continue
+                                                val res = NativeLedgerApi.updateTransaction(
+                                                    context = context,
+                                                    txId = tx.id,
+                                                    type = tx.type,
+                                                    amount = tx.amount,
+                                                    category = tx.category,
+                                                    date = tx.date,
+                                                    note = tx.note,
+                                                    tags = tx.tags,
+                                                    accountId = acc.id,
+                                                    toAccountId = tx.toAccountId
+                                                )
+                                                if (res.isSuccess) updated++
+                                            }
+                                            isBatchRunning = false
+                                            selectedTxIds = emptySet()
+                                            loadData(resetPage = true, forceRefresh = true)
+                                            Toast.makeText(
+                                                context,
+                                                context.getString(R.string.records_batch_updated_acc_fmt, updated, locAcc),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(locAcc, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Slate900)
+                                    Text(
+                                        "RM ${String.format(Locale.US, "%.2f", acc.balance)}",
+                                        fontSize = 12.sp,
+                                        color = Slate500
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showBatchAccountDialog = false }) {
+                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                }
+            }
+        )
+    }
+
+    // 批量删除确认弹窗
+    if (showBatchDeleteConfirm && isSelectionMode) {
+        val targetIds = selectedTxIds.toList()
+        AlertDialog(
+            onDismissRequest = { if (!isBatchRunning) showBatchDeleteConfirm = false },
+            containerColor = Color.White,
+            titleContentColor = Slate900,
+            textContentColor = Slate800,
+            title = {
+                Text(
+                    stringResource(R.string.records_batch_delete_title),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
+                    color = Slate900
+                )
+            },
+            text = {
+                Text(
+                    stringResource(R.string.records_batch_delete_desc_fmt, targetIds.size),
+                    fontSize = 13.sp,
+                    color = Slate600
+                )
+            },
+            confirmButton = {
+                Button(
+                    enabled = !isBatchRunning,
+                    onClick = {
+                        showBatchDeleteConfirm = false
+                        isBatchRunning = true
+                        scope.launch {
+                            var deleted = 0
+                            for (id in targetIds) {
+                                val res = NativeLedgerApi.deleteTransaction(context, id)
+                                if (res.isSuccess) deleted++
+                            }
+                            isBatchRunning = false
+                            selectedTxIds = emptySet()
+                            loadData(resetPage = true, forceRefresh = true)
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.records_batch_deleted_fmt, deleted),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Rose500)
+                ) {
+                    Text(stringResource(R.string.records_batch_delete_confirm), color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBatchDeleteConfirm = false }) {
+                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                }
+            }
+        )
+    }
+
     // 高级筛选底部抽屉
     if (showAdvancedFilterSheet) {
         AdvancedFilterBottomSheet(
@@ -1329,11 +1728,46 @@ fun RecordsScreen(
 
 
 @Composable
-fun TransactionCard(
-    tx: TransactionRecord,
+private fun RecordsBatchActionButton(
+    icon: ImageVector,
+    label: String,
+    tint: Color,
     onClick: () -> Unit
 ) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            color = tint
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun TransactionCard(
+    tx: TransactionRecord,
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit = {}
+) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
 
     // Remember expensive computations & string formatting so lazy list scrolling stays buttery smooth
     val amountColor = remember(tx.type) {
@@ -1389,12 +1823,21 @@ fun TransactionCard(
 
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color.White,
+        color = if (isSelected) PrimaryTealSubtle.copy(alpha = 0.45f) else Color.White,
         shadowElevation = 0.5.dp,
-        border = BorderStroke(1.dp, Slate100),
+        border = BorderStroke(
+            width = if (isSelected) 1.5.dp else 1.dp,
+            color = if (isSelected) PrimaryTeal else Slate100
+        ),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongClick()
+                }
+            )
     ) {
         Row(
             modifier = Modifier
@@ -1402,6 +1845,16 @@ fun TransactionCard(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (isSelectionMode) {
+                Icon(
+                    imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                    contentDescription = null,
+                    tint = if (isSelected) PrimaryTeal else Slate400,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+            }
+
             // 1. 矢量分类图标徽章 (42.dp)
             CategoryIconBadge(
                 category = tx.category,

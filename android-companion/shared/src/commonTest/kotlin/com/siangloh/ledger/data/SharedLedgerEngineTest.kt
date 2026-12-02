@@ -195,4 +195,60 @@ class SharedLedgerEngineTest {
         assertEquals("餐饮", SharedLedgerEngine.cleanCategoryName("""{"category": "餐饮"}"""))
         assertEquals("其他", SharedLedgerEngine.cleanCategoryName("   "))
     }
+
+    @Test
+    fun computeUpdateAccountDeltas_recomputesBalancesAccuratelyOnBatchAccountChange() {
+        // Moving an RM 80 expense from account 1 to account 2:
+        // account 1 gets +80 restored, account 2 gets -80 deducted
+        val oldExpense = LocalTransaction(
+            id = 10,
+            date = "2026-11-20",
+            type = "expense",
+            category = "餐饮",
+            amount = 80.0,
+            accountId = 1
+        )
+        assertEquals(
+            mapOf(1 to 80.0, 2 to -80.0),
+            SharedLedgerEngine.computeUpdateAccountDeltas(
+                oldTx = oldExpense,
+                newType = oldExpense.type,
+                newAmount = oldExpense.amount,
+                newAccountId = 2,
+                newToAccountId = oldExpense.toAccountId
+            )
+        )
+
+        // Moving an RM 1200 income from account 1 to account 3:
+        // account 1 loses 1200, account 3 gains 1200
+        val oldIncome = LocalTransaction(
+            id = 11,
+            date = "2026-11-21",
+            type = "income",
+            category = "工资",
+            amount = 1200.0,
+            accountId = 1
+        )
+        assertEquals(
+            mapOf(1 to -1200.0, 3 to 1200.0),
+            SharedLedgerEngine.computeUpdateAccountDeltas(
+                oldTx = oldIncome,
+                newType = oldIncome.type,
+                newAmount = oldIncome.amount,
+                newAccountId = 3,
+                newToAccountId = oldIncome.toAccountId
+            )
+        )
+
+        // Unchanged account yields empty net deltas
+        assertTrue(
+            SharedLedgerEngine.computeUpdateAccountDeltas(
+                oldTx = oldExpense,
+                newType = oldExpense.type,
+                newAmount = oldExpense.amount,
+                newAccountId = oldExpense.accountId,
+                newToAccountId = oldExpense.toAccountId
+            ).isEmpty()
+        )
+    }
 }

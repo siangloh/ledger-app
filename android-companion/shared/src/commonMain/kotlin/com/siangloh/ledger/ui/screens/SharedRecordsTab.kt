@@ -1,8 +1,10 @@
 package com.siangloh.ledger.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -27,9 +29,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -53,8 +59,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -71,7 +79,9 @@ import com.siangloh.ledger.data.entities.LocalAccount
 import com.siangloh.ledger.data.entities.LocalCategory
 import com.siangloh.ledger.data.entities.LocalTransaction
 import com.siangloh.ledger.platform.LocaleStateHolder
+import com.siangloh.ledger.platform.PlatformBackHandler
 import com.siangloh.ledger.platform.showPlatformToast
+import com.siangloh.ledger.ui.components.SharedBrandLogoOrNull
 import com.siangloh.ledger.ui.components.SharedCategoryBadge
 import com.siangloh.ledger.ui.components.SharedSourceBrandBadge
 import com.siangloh.ledger.ui.components.SharedMonthSwitcher
@@ -120,8 +130,23 @@ fun SharedRecordsTab(
     var editDate by remember { mutableStateOf("") }
     var editAccountId by remember { mutableStateOf<Int?>(null) }
     var editNote by remember { mutableStateOf("") }
+    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var showBatchCategoryDialog by remember { mutableStateOf(false) }
+    var showBatchAccountDialog by remember { mutableStateOf(false) }
+    var showBatchDeleteConfirm by remember { mutableStateOf(false) }
+    var isBatchRunning by remember { mutableStateOf(false) }
+    val isSelectionMode = selectedIds.isNotEmpty()
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    val haptic = LocalHapticFeedback.current
+
+    PlatformBackHandler(enabled = isSelectionMode) {
+        selectedIds = emptySet()
+    }
+
+    LaunchedEffect(selectedMonth, selectedFilterIndex) {
+        selectedIds = emptySet()
+    }
 
     LaunchedEffect(selectedMonth, dataRevision) {
         try {
@@ -179,48 +204,114 @@ fun SharedRecordsTab(
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+        if (isSelectionMode) {
+            val allVisibleIds = filteredTransactions.map { it.id }.toSet()
+            val isAllSelected = allVisibleIds.isNotEmpty() && selectedIds.containsAll(allVisibleIds)
+            val selectedTitle = when (currentLang) {
+                "en" -> "${selectedIds.size} selected"
+                "ms" -> "${selectedIds.size} dipilih"
+                else -> "已选 ${selectedIds.size} 笔"
+            }
+            val selectAllLabel = when (currentLang) {
+                "en" -> if (isAllSelected) "Deselect All" else "Select All"
+                "ms" -> if (isAllSelected) "Nyahpilih" else "Pilih Semua"
+                else -> if (isAllSelected) "取消全选" else "全选"
+            }
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("records_selection_bar"),
+                shape = RoundedCornerShape(14.dp),
+                color = Teal50,
+                border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.25f))
             ) {
-                Text(
-                    text = s.recordsTitle,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Slate900
-                )
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = Teal50
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = "${filteredTransactions.size}",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = PrimaryTeal,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        IconButton(
+                            onClick = { selectedIds = emptySet() },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = s.cancel,
+                                tint = Slate900,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Text(
+                            text = selectedTitle,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Slate900
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            selectedIds = if (isAllSelected) emptySet() else allVisibleIds
+                        }
+                    ) {
+                        Text(
+                            text = selectAllLabel,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = PrimaryTeal
+                        )
+                    }
                 }
             }
-
-            Surface(
-                onClick = onNavigateToAdd,
-                shape = CircleShape,
-                color = PrimaryTeal,
-                modifier = Modifier.size(36.dp)
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = s.addTransaction,
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = s.recordsTitle,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Slate900
                     )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Teal50
+                    ) {
+                        Text(
+                            text = "${filteredTransactions.size}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryTeal,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+
+                Surface(
+                    onClick = onNavigateToAdd,
+                    shape = CircleShape,
+                    color = PrimaryTeal,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = s.addTransaction,
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }
@@ -375,20 +466,86 @@ fun SharedRecordsTab(
                     key = { it.id }
                 ) { tx ->
                     val accName = accounts.firstOrNull { it.id == tx.accountId }?.name
+                    val isSelected = tx.id in selectedIds
                     RecordTransactionCard(
                         tx = tx,
                         accountName = accName,
                         lang = currentLang,
                         deleteLabel = s.deleteTransactionTitle,
+                        isSelectionMode = isSelectionMode,
+                        isSelected = isSelected,
                         onClick = {
-                            editingTx = tx
-                            editAmount = formatMoney(tx.amount, decimals = 2, grouping = false)
-                            editCategory = SharedLedgerEngine.cleanCategoryName(tx.category)
-                            editDate = tx.date
-                            editAccountId = tx.accountId
-                            editNote = tx.note
+                            if (isSelectionMode) {
+                                selectedIds = if (isSelected) selectedIds - tx.id else selectedIds + tx.id
+                            } else {
+                                editingTx = tx
+                                editAmount = formatMoney(tx.amount, decimals = 2, grouping = false)
+                                editCategory = SharedLedgerEngine.cleanCategoryName(tx.category)
+                                editDate = tx.date
+                                editAccountId = tx.accountId
+                                editNote = tx.note
+                            }
+                        },
+                        onLongClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            selectedIds = if (isSelected) selectedIds - tx.id else selectedIds + tx.id
                         },
                         onRequestDelete = { pendingDeleteTx = tx }
+                    )
+                }
+            }
+        }
+
+        if (isSelectionMode) {
+            val batchCatLabel = when (currentLang) {
+                "en" -> "Category"
+                "ms" -> "Kategori"
+                else -> "改分类"
+            }
+            val batchAccLabel = when (currentLang) {
+                "en" -> "Account"
+                "ms" -> "Akaun"
+                else -> "改账户"
+            }
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("records_batch_bar"),
+                shape = RoundedCornerShape(16.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, Slate200),
+                shadowElevation = 4.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BatchActionButton(
+                        icon = Icons.Rounded.Category,
+                        label = batchCatLabel,
+                        tint = PrimaryTeal,
+                        enabled = !isBatchRunning,
+                        onClick = { showBatchCategoryDialog = true },
+                        modifier = Modifier.weight(1f)
+                    )
+                    BatchActionButton(
+                        icon = Icons.Rounded.AccountBalanceWallet,
+                        label = batchAccLabel,
+                        tint = PrimaryTeal,
+                        enabled = !isBatchRunning,
+                        onClick = { showBatchAccountDialog = true },
+                        modifier = Modifier.weight(1f)
+                    )
+                    BatchActionButton(
+                        icon = Icons.Rounded.DeleteOutline,
+                        label = s.delete,
+                        tint = ExpenseRed,
+                        enabled = !isBatchRunning,
+                        onClick = { showBatchDeleteConfirm = true },
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
@@ -679,15 +836,282 @@ fun SharedRecordsTab(
             }
         )
     }
+
+    // Batch Change Category Dialog
+    if (showBatchCategoryDialog) {
+        val selectedTypes = remember(monthTransactions, selectedIds) {
+            monthTransactions.filter { it.id in selectedIds }.map { it.type }.toSet()
+        }
+        val candidateCats = remember(categories, selectedTypes) {
+            val filtered = if (selectedTypes.size == 1) {
+                categories.filter { it.type == selectedTypes.first() }
+            } else {
+                categories.filter { it.type == "expense" || it.type == "income" }
+            }
+            filtered.ifEmpty { categories }
+        }
+        val dialogTitle = when (currentLang) {
+            "en" -> "Change Category (${selectedIds.size})"
+            "ms" -> "Tukar Kategori (${selectedIds.size})"
+            else -> "批量修改分类（已选 ${selectedIds.size} 笔）"
+        }
+        AlertDialog(
+            onDismissRequest = { if (!isBatchRunning) showBatchCategoryDialog = false },
+            containerColor = Color.White,
+            title = { Text(dialogTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Slate900) },
+            text = {
+                LazyColumn(
+                    modifier = Modifier.height(260.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(candidateCats, key = { it.id }) { cat ->
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(enabled = !isBatchRunning) {
+                                    val ids = selectedIds
+                                    isBatchRunning = true
+                                    scope.launch {
+                                        try {
+                                            val updated = SharedLedgerEngine.batchUpdateCategory(ids, cat.name)
+                                            showBatchCategoryDialog = false
+                                            selectedIds = emptySet()
+                                            onDataChanged()
+                                            val msg = when (currentLang) {
+                                                "en" -> "Updated category for $updated records"
+                                                "ms" -> "Kategori dikemas kini untuk $updated rekod"
+                                                else -> "已批量更新 $updated 笔账单分类"
+                                            }
+                                            showPlatformToast(msg)
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            println("Batch update category error: ${e.message}")
+                                            showPlatformToast(s.saveFailed)
+                                        } finally {
+                                            isBatchRunning = false
+                                        }
+                                    }
+                                },
+                            shape = RoundedCornerShape(12.dp),
+                            color = Slate50,
+                            border = BorderStroke(1.dp, Slate200)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                SharedCategoryBadge(category = cat.name, type = cat.type, size = 30.dp)
+                                Text(
+                                    text = SharedStrings.localizeCategory(cat.name, currentLang),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Slate900
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showBatchCategoryDialog = false }) {
+                    Text(s.cancel, color = Slate600)
+                }
+            }
+        )
+    }
+
+    // Batch Change Account Dialog
+    if (showBatchAccountDialog) {
+        val dialogTitle = when (currentLang) {
+            "en" -> "Change Account (${selectedIds.size})"
+            "ms" -> "Tukar Akaun (${selectedIds.size})"
+            else -> "批量修改账户（已选 ${selectedIds.size} 笔）"
+        }
+        AlertDialog(
+            onDismissRequest = { if (!isBatchRunning) showBatchAccountDialog = false },
+            containerColor = Color.White,
+            title = { Text(dialogTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Slate900) },
+            text = {
+                LazyColumn(
+                    modifier = Modifier.height(260.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(accounts, key = { it.id }) { acc ->
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(enabled = !isBatchRunning) {
+                                    val ids = selectedIds
+                                    isBatchRunning = true
+                                    scope.launch {
+                                        try {
+                                            val updated = SharedLedgerEngine.batchUpdateAccount(ids, acc.id)
+                                            showBatchAccountDialog = false
+                                            selectedIds = emptySet()
+                                            onDataChanged()
+                                            val msg = when (currentLang) {
+                                                "en" -> "Updated account for $updated records"
+                                                "ms" -> "Akaun dikemas kini untuk $updated rekod"
+                                                else -> "已批量更新 $updated 笔账单账户"
+                                            }
+                                            showPlatformToast(msg)
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            println("Batch update account error: ${e.message}")
+                                            showPlatformToast(s.saveFailed)
+                                        } finally {
+                                            isBatchRunning = false
+                                        }
+                                    }
+                                },
+                            shape = RoundedCornerShape(12.dp),
+                            color = Slate50,
+                            border = BorderStroke(1.dp, Slate200)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                if (!SharedBrandLogoOrNull(accountName = acc.name, size = 24.dp)) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AccountBalanceWallet,
+                                        contentDescription = null,
+                                        tint = PrimaryTeal,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                Text(
+                                    text = SharedStrings.localizeAccountName(acc.name, currentLang),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Slate900
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showBatchAccountDialog = false }) {
+                    Text(s.cancel, color = Slate600)
+                }
+            }
+        )
+    }
+
+    // Batch Delete Confirmation Dialog
+    if (showBatchDeleteConfirm) {
+        val confirmTitle = when (currentLang) {
+            "en" -> "Delete ${selectedIds.size} Transactions"
+            "ms" -> "Padam ${selectedIds.size} Transaksi"
+            else -> "批量删除 ${selectedIds.size} 笔账单"
+        }
+        val confirmBody = when (currentLang) {
+            "en" -> "Delete the selected ${selectedIds.size} transactions? Account balances will be restored automatically."
+            "ms" -> "Padam ${selectedIds.size} transaksi yang dipilih? Baki akaun akan dipulihkan secara automatik."
+            else -> "确定删除已选的 ${selectedIds.size} 笔账单吗？相关账户余额将同步恢复。"
+        }
+        AlertDialog(
+            onDismissRequest = { if (!isBatchRunning) showBatchDeleteConfirm = false },
+            containerColor = Color.White,
+            title = { Text(confirmTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Slate900) },
+            text = { Text(confirmBody, fontSize = 14.sp, color = Slate600) },
+            confirmButton = {
+                Button(
+                    enabled = !isBatchRunning,
+                    onClick = {
+                        val ids = selectedIds
+                        isBatchRunning = true
+                        scope.launch {
+                            try {
+                                val deleted = SharedLedgerEngine.batchDeleteTransactions(ids)
+                                showBatchDeleteConfirm = false
+                                selectedIds = emptySet()
+                                onDataChanged()
+                                val msg = when (currentLang) {
+                                    "en" -> "Deleted $deleted records"
+                                    "ms" -> "$deleted rekod dipadamkan"
+                                    else -> "已删除 $deleted 笔账单"
+                                }
+                                showPlatformToast(msg)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                println("Batch delete error: ${e.message}")
+                                showPlatformToast(s.saveFailed)
+                            } finally {
+                                isBatchRunning = false
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = ExpenseRed, contentColor = Color.White),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(s.delete, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBatchDeleteConfirm = false }) {
+                    Text(s.cancel, color = Slate600)
+                }
+            }
+        )
+    }
 }
 
+@Composable
+private fun BatchActionButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    tint: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (enabled) tint else Slate400,
+            modifier = Modifier.size(20.dp)
+        )
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (enabled) tint else Slate400,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RecordTransactionCard(
     tx: LocalTransaction,
     accountName: String?,
     lang: String,
     deleteLabel: String,
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
     onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
     onRequestDelete: () -> Unit
 ) {
     val cleanCategory = remember(tx.category) { SharedLedgerEngine.cleanCategoryName(tx.category) }
@@ -710,17 +1134,30 @@ private fun RecordTransactionCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            ),
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Slate200)
+        color = if (isSelected) Teal50 else Color.White,
+        border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) PrimaryTeal else Slate200)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 6.dp),
+                .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = if (isSelectionMode) 14.dp else 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (isSelectionMode) {
+                Icon(
+                    imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                    contentDescription = null,
+                    tint = if (isSelected) PrimaryTeal else Slate400,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+            }
+
             SharedCategoryBadge(
                 category = cleanCategory,
                 type = tx.type,
@@ -771,13 +1208,15 @@ private fun RecordTransactionCard(
                 maxLines = 1
             )
 
-            IconButton(onClick = onRequestDelete) {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = deleteLabel,
-                    tint = Slate400,
-                    modifier = Modifier.size(20.dp)
-                )
+            if (!isSelectionMode) {
+                IconButton(onClick = onRequestDelete) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = deleteLabel,
+                        tint = Slate400,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
     }
