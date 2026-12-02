@@ -452,6 +452,41 @@ object NativeLedgerApi {
         LocalLedgerRepository.deleteTransaction(context, txId)
     }
 
+    suspend fun batchUpdateCategory(
+        context: Context,
+        txIds: List<Long>,
+        newCategory: String
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        val res = LocalLedgerRepository.batchUpdateCategory(context, txIds, newCategory)
+        if ((res.getOrNull() ?: 0) > 0) {
+            invalidateCache()
+        }
+        res
+    }
+
+    suspend fun batchUpdateAccount(
+        context: Context,
+        txIds: List<Long>,
+        newAccountId: Int
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        val res = LocalLedgerRepository.batchUpdateAccount(context, txIds, newAccountId)
+        if ((res.getOrNull() ?: 0) > 0) {
+            invalidateCache()
+        }
+        res
+    }
+
+    suspend fun batchDeleteTransactions(
+        context: Context,
+        txIds: List<Long>
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        val res = LocalLedgerRepository.batchDeleteTransactions(context, txIds)
+        if ((res.getOrNull() ?: 0) > 0) {
+            invalidateCache()
+        }
+        res
+    }
+
     suspend fun restoreTransaction(context: Context, record: TransactionRecord): Result<Unit> = withContext(Dispatchers.IO) {
         invalidateCache()
         LocalLedgerRepository.restoreTransaction(context, record)

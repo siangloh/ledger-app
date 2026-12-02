@@ -112,6 +112,17 @@ fun RecordsScreen(
         selectedTxIds = emptySet()
     }
 
+    // 当流水列表被后台同步或筛选重置时，自动剔除已不在当前列表中的选中项，避免误删隐藏页记录
+    LaunchedEffect(transactions) {
+        if (selectedTxIds.isNotEmpty()) {
+            val ids = transactions.map { it.id }.toSet()
+            val pruned = selectedTxIds.filter { it in ids }.toSet()
+            if (pruned.size != selectedTxIds.size) {
+                selectedTxIds = pruned
+            }
+        }
+    }
+
     // 筛选预设与多维度高级筛选状态
     var savedFilters by remember { mutableStateOf<List<SavedFilterRecord>>(emptyList()) }
     var activeFilterId by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -126,6 +137,7 @@ fun RecordsScreen(
     var showAdvancedFilterSheet by remember { mutableStateOf(false) }
     var showSavePresetDialog by remember { mutableStateOf(false) }
     var availableCategories by remember { mutableStateOf<List<String>>(emptyList()) }
+    var availableCategoryTypes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var availableAccounts by remember { mutableStateOf<List<AccountRecord>>(emptyList()) }
 
     fun loadFilterOptions() {
@@ -136,6 +148,11 @@ fun RecordsScreen(
             NativeLedgerApi.getCategories(context).onSuccess { catRes ->
                 val all = (catRes.expenses.map { it.name } + catRes.incomes.map { it.name } + catRes.savings.map { it.name }).distinct()
                 availableCategories = all
+                availableCategoryTypes = buildMap {
+                    catRes.expenses.forEach { put(it.name, "expense") }
+                    catRes.incomes.forEach { putIfAbsent(it.name, "income") }
+                    catRes.savings.forEach { putIfAbsent(it.name, "savings") }
+                }
             }
             NativeLedgerApi.getAccounts(context).onSuccess { accRes ->
                 availableAccounts = accRes.accounts
@@ -297,6 +314,7 @@ fun RecordsScreen(
         val receiver = object : android.content.BroadcastReceiver() {
             override fun onReceive(ctx: android.content.Context?, intent: android.content.Intent?) {
                 loadPending()
+                loadFilterOptions()
                 loadData(resetPage = true, forceRefresh = true)
             }
         }
@@ -382,6 +400,7 @@ fun RecordsScreen(
 
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState) { data ->
                 Snackbar(
@@ -432,7 +451,18 @@ fun RecordsScreen(
                                 icon = Icons.Default.Category,
                                 label = stringResource(R.string.records_batch_change_category),
                                 tint = Color.White,
-                                onClick = { showBatchCategoryDialog = true }
+                                onClick = {
+                                    val hasCategorizable = transactions.any { it.id in selectedTxIds && it.type != "transfer" }
+                                    if (!hasCategorizable) {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.records_empty),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    } else {
+                                        showBatchCategoryDialog = true
+                                    }
+                                }
                             )
                             RecordsBatchActionButton(
                                 icon = Icons.Default.AccountBalanceWallet,
@@ -1403,8 +1433,8 @@ fun RecordsScreen(
 
     // 批量修改分类弹窗
     if (showBatchCategoryDialog && isSelectionMode) {
-        val selectedTxs = remember(transactions, selectedTxIds) {
-            transactions.filter { it.id in selectedTxIds }
+        val categorizableTxs = remember(transactions, selectedTxIds) {
+            transactions.filter { it.id in selectedTxIds && it.type != "transfer" }
         }
         val catList = remember(availableCategories) {
             availableCategories.ifEmpty {
@@ -1427,7 +1457,7 @@ fun RecordsScreen(
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        stringResource(R.string.records_batch_category_desc_fmt, selectedTxs.size),
+                        stringResource(R.string.records_batch_category_desc_fmt, categorizableTxs.size),
                         fontSize = 13.sp,
                         color = Slate600
                     )
@@ -1441,6 +1471,7 @@ fun RecordsScreen(
                     ) {
                         catList.forEach { cat ->
                             val locCat = CategoryUiHelper.getLocalizedCategoryName(context, cat)
+                            val catType = availableCategoryTypes[cat] ?: "expense"
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = Slate50,
@@ -1451,31 +1482,36 @@ fun RecordsScreen(
                                         showBatchCategoryDialog = false
                                         isBatchRunning = true
                                         scope.launch {
-                                            var updated = 0
-                                            for (tx in selectedTxs) {
-                                                if (tx.type == "transfer") continue
-                                                val res = NativeLedgerApi.updateTransaction(
-                                                    context = context,
-                                                    txId = tx.id,
-                                                    type = tx.type,
-                                                    amount = tx.amount,
-                                                    category = cat,
-                                                    date = tx.date,
-                                                    note = tx.note,
-                                                    tags = tx.tags,
-                                                    accountId = tx.accountId,
-                                                    toAccountId = tx.toAccountId
-                                                )
-                                                if (res.isSuccess) updated++
-                                            }
+                                            val res = NativeLedgerApi.batchUpdateCategory(
+                                                context = context,
+                                                txIds = categorizableTxs.map { it.id },
+                                                newCategory = cat
+                                            )
                                             isBatchRunning = false
                                             selectedTxIds = emptySet()
-                                            loadData(resetPage = true, forceRefresh = true)
-                                            Toast.makeText(
-                                                context,
-                                                context.getString(R.string.records_batch_updated_cat_fmt, updated, locCat),
-                                                Toast.LENGTH_SHORT
-                                            ).show()
+                                            res.onSuccess { updated ->
+                                                if (updated > 0) {
+                                                    loadData(resetPage = true, forceRefresh = true)
+                                                    Toast.makeText(
+                                                        context,
+                                                        context.getString(R.string.records_batch_updated_cat_fmt, updated, locCat),
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                } else {
+                                                    Toast.makeText(
+                                                        context,
+                                                        context.getString(R.string.records_empty),
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            }.onFailure { err ->
+                                                Log.w("RecordsScreen", "batchUpdateCategory failed: ${err.message}", err)
+                                                Toast.makeText(
+                                                    context,
+                                                    context.getString(R.string.records_tx_update_failed_fmt, err.message ?: ""),
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
                                         }
                                     }
                             ) {
@@ -1486,7 +1522,7 @@ fun RecordsScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    CategoryIconBadge(category = cat, type = "expense", size = 30.dp, iconSize = 15.dp)
+                                    CategoryIconBadge(category = cat, type = catType, size = 30.dp, iconSize = 15.dp)
                                     Text(locCat, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Slate900)
                                 }
                             }
@@ -1496,7 +1532,10 @@ fun RecordsScreen(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { showBatchCategoryDialog = false }) {
+                TextButton(
+                    enabled = !isBatchRunning,
+                    onClick = { showBatchCategoryDialog = false }
+                ) {
                     Text(stringResource(R.string.common_cancel), color = Slate600)
                 }
             }
@@ -1548,32 +1587,37 @@ fun RecordsScreen(
                                         showBatchAccountDialog = false
                                         isBatchRunning = true
                                         scope.launch {
-                                            var updated = 0
-                                            for (tx in selectedTxs) {
-                                                if (tx.accountId == acc.id) continue
-                                                if (tx.type == "transfer" && tx.toAccountId == acc.id) continue
-                                                val res = NativeLedgerApi.updateTransaction(
-                                                    context = context,
-                                                    txId = tx.id,
-                                                    type = tx.type,
-                                                    amount = tx.amount,
-                                                    category = tx.category,
-                                                    date = tx.date,
-                                                    note = tx.note,
-                                                    tags = tx.tags,
-                                                    accountId = acc.id,
-                                                    toAccountId = tx.toAccountId
-                                                )
-                                                if (res.isSuccess) updated++
-                                            }
+                                            val res = NativeLedgerApi.batchUpdateAccount(
+                                                context = context,
+                                                txIds = selectedTxs.map { it.id },
+                                                newAccountId = acc.id
+                                            )
                                             isBatchRunning = false
                                             selectedTxIds = emptySet()
-                                            loadData(resetPage = true, forceRefresh = true)
-                                            Toast.makeText(
-                                                context,
-                                                context.getString(R.string.records_batch_updated_acc_fmt, updated, locAcc),
-                                                Toast.LENGTH_SHORT
-                                            ).show()
+                                            res.onSuccess { updated ->
+                                                if (updated > 0) {
+                                                    loadFilterOptions()
+                                                    loadData(resetPage = true, forceRefresh = true)
+                                                    Toast.makeText(
+                                                        context,
+                                                        context.getString(R.string.records_batch_updated_acc_fmt, updated, locAcc),
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                } else {
+                                                    Toast.makeText(
+                                                        context,
+                                                        context.getString(R.string.records_empty),
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            }.onFailure { err ->
+                                                Log.w("RecordsScreen", "batchUpdateAccount failed: ${err.message}", err)
+                                                Toast.makeText(
+                                                    context,
+                                                    context.getString(R.string.records_tx_update_failed_fmt, err.message ?: ""),
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
                                         }
                                     }
                             ) {
@@ -1598,7 +1642,10 @@ fun RecordsScreen(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { showBatchAccountDialog = false }) {
+                TextButton(
+                    enabled = !isBatchRunning,
+                    onClick = { showBatchAccountDialog = false }
+                ) {
                     Text(stringResource(R.string.common_cancel), color = Slate600)
                 }
             }
@@ -1635,19 +1682,33 @@ fun RecordsScreen(
                         showBatchDeleteConfirm = false
                         isBatchRunning = true
                         scope.launch {
-                            var deleted = 0
-                            for (id in targetIds) {
-                                val res = NativeLedgerApi.deleteTransaction(context, id)
-                                if (res.isSuccess) deleted++
-                            }
+                            val res = NativeLedgerApi.batchDeleteTransactions(context, targetIds)
                             isBatchRunning = false
                             selectedTxIds = emptySet()
-                            loadData(resetPage = true, forceRefresh = true)
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.records_batch_deleted_fmt, deleted),
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            res.onSuccess { deleted ->
+                                if (deleted > 0) {
+                                    loadFilterOptions()
+                                    loadData(resetPage = true, forceRefresh = true)
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.records_batch_deleted_fmt, deleted),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.records_empty),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }.onFailure { err ->
+                                Log.w("RecordsScreen", "batchDeleteTransactions failed: ${err.message}", err)
+                                Toast.makeText(
+                                    context,
+                                    "${context.getString(R.string.common_failed)}: ${err.message ?: ""}",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Rose500)
@@ -1656,7 +1717,10 @@ fun RecordsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showBatchDeleteConfirm = false }) {
+                TextButton(
+                    enabled = !isBatchRunning,
+                    onClick = { showBatchDeleteConfirm = false }
+                ) {
                     Text(stringResource(R.string.common_cancel), color = Slate600)
                 }
             }

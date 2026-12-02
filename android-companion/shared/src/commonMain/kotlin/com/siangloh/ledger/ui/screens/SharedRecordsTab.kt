@@ -144,7 +144,7 @@ fun SharedRecordsTab(
         selectedIds = emptySet()
     }
 
-    LaunchedEffect(selectedMonth, selectedFilterIndex) {
+    LaunchedEffect(selectedMonth, selectedFilterIndex, searchQuery) {
         selectedIds = emptySet()
     }
 
@@ -214,7 +214,7 @@ fun SharedRecordsTab(
             }
             val selectAllLabel = when (currentLang) {
                 "en" -> if (isAllSelected) "Deselect All" else "Select All"
-                "ms" -> if (isAllSelected) "Nyahpilih" else "Pilih Semua"
+                "ms" -> if (isAllSelected) "Nyahpilih Semua" else "Pilih Semua"
                 else -> if (isAllSelected) "取消全选" else "全选"
             }
             Surface(
@@ -385,72 +385,78 @@ fun SharedRecordsTab(
         )
 
         if (filteredTransactions.isEmpty()) {
-            Surface(
+            Box(
                 modifier = Modifier
+                    .weight(1f)
                     .fillMaxWidth()
-                    .padding(top = 6.dp),
-                shape = RoundedCornerShape(18.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, Slate200)
             ) {
-                Column(
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 34.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .padding(top = 6.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Slate200)
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Teal50,
-                        modifier = Modifier.size(52.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 34.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ReceiptLong,
-                                contentDescription = null,
-                                tint = PrimaryTeal,
-                                modifier = Modifier.size(26.dp)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = s.noMatchingRecords,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Slate900
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = if (searchQuery.isNotBlank()) {
-                            s.tryDifferentFilter
-                        } else {
-                            SharedStrings.format1(s.noRecordsForMonthFmt, selectedMonth)
-                        },
-                        fontSize = 13.sp,
-                        color = Slate500
-                    )
-                    if (searchQuery.isBlank() && selectedFilterIndex == 0) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(
-                            onClick = onNavigateToAdd,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = PrimaryTeal,
-                                contentColor = Color.White
-                            )
+                        Surface(
+                            shape = CircleShape,
+                            color = Teal50,
+                            modifier = Modifier.size(52.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = s.addTransaction,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ReceiptLong,
+                                    contentDescription = null,
+                                    tint = PrimaryTeal,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = s.noMatchingRecords,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Slate900
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = if (searchQuery.isNotBlank()) {
+                                s.tryDifferentFilter
+                            } else {
+                                SharedStrings.format1(s.noRecordsForMonthFmt, selectedMonth)
+                            },
+                            fontSize = 13.sp,
+                            color = Slate500
+                        )
+                        if (searchQuery.isBlank() && selectedFilterIndex == 0) {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Button(
+                                onClick = onNavigateToAdd,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PrimaryTeal,
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = s.addTransaction,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
                 }
@@ -528,7 +534,20 @@ fun SharedRecordsTab(
                         label = batchCatLabel,
                         tint = PrimaryTeal,
                         enabled = !isBatchRunning,
-                        onClick = { showBatchCategoryDialog = true },
+                        onClick = {
+                            val selectedTxs = monthTransactions.filter { it.id in selectedIds }
+                            val categorizable = selectedTxs.filter { it.type != "transfer" }
+                            if (categorizable.isEmpty()) {
+                                val msg = when (currentLang) {
+                                    "en" -> "Transfers cannot change category"
+                                    "ms" -> "Pindahan tidak boleh tukar kategori"
+                                    else -> "转账记录不支持修改分类"
+                                }
+                                showPlatformToast(msg)
+                            } else {
+                                showBatchCategoryDialog = true
+                            }
+                        },
                         modifier = Modifier.weight(1f)
                     )
                     BatchActionButton(
@@ -839,21 +858,19 @@ fun SharedRecordsTab(
 
     // Batch Change Category Dialog
     if (showBatchCategoryDialog) {
-        val selectedTypes = remember(monthTransactions, selectedIds) {
-            monthTransactions.filter { it.id in selectedIds }.map { it.type }.toSet()
+        val categorizable = remember(monthTransactions, selectedIds) {
+            monthTransactions.filter { it.id in selectedIds && it.type != "transfer" }
+        }
+        val selectedTypes = remember(categorizable) {
+            categorizable.map { it.type }.toSet()
         }
         val candidateCats = remember(categories, selectedTypes) {
-            val filtered = if (selectedTypes.size == 1) {
-                categories.filter { it.type == selectedTypes.first() }
-            } else {
-                categories.filter { it.type == "expense" || it.type == "income" }
-            }
-            filtered.ifEmpty { categories }
+            categories.filter { it.type in selectedTypes }.ifEmpty { categories }
         }
         val dialogTitle = when (currentLang) {
-            "en" -> "Change Category (${selectedIds.size})"
-            "ms" -> "Tukar Kategori (${selectedIds.size})"
-            else -> "批量修改分类（已选 ${selectedIds.size} 笔）"
+            "en" -> "Change Category (${categorizable.size})"
+            "ms" -> "Tukar Kategori (${categorizable.size})"
+            else -> "批量修改分类（已选 ${categorizable.size} 笔）"
         }
         AlertDialog(
             onDismissRequest = { if (!isBatchRunning) showBatchCategoryDialog = false },
@@ -870,7 +887,11 @@ fun SharedRecordsTab(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable(enabled = !isBatchRunning) {
-                                    val ids = selectedIds
+                                    val ids = categorizable.map { it.id }.toSet()
+                                    if (ids.isEmpty()) {
+                                        showBatchCategoryDialog = false
+                                        return@clickable
+                                    }
                                     isBatchRunning = true
                                     scope.launch {
                                         try {
@@ -917,7 +938,10 @@ fun SharedRecordsTab(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { showBatchCategoryDialog = false }) {
+                TextButton(
+                    enabled = !isBatchRunning,
+                    onClick = { showBatchCategoryDialog = false }
+                ) {
                     Text(s.cancel, color = Slate600)
                 }
             }
@@ -953,11 +977,21 @@ fun SharedRecordsTab(
                                             val updated = SharedLedgerEngine.batchUpdateAccount(ids, acc.id)
                                             showBatchAccountDialog = false
                                             selectedIds = emptySet()
-                                            onDataChanged()
-                                            val msg = when (currentLang) {
-                                                "en" -> "Updated account for $updated records"
-                                                "ms" -> "Akaun dikemas kini untuk $updated rekod"
-                                                else -> "已批量更新 $updated 笔账单账户"
+                                            if (updated > 0) {
+                                                onDataChanged()
+                                            }
+                                            val msg = if (updated == 0) {
+                                                when (currentLang) {
+                                                    "en" -> "Selected records are already in this account"
+                                                    "ms" -> "Rekod dipilih sudah berada dalam akaun ini"
+                                                    else -> "所选记录已在该账户下，无需更改"
+                                                }
+                                            } else {
+                                                when (currentLang) {
+                                                    "en" -> "Updated account for $updated records"
+                                                    "ms" -> "Akaun dikemas kini untuk $updated rekod"
+                                                    else -> "已批量更新 $updated 笔账单账户"
+                                                }
                                             }
                                             showPlatformToast(msg)
                                         } catch (e: CancellationException) {
@@ -1000,7 +1034,10 @@ fun SharedRecordsTab(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { showBatchAccountDialog = false }) {
+                TextButton(
+                    enabled = !isBatchRunning,
+                    onClick = { showBatchAccountDialog = false }
+                ) {
                     Text(s.cancel, color = Slate600)
                 }
             }
@@ -1059,7 +1096,10 @@ fun SharedRecordsTab(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showBatchDeleteConfirm = false }) {
+                TextButton(
+                    enabled = !isBatchRunning,
+                    onClick = { showBatchDeleteConfirm = false }
+                ) {
                     Text(s.cancel, color = Slate600)
                 }
             }

@@ -443,6 +443,7 @@ object LocalLedgerRepository {
             notifyDataChanged(context)
             Result.success(Unit)
         } catch (e: Exception) {
+            Log.w(TAG, "updateTransaction failed for id=$id: ${e.message}", e)
             Result.failure(e)
         }
     }
@@ -472,7 +473,9 @@ object LocalLedgerRepository {
                         put("deleted_at", SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date()))
                     })
                     sp.edit().putString("trash_items", trashArr.toString()).apply()
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to save deleted tx id=$id to recycle bin: ${e.message}", e)
+                }
 
                 old.accountId?.let { oldAccountId ->
                     val revert = if (old.type == "income") -old.amount else old.amount
@@ -488,7 +491,9 @@ object LocalLedgerRepository {
 
             try {
                 db.pendingTransactionDao().deleteById(id)
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.d(TAG, "No pending tx to delete for id=$id: ${e.message}")
+            }
 
             val appCtx = context.applicationContext
             cloudSyncScope.launch {
@@ -497,6 +502,185 @@ object LocalLedgerRepository {
             notifyDataChanged(context)
             Result.success(Unit)
         } catch (e: Exception) {
+            Log.w(TAG, "deleteTransaction failed for id=$id: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * 批量修改分类（仅更新 category，严禁修改 accountId 或账户余额；跳过内部转账记录）。
+     * 全部完成后仅触发一次 invalidateCache 与 notifyDataChanged。
+     */
+    suspend fun batchUpdateCategory(
+        context: Context,
+        txIds: List<Long>,
+        newCategory: String
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        try {
+            if (txIds.isEmpty()) return@withContext Result.success(0)
+            val db = AppDatabase.getInstance(context)
+            val cleanCat = com.siangloh.ledger.ui.compose.CategoryUiHelper.cleanCategoryName(newCategory)
+            val updatedIds = mutableListOf<Long>()
+
+            for (id in txIds.distinct()) {
+                val old = db.localTransactionDao().getById(id) ?: continue
+                if (old.type == "transfer") continue
+                db.localTransactionDao().updateCategory(id, cleanCat)
+                if (old.type == "expense" && old.category != cleanCat) {
+                    saveMerchantCategoryRule(context, old.note, cleanCat)
+                }
+                updatedIds.add(id)
+            }
+
+            if (updatedIds.isNotEmpty()) {
+                val appCtx = context.applicationContext
+                cloudSyncScope.launch {
+                    for (id in updatedIds) {
+                        TursoCloudClient.updateTransactionCategory(appCtx, id, cleanCat)
+                    }
+                }
+                notifyDataChanged(context)
+            }
+            Result.success(updatedIds.size)
+        } catch (e: Exception) {
+            Log.w(TAG, "batchUpdateCategory failed: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * 批量修改账户并重算新旧账户余额（跳过已是目标账户或转入账户等于目标账户的转账）。
+     * 全部完成后仅触发一次 invalidateCache 与 notifyDataChanged。
+     */
+    suspend fun batchUpdateAccount(
+        context: Context,
+        txIds: List<Long>,
+        newAccountId: Int
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        try {
+            if (txIds.isEmpty()) return@withContext Result.success(0)
+            val db = AppDatabase.getInstance(context)
+            val updatedTxs = mutableListOf<LocalTransaction>()
+            val now = System.currentTimeMillis()
+
+            for (id in txIds.distinct()) {
+                val old = db.localTransactionDao().getById(id) ?: continue
+                if (old.accountId == newAccountId) continue
+                if (old.type == "transfer" && old.toAccountId == newAccountId) continue
+
+                // 1. 恢复旧账户余额（仅当 DB 中实际存在旧 accountId 时）
+                old.accountId?.let { oldAccountId ->
+                    val oldRevert = if (old.type == "income") -old.amount else old.amount
+                    db.localAccountDao().updateBalance(oldAccountId, oldRevert)
+                }
+
+                // 2. 更新记录的账户归属
+                val updated = old.copy(
+                    accountId = newAccountId,
+                    updatedAt = now
+                )
+                db.localTransactionDao().update(updated)
+
+                // 3. 应用新账户余额
+                val newDelta = if (old.type == "income") old.amount else -old.amount
+                db.localAccountDao().updateBalance(newAccountId, newDelta)
+
+                updatedTxs.add(updated)
+            }
+
+            if (updatedTxs.isNotEmpty()) {
+                val appCtx = context.applicationContext
+                cloudSyncScope.launch {
+                    for (tx in updatedTxs) {
+                        TursoCloudClient.updateTransaction(appCtx, tx)
+                    }
+                }
+                notifyDataChanged(context)
+            }
+            Result.success(updatedTxs.size)
+        } catch (e: Exception) {
+            Log.w(TAG, "batchUpdateAccount failed: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * 批量删除交易记录并恢复对应账户余额（同时写入本地回收站）。
+     * 全部完成后仅触发一次 invalidateCache 与 notifyDataChanged。
+     */
+    suspend fun batchDeleteTransactions(
+        context: Context,
+        txIds: List<Long>
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        try {
+            if (txIds.isEmpty()) return@withContext Result.success(0)
+            val db = AppDatabase.getInstance(context)
+            val deletedEntities = mutableListOf<LocalTransaction>()
+            val deletedIds = mutableListOf<Long>()
+
+            for (id in txIds.distinct()) {
+                val old = db.localTransactionDao().getById(id)
+                if (old != null) {
+                    deletedEntities.add(old)
+                    old.accountId?.let { oldAccountId ->
+                        val revert = if (old.type == "income") -old.amount else old.amount
+                        db.localAccountDao().updateBalance(oldAccountId, revert)
+                    }
+                    if (old.type == "transfer") {
+                        old.toAccountId?.let { oldToAccountId ->
+                            db.localAccountDao().updateBalance(oldToAccountId, -old.amount)
+                        }
+                    }
+                    db.localTransactionDao().deleteById(id)
+                    deletedIds.add(id)
+                }
+
+                try {
+                    db.pendingTransactionDao().deleteById(id)
+                } catch (e: Exception) {
+                    Log.d(TAG, "No pending tx to delete for id=$id: ${e.message}")
+                }
+            }
+
+            if (deletedEntities.isNotEmpty()) {
+                try {
+                    val sp = context.getSharedPreferences("local_recycle_bin_prefs", Context.MODE_PRIVATE)
+                    val existing = sp.getString("trash_items", "[]") ?: "[]"
+                    val trashArr = JSONArray(existing)
+                    val deletedAt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date())
+                    for (old in deletedEntities) {
+                        trashArr.put(JSONObject().apply {
+                            put("id", old.id)
+                            put("date", old.date)
+                            put("time", old.time)
+                            put("type", old.type)
+                            put("category", old.category)
+                            put("amount", old.amount)
+                            put("note", old.note)
+                            put("tags", old.tags)
+                            put("account_id", old.accountId ?: 0)
+                            put("source", old.source)
+                            put("deleted_at", deletedAt)
+                        })
+                    }
+                    sp.edit().putString("trash_items", trashArr.toString()).apply()
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to save batch deleted txs to recycle bin: ${e.message}", e)
+                }
+            }
+
+            if (deletedIds.isNotEmpty()) {
+                val appCtx = context.applicationContext
+                cloudSyncScope.launch {
+                    for (id in deletedIds) {
+                        TursoCloudClient.deleteTransaction(appCtx, id, permanent = false)
+                    }
+                }
+                notifyDataChanged(context)
+            }
+            Result.success(deletedIds.size)
+        } catch (e: Exception) {
+            Log.w(TAG, "batchDeleteTransactions failed: ${e.message}", e)
             Result.failure(e)
         }
     }
@@ -652,6 +836,7 @@ object LocalLedgerRepository {
             notifyDataChanged(context)
             Result.success(Unit)
         } catch (e: Exception) {
+            Log.w(TAG, "restoreTransaction failed for id=${record.id}: ${e.message}", e)
             Result.failure(e)
         }
     }
@@ -672,6 +857,7 @@ object LocalLedgerRepository {
             notifyDataChanged(context)
             Result.success(Unit)
         } catch (e: Exception) {
+            Log.w(TAG, "updateTransactionCategory failed for id=$id: ${e.message}", e)
             Result.failure(e)
         }
     }
