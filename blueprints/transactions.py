@@ -30,6 +30,7 @@ from core.utils import (
 from services.ai_service import parse_nlp_with_llm
 from services.notification_service import parse_nlp_text
 from services.merchant_service import get_merchant_suggestions
+from services.savings_service import is_from_savings_tag
 from services.category_rules_service import (
     get_category_rules,
     create_or_update_rule,
@@ -89,13 +90,13 @@ def add_transaction():
     if tx_type != 'income':
         group_name = None
 
-    from_savings = 1 if (tx_type == 'expense' and f.get('from_savings') in ('1', 'true', 'on')) else 0
+    tx_date = f.get('date') or date.today().isoformat()
+    tags = (f.get('tags') or '').strip()
+    from_savings = 1 if (tx_type == 'expense' and (f.get('from_savings') in ('1', 'true', 'on') or is_from_savings_tag(tags))) else 0
     from_savings_category = (f.get('from_savings_category') or '').strip() if from_savings else None
     if from_savings and not from_savings_category:
         from_savings_category = f.get('category') or '储蓄'
 
-    tx_date = f.get('date') or date.today().isoformat()
-    tags = (f.get('tags') or '').strip()
     account_id = f.get('account_id')
     try:
         account_id = int(account_id) if account_id else None
@@ -257,7 +258,15 @@ def records():
             COUNT(*) as total_count,
             COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0.0) as total_income,
             COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0.0) as total_expense,
-            COALESCE(SUM(CASE WHEN type = 'savings' THEN amount ELSE 0 END), 0.0) as total_savings
+            COALESCE(SUM(CASE
+                WHEN type = 'savings' THEN amount
+                WHEN type = 'expense' AND (
+                    COALESCE(from_savings, 0) = 1
+                    OR LOWER(COALESCE(tags, '')) LIKE '%动用储蓄%'
+                    OR LOWER(COALESCE(tags, '')) LIKE '%from_savings%'
+                ) THEN -amount
+                ELSE 0
+            END), 0.0) as total_savings
         FROM transactions
         WHERE {where_sql}
     '''
@@ -315,6 +324,7 @@ def records():
             supported_sources=get_supported_sources_for_filter(),
             supported_channels=get_supported_channels_for_filter(),
             format_source_display=format_source_display,
+            is_from_savings_tag=is_from_savings_tag,
             q=q,
             filter_id=filter_id,
             page_size=page_size
@@ -347,6 +357,7 @@ def records():
             supported_sources=get_supported_sources_for_filter(),
             supported_channels=get_supported_channels_for_filter(),
             format_source_display=format_source_display,
+            is_from_savings_tag=is_from_savings_tag,
             q=q,
             filter_id=filter_id,
             page_size=page_size
@@ -379,6 +390,7 @@ def records():
         supported_sources=get_supported_sources_for_filter(),
         supported_channels=get_supported_channels_for_filter(),
         format_source_display=format_source_display,
+        is_from_savings_tag=is_from_savings_tag,
         q=q,
         filter_id=filter_id,
         categories=categories,
@@ -486,12 +498,12 @@ def edit_record(tx_id):
                     (str(user_id), merchant_note, new_category, now_str)
                 )
 
-        from_savings = 1 if (tx_type == 'expense' and f.get('from_savings') in ('1', 'true', 'on')) else 0
+        tags = (f.get('tags') or '').strip()
+        from_savings = 1 if (tx_type == 'expense' and (f.get('from_savings') in ('1', 'true', 'on') or is_from_savings_tag(tags))) else 0
         from_savings_category = (f.get('from_savings_category') or '').strip() if from_savings else None
         if from_savings and not from_savings_category:
             from_savings_category = f.get('category') or '储蓄'
 
-        tags = (f.get('tags') or '').strip()
         now_iso = datetime.now().isoformat()
         account_id_val = f.get('account_id')
         if account_id_val is not None and str(account_id_val).strip() != '':
@@ -557,6 +569,7 @@ def edit_record(tx_id):
         expense_categories=expense_categories,
         savings_categories=savings_categories,
         savings_pool_by_category=savings_pool_by_category,
+        is_from_savings_tag=is_from_savings_tag,
     )
 
 

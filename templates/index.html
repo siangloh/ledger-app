@@ -60,6 +60,12 @@
           <label class="seg"><input type="radio" name="expense_mode" value="regular" checked onchange="onExpenseModeChange()"><span>{{ t('dashboard.regular_expense') }}</span></label>
           <label class="seg"><input type="radio" name="expense_mode" value="savings" onchange="onExpenseModeChange()"><span>{{ t('dashboard.savings_expense') }}</span></label>
         </div>
+        <div class="row" id="fromSavingsToggleRow" style="align-items: center; margin-top: 2px; margin-bottom: 4px;">
+          <label class="checkbox-label" style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; user-select: none;">
+            <input type="checkbox" id="fromSavingsCheckbox" onchange="onFromSavingsToggleChange()">
+            <span>{{ t('dashboard.deduct_from_savings', '从储蓄中扣除') }}</span>
+          </label>
+        </div>
         <input type="hidden" name="from_savings" id="fromSavingsInput" value="0">
         <div id="fromSavingsCategoryBox" class="from-savings-box" style="display:none;">
           <label class="from-savings-label">

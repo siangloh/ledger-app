@@ -40,6 +40,7 @@ import com.siangloh.ledger.R
 import com.siangloh.ledger.NetworkHelper
 import com.siangloh.ledger.data.AppDatabase
 import com.siangloh.ledger.data.LocalDataStore
+import com.siangloh.ledger.data.LocalLedgerRepository
 import com.siangloh.ledger.data.NativeLedgerApi
 import com.siangloh.ledger.data.TransactionRecord
 import com.siangloh.ledger.data.SavedFilterRecord
@@ -105,6 +106,8 @@ fun RecordsScreen(
     val isSelectionMode = selectedTxIds.isNotEmpty()
     var showBatchCategoryDialog by remember { mutableStateOf(false) }
     var showBatchAccountDialog by remember { mutableStateOf(false) }
+    var showBatchDateDialog by remember { mutableStateOf(false) }
+    var showBatchTagDialog by remember { mutableStateOf(false) }
     var showBatchDeleteConfirm by remember { mutableStateOf(false) }
     var isBatchRunning by remember { mutableStateOf(false) }
 
@@ -399,6 +402,40 @@ fun RecordsScreen(
     }
 
 
+    fun performSingleDelete(toDelete: TransactionRecord, onFailure: () -> Unit = {}) {
+        scope.launch {
+            val res = NativeLedgerApi.deleteTransaction(context, toDelete.id)
+            res.onSuccess {
+                loadFilterOptions()
+                loadData()
+                val noteOrCat = toDelete.note.ifBlank { toDelete.category }
+                val locNoteOrCat = CategoryUiHelper.getLocalizedNote(context, noteOrCat)
+                    .ifBlank { CategoryUiHelper.getLocalizedCategoryName(context, noteOrCat) }
+                val snackResult = snackbarHostState.showSnackbar(
+                    message = context.getString(R.string.records_tx_deleted_fmt, locNoteOrCat),
+                    actionLabel = context.getString(R.string.notif_action_undo),
+                    duration = SnackbarDuration.Long
+                )
+                if (snackResult == SnackbarResult.ActionPerformed) {
+                    val restoreRes = NativeLedgerApi.restoreTransaction(context, toDelete)
+                    if (restoreRes.isSuccess) {
+                        Toast.makeText(context, context.getString(R.string.records_tx_restored), Toast.LENGTH_SHORT).show()
+                        loadFilterOptions()
+                        loadData()
+                    } else {
+                        val err = restoreRes.exceptionOrNull()
+                        Log.w("RecordsScreen", "restoreTransaction failed: ${err?.message}", err)
+                        Toast.makeText(context, context.getString(R.string.records_tx_restore_failed_fmt, err?.message ?: ""), Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }.onFailure { err ->
+                Log.w("RecordsScreen", "deleteTransaction failed: ${err.message}", err)
+                onFailure()
+                Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${err.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = {
@@ -443,7 +480,7 @@ fun RecordsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                                .padding(horizontal = 6.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -471,6 +508,18 @@ fun RecordsScreen(
                                 onClick = { showBatchAccountDialog = true }
                             )
                             RecordsBatchActionButton(
+                                icon = Icons.Default.CalendarToday,
+                                label = stringResource(R.string.records_batch_change_date),
+                                tint = Color.White,
+                                onClick = { showBatchDateDialog = true }
+                            )
+                            RecordsBatchActionButton(
+                                icon = Icons.Default.Label,
+                                label = stringResource(R.string.records_batch_add_tag),
+                                tint = Color.White,
+                                onClick = { showBatchTagDialog = true }
+                            )
+                            RecordsBatchActionButton(
                                 icon = Icons.Default.Delete,
                                 label = stringResource(R.string.records_batch_delete),
                                 tint = Color(0xFFFB7185),
@@ -493,6 +542,9 @@ fun RecordsScreen(
                 if (isSelectionMode) {
                     val visibleIds = remember(transactions) { transactions.map { it.id }.toSet() }
                     val allSelected = visibleIds.isNotEmpty() && visibleIds.all { it in selectedTxIds }
+                    val selectedTotalAmount = remember(transactions, selectedTxIds) {
+                        transactions.filter { it.id in selectedTxIds }.sumOf { it.amount }
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -501,7 +553,10 @@ fun RecordsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
                             IconButton(
                                 onClick = { selectedTxIds = emptySet() },
                                 modifier = Modifier.size(32.dp)
@@ -515,10 +570,16 @@ fun RecordsScreen(
                             }
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = stringResource(R.string.records_batch_selected_fmt, selectedTxIds.size),
-                                fontSize = 15.sp,
+                                text = stringResource(
+                                    R.string.records_batch_selected_with_total_fmt,
+                                    selectedTxIds.size,
+                                    String.format(Locale.US, "%.2f", selectedTotalAmount)
+                                ),
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Slate900
+                                color = Slate900,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         TextButton(
@@ -1295,21 +1356,85 @@ fun RecordsScreen(
                     }
                     items(transactions, key = { it.id }) { tx ->
                         val isSelected = tx.id in selectedTxIds
-                        TransactionCard(
-                            tx = tx,
-                            isSelectionMode = isSelectionMode,
-                            isSelected = isSelected,
-                            onClick = {
-                                if (isSelectionMode) {
-                                    selectedTxIds = if (isSelected) selectedTxIds - tx.id else selectedTxIds + tx.id
-                                } else {
-                                    editingTx = tx
+                        if (!isSelectionMode) {
+                            val dismissState = rememberSwipeToDismissBoxState(
+                                confirmValueChange = { value ->
+                                    if (value == SwipeToDismissBoxValue.EndToStart) {
+                                        performSingleDelete(tx) {
+                                            scope.launch {
+                                                // If delete failed, list reload restores card state
+                                                loadData(resetPage = true, forceRefresh = true)
+                                            }
+                                        }
+                                        true
+                                    } else {
+                                        false
+                                    }
                                 }
-                            },
-                            onLongClick = {
-                                selectedTxIds = if (isSelected) selectedTxIds - tx.id else selectedTxIds + tx.id
-                            }
-                        )
+                            )
+                            SwipeToDismissBox(
+                                state = dismissState,
+                                enableDismissFromStartToEnd = false,
+                                enableDismissFromEndToStart = true,
+                                backgroundContent = {
+                                    val bgColor by animateColorAsState(
+                                        targetValue = if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) {
+                                            Rose500
+                                        } else {
+                                            Rose500.copy(alpha = 0.85f)
+                                        },
+                                        label = "swipeDeleteBg"
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(bgColor)
+                                            .padding(horizontal = 20.dp),
+                                        contentAlignment = Alignment.CenterEnd
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Delete,
+                                                contentDescription = stringResource(R.string.delete_tx_btn),
+                                                tint = Color.White,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.records_batch_delete),
+                                                color = Color.White,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+                                },
+                                content = {
+                                    TransactionCard(
+                                        tx = tx,
+                                        isSelectionMode = false,
+                                        isSelected = false,
+                                        onClick = { editingTx = tx },
+                                        onLongClick = { selectedTxIds = selectedTxIds + tx.id }
+                                    )
+                                }
+                            )
+                        } else {
+                            TransactionCard(
+                                tx = tx,
+                                isSelectionMode = true,
+                                isSelected = isSelected,
+                                onClick = {
+                                    selectedTxIds = if (isSelected) selectedTxIds - tx.id else selectedTxIds + tx.id
+                                },
+                                onLongClick = {
+                                    selectedTxIds = if (isSelected) selectedTxIds - tx.id else selectedTxIds + tx.id
+                                }
+                            )
+                        }
                     }
                     if (hasMore) {
                         item {
@@ -1393,30 +1518,7 @@ fun RecordsScreen(
                         val toDelete = tx
                         showDeleteConfirm = null
                         editingTx = null
-                        scope.launch {
-                            val res = NativeLedgerApi.deleteTransaction(context, toDelete.id)
-                            res.onSuccess {
-                                loadData()
-                                val noteOrCat = toDelete.note.ifBlank { toDelete.category }
-                                val locNoteOrCat = CategoryUiHelper.getLocalizedNote(context, noteOrCat).ifBlank { CategoryUiHelper.getLocalizedCategoryName(context, noteOrCat) }
-                                val snackResult = snackbarHostState.showSnackbar(
-                                    message = context.getString(R.string.records_tx_deleted_fmt, locNoteOrCat),
-                                    actionLabel = context.getString(R.string.notif_action_undo),
-                                    duration = SnackbarDuration.Long
-                                )
-                                if (snackResult == SnackbarResult.ActionPerformed) {
-                                    val restoreRes = NativeLedgerApi.restoreTransaction(context, toDelete)
-                                    if (restoreRes.isSuccess) {
-                                        Toast.makeText(context, context.getString(R.string.records_tx_restored), Toast.LENGTH_SHORT).show()
-                                        loadData()
-                                    } else {
-                                        Toast.makeText(context, context.getString(R.string.records_tx_restore_failed_fmt, restoreRes.exceptionOrNull()?.message ?: ""), Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                            }.onFailure {
-                                Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
-                            }
-                        }
+                        performSingleDelete(toDelete)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Rose500)
                 ) {
@@ -1655,6 +1757,9 @@ fun RecordsScreen(
     // 批量删除确认弹窗
     if (showBatchDeleteConfirm && isSelectionMode) {
         val targetIds = selectedTxIds.toList()
+        val snapshotRecords = remember(transactions, selectedTxIds) {
+            transactions.filter { it.id in selectedTxIds }
+        }
         AlertDialog(
             onDismissRequest = { if (!isBatchRunning) showBatchDeleteConfirm = false },
             containerColor = Color.White,
@@ -1689,11 +1794,30 @@ fun RecordsScreen(
                                 if (deleted > 0) {
                                     loadFilterOptions()
                                     loadData(resetPage = true, forceRefresh = true)
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.records_batch_deleted_fmt, deleted),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
+                                    val snackResult = snackbarHostState.showSnackbar(
+                                        message = context.getString(R.string.records_batch_deleted_fmt, deleted),
+                                        actionLabel = context.getString(R.string.notif_action_undo),
+                                        duration = SnackbarDuration.Long
+                                    )
+                                    if (snackResult == SnackbarResult.ActionPerformed && snapshotRecords.isNotEmpty()) {
+                                        val restoreRes = NativeLedgerApi.batchRestoreTransactions(context, snapshotRecords)
+                                        restoreRes.onSuccess { restored ->
+                                            loadFilterOptions()
+                                            loadData(resetPage = true, forceRefresh = true)
+                                            Toast.makeText(
+                                                context,
+                                                context.getString(R.string.records_batch_restored_fmt, restored),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }.onFailure { err ->
+                                            Log.w("RecordsScreen", "batchRestoreTransactions failed: ${err.message}", err)
+                                            Toast.makeText(
+                                                context,
+                                                context.getString(R.string.records_tx_restore_failed_fmt, err.message ?: ""),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
                                 } else {
                                     Toast.makeText(
                                         context,
@@ -1720,6 +1844,342 @@ fun RecordsScreen(
                 TextButton(
                     enabled = !isBatchRunning,
                     onClick = { showBatchDeleteConfirm = false }
+                ) {
+                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                }
+            }
+        )
+    }
+
+    // 批量修改日期弹窗
+    if (showBatchDateDialog && isSelectionMode) {
+        val targetIds = selectedTxIds.toList()
+        val sdf = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
+        val todayStr = remember { sdf.format(Date()) }
+        val yesterdayStr = remember {
+            Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }.let { sdf.format(it.time) }
+        }
+        var dateInput by remember { mutableStateOf(todayStr) }
+
+        fun openBatchDatePicker() {
+            val cal = Calendar.getInstance()
+            try {
+                val parsed = sdf.parse(dateInput.trim())
+                if (parsed != null) cal.time = parsed
+            } catch (e: Exception) {
+                Log.d("RecordsScreen", "Batch date picker fallback to today: ${e.message}")
+            }
+            DatePickerDialog(
+                context,
+                { _, year, month, dayOfMonth ->
+                    val chosen = Calendar.getInstance().apply { set(year, month, dayOfMonth) }
+                    dateInput = sdf.format(chosen.time)
+                },
+                cal.get(Calendar.YEAR),
+                cal.get(Calendar.MONTH),
+                cal.get(Calendar.DAY_OF_MONTH)
+            ).show()
+        }
+
+        AlertDialog(
+            onDismissRequest = { if (!isBatchRunning) showBatchDateDialog = false },
+            containerColor = Color.White,
+            titleContentColor = Slate900,
+            textContentColor = Slate800,
+            title = {
+                Text(
+                    stringResource(R.string.records_batch_date_title),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
+                    color = Slate900
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        stringResource(R.string.records_batch_date_desc_fmt, targetIds.size),
+                        fontSize = 13.sp,
+                        color = Slate600
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val isToday = dateInput.trim() == todayStr
+                        val isYesterday = dateInput.trim() == yesterdayStr
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isToday) PrimaryTeal else Slate100,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { dateInput = todayStr }
+                        ) {
+                            Text(
+                                text = stringResource(R.string.records_batch_date_today),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isToday) Color.White else Slate700,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isYesterday) PrimaryTeal else Slate100,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { dateInput = yesterdayStr }
+                        ) {
+                            Text(
+                                text = stringResource(R.string.records_batch_date_yesterday),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isYesterday) Color.White else Slate700,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Teal50,
+                            border = BorderStroke(1.dp, Teal100),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { openBatchDatePicker() }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CalendarMonth,
+                                    contentDescription = null,
+                                    tint = PrimaryTeal,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.add_tx_pick_date),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = PrimaryTeal
+                                )
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = dateInput,
+                        onValueChange = { dateInput = it },
+                        label = { Text(stringResource(R.string.records_edit_date_label), fontSize = 12.sp, color = Slate600) },
+                        placeholder = { Text("YYYY-MM-DD", fontSize = 12.sp, color = Slate400) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = LocalTextStyle.current.copy(color = Slate900, fontSize = 14.sp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Slate900,
+                            unfocusedTextColor = Slate900,
+                            focusedBorderColor = PrimaryTeal,
+                            unfocusedBorderColor = Slate300,
+                            focusedContainerColor = Slate50,
+                            unfocusedContainerColor = Slate50
+                        )
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !isBatchRunning,
+                    onClick = {
+                        val cleanDate = dateInput.trim()
+                        if (!Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(cleanDate)) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.records_batch_date_invalid),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            return@Button
+                        }
+                        showBatchDateDialog = false
+                        isBatchRunning = true
+                        scope.launch {
+                            val res = NativeLedgerApi.batchUpdateDate(context, targetIds, cleanDate)
+                            isBatchRunning = false
+                            selectedTxIds = emptySet()
+                            res.onSuccess { updated ->
+                                if (updated > 0) {
+                                    loadData(resetPage = true, forceRefresh = true)
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.records_batch_updated_date_fmt, updated, cleanDate),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.records_empty),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }.onFailure { err ->
+                                Log.w("RecordsScreen", "batchUpdateDate failed: ${err.message}", err)
+                                Toast.makeText(
+                                    context,
+                                    "${context.getString(R.string.common_failed)}: ${err.message ?: ""}",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal)
+                ) {
+                    Text(stringResource(R.string.common_confirm), color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !isBatchRunning,
+                    onClick = { showBatchDateDialog = false }
+                ) {
+                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                }
+            }
+        )
+    }
+
+    // 批量添加标签弹窗
+    if (showBatchTagDialog && isSelectionMode) {
+        val targetIds = selectedTxIds.toList()
+        var tagInput by remember { mutableStateOf("") }
+        val quickTags = remember {
+            listOf(
+                LocalLedgerRepository.TAG_FROM_SAVINGS,
+                "可报销",
+                "AA分摊",
+                "固定支出",
+                "网购",
+                "旅行"
+            )
+        }
+        AlertDialog(
+            onDismissRequest = { if (!isBatchRunning) showBatchTagDialog = false },
+            containerColor = Color.White,
+            titleContentColor = Slate900,
+            textContentColor = Slate800,
+            title = {
+                Text(
+                    stringResource(R.string.records_batch_tag_title),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
+                    color = Slate900
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        stringResource(R.string.records_batch_tag_desc_fmt, targetIds.size),
+                        fontSize = 13.sp,
+                        color = Slate600
+                    )
+                    OutlinedTextField(
+                        value = tagInput,
+                        onValueChange = { tagInput = it },
+                        label = { Text(stringResource(R.string.records_edit_tags_label), fontSize = 12.sp, color = Slate600) },
+                        placeholder = { Text(stringResource(R.string.records_batch_tag_placeholder), fontSize = 12.sp, color = Slate400) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = LocalTextStyle.current.copy(color = Slate900, fontSize = 14.sp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Slate900,
+                            unfocusedTextColor = Slate900,
+                            focusedBorderColor = PrimaryTeal,
+                            unfocusedBorderColor = Slate300,
+                            focusedContainerColor = Slate50,
+                            unfocusedContainerColor = Slate50
+                        )
+                    )
+                    Text(
+                        text = stringResource(R.string.records_batch_tag_quick_label),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Slate500
+                    )
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        quickTags.forEach { presetTag ->
+                            val isPicked = tagInput.trim().equals(presetTag, ignoreCase = true)
+                            val chipLabel = if (presetTag == LocalLedgerRepository.TAG_FROM_SAVINGS) {
+                                stringResource(R.string.tx_from_savings_badge)
+                            } else {
+                                presetTag
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (isPicked) PrimaryTeal else Slate100,
+                                border = if (isPicked) null else BorderStroke(0.8.dp, Slate200),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { tagInput = presetTag }
+                            ) {
+                                Text(
+                                    text = chipLabel,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (isPicked) Color.White else Slate700,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !isBatchRunning && tagInput.trim().isNotEmpty(),
+                    onClick = {
+                        val cleanTag = tagInput.trim()
+                        showBatchTagDialog = false
+                        isBatchRunning = true
+                        scope.launch {
+                            val res = NativeLedgerApi.batchUpdateTags(context, targetIds, cleanTag)
+                            isBatchRunning = false
+                            selectedTxIds = emptySet()
+                            res.onSuccess { updated ->
+                                if (updated > 0) {
+                                    loadData(resetPage = true, forceRefresh = true)
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.records_batch_updated_tag_fmt, updated, cleanTag),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.records_empty),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }.onFailure { err ->
+                                Log.w("RecordsScreen", "batchUpdateTags failed: ${err.message}", err)
+                                Toast.makeText(
+                                    context,
+                                    "${context.getString(R.string.common_failed)}: ${err.message ?: ""}",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal)
+                ) {
+                    Text(stringResource(R.string.common_confirm), color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !isBatchRunning,
+                    onClick = { showBatchTagDialog = false }
                 ) {
                     Text(stringResource(R.string.common_cancel), color = Slate600)
                 }
@@ -1803,20 +2263,22 @@ private fun RecordsBatchActionButton(
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .padding(horizontal = 6.dp, vertical = 4.dp)
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
             tint = tint,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(19.dp)
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = label,
-            fontSize = 11.sp,
+            fontSize = 10.5.sp,
             fontWeight = FontWeight.Medium,
-            color = tint
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -1877,8 +2339,12 @@ fun TransactionCard(
     val isAuto = remember(tx.tags) {
         tx.tags.contains("自动记账") || tx.tags.contains("自动") || tx.tags.lowercase().contains("auto")
     }
-    val displayTag = remember(tx.tags, context) {
-        if (tx.tags.isNotBlank()) CategoryUiHelper.getLocalizedTagName(context, tx.tags) else ""
+    val isFromSavings = remember(tx.type, tx.tags) {
+        tx.type == "expense" && LocalLedgerRepository.isFromSavings(tx.tags)
+    }
+    val displayTag = remember(tx.tags, isFromSavings, context) {
+        val raw = if (isFromSavings) LocalLedgerRepository.withFromSavingsTag(tx.tags, false) else tx.tags
+        if (raw.isNotBlank()) CategoryUiHelper.getLocalizedTagName(context, raw) else ""
     }
 
     val formattedAmount = remember(tx.amount) {
@@ -1987,6 +2453,23 @@ fun TransactionCard(
                         }
                     }
 
+                    // (2.5) 动用储蓄微胶囊
+                    if (isFromSavings) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = Color(0xFFEEF2FF),
+                            border = BorderStroke(0.6.dp, Color(0xFFC7D2FE))
+                        ) {
+                            Text(
+                                text = stringResource(R.string.tx_from_savings_badge),
+                                fontSize = 10.sp,
+                                color = Color(0xFF4338CA),
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+
                     // (3) 业务标签 / 自动记账标识
                     if (displayTag.isNotBlank()) {
                         Surface(
@@ -2087,6 +2570,7 @@ fun EditTransactionBottomSheet(
     var showRawNotificationDialog by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf(CategoryUiHelper.getLocalizedNote(context, tx.note)) }
     var tags by remember { mutableStateOf(CategoryUiHelper.getLocalizedTagName(context, tx.tags)) }
+    var isFromSavings by remember { mutableStateOf(LocalLedgerRepository.isFromSavings(tx.tags)) }
     var txType by remember { mutableStateOf(tx.type) }
     var isSaving by remember { mutableStateOf(false) }
     var accountsList by remember { mutableStateOf(availableAccounts) }
@@ -2641,13 +3125,83 @@ fun EditTransactionBottomSheet(
                 // 标签
                 OutlinedTextField(
                     value = tags,
-                    onValueChange = { tags = it },
+                    onValueChange = {
+                        tags = it
+                        isFromSavings = LocalLedgerRepository.isFromSavings(it)
+                    },
                     label = { Text(stringResource(R.string.records_edit_tags_label), color = Slate600) },
                     singleLine = true,
                     textStyle = LocalTextStyle.current.copy(color = Slate900),
                     modifier = Modifier.fillMaxWidth(),
                     colors = fieldColors
                 )
+
+                // 支出动用储蓄开关（仅在支出类型下显示）
+                if (txType == "expense") {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isFromSavings) Color(0xFFEEF2FF) else Slate50,
+                        border = BorderStroke(1.dp, if (isFromSavings) Color(0xFFA5B4FC) else Slate200),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                val next = !isFromSavings
+                                isFromSavings = next
+                                tags = LocalLedgerRepository.withFromSavingsTag(tags, next)
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Savings,
+                                    contentDescription = null,
+                                    tint = if (isFromSavings) Color(0xFF4338CA) else Slate500,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.tx_from_savings_label),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Slate900
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.tx_from_savings_subtitle),
+                                        fontSize = 11.sp,
+                                        color = Slate500,
+                                        lineHeight = 14.sp
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(
+                                checked = isFromSavings,
+                                onCheckedChange = { checked ->
+                                    isFromSavings = checked
+                                    tags = LocalLedgerRepository.withFromSavingsTag(tags, checked)
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = Color(0xFF4F46E5),
+                                    uncheckedThumbColor = Color.White,
+                                    uncheckedTrackColor = Slate300
+                                )
+                            )
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(18.dp))
 
@@ -2663,6 +3217,11 @@ fun EditTransactionBottomSheet(
                             Toast.makeText(context, context.getString(R.string.records_edit_transfer_same_account_err), Toast.LENGTH_SHORT).show()
                             return@Button
                         }
+                        val finalTags = if (txType == "expense") {
+                            LocalLedgerRepository.withFromSavingsTag(tags, isFromSavings)
+                        } else {
+                            tags.trim()
+                        }
                         isSaving = true
                         scope.launch {
                             val res = NativeLedgerApi.updateTransaction(
@@ -2673,7 +3232,7 @@ fun EditTransactionBottomSheet(
                                 category = category,
                                 date = dateStr,
                                 note = note,
-                                tags = tags,
+                                tags = finalTags,
                                 accountId = selectedAccountId,
                                 toAccountId = if (txType == "transfer") selectedToAccountId else null
                             )

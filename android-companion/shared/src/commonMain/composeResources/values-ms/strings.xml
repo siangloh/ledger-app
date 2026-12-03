@@ -1125,4 +1125,24 @@
     <string name="records_batch_updated_cat_fmt">%1$d rekod dikemas kini ke \"%2$s\"</string>
     <string name="records_batch_updated_acc_fmt">%1$d rekod dipindahkan ke \"%2$s\"</string>
     <string name="records_batch_deleted_fmt">%1$d rekod dipadamkan</string>
+    <string name="records_batch_selected_with_total_fmt">%1$d dipilih · RM %2$s</string>
+    <string name="records_batch_restored_fmt">%1$d rekod dipulihkan</string>
+    <string name="records_batch_change_date">Tarikh</string>
+    <string name="records_batch_add_tag">Tag</string>
+    <string name="records_batch_date_title">Tukar Tarikh Berkelompok</string>
+    <string name="records_batch_date_desc_fmt">Tetapkan tarikh bagi %1$d rekod dipilih kepada:</string>
+    <string name="records_batch_date_today">Hari Ini</string>
+    <string name="records_batch_date_yesterday">Semalam</string>
+    <string name="records_batch_date_invalid">Sila masukkan tarikh yang sah (YYYY-MM-DD)</string>
+    <string name="records_batch_updated_date_fmt">Tarikh dikemas kini ke %2$s bagi %1$d rekod</string>
+    <string name="records_batch_tag_title">Tambah Tag Berkelompok</string>
+    <string name="records_batch_tag_desc_fmt">Tambah tag pada %1$d rekod dipilih:</string>
+    <string name="records_batch_tag_placeholder">Masukkan nama tag, cth. Tuntutan</string>
+    <string name="records_batch_tag_quick_label">Tag Pantas</string>
+    <string name="records_batch_updated_tag_fmt">Tag \"%2$s\" ditambah pada %1$d rekod</string>
+
+    <!-- Tolak daripada Simpanan -->
+    <string name="tx_from_savings_label">Tolak daripada Simpanan</string>
+    <string name="tx_from_savings_subtitle">Dibiayai daripada simpanan tanpa mengurangkan baki bersih bulanan</string>
+    <string name="tx_from_savings_badge">Dari Simpanan</string>
 </resources>

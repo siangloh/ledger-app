@@ -1195,4 +1195,24 @@
     <string name="records_batch_updated_cat_fmt">已更新 %1$d 笔记录分类为「%2$s」</string>
     <string name="records_batch_updated_acc_fmt">已更新 %1$d 笔记录账户为「%2$s」</string>
     <string name="records_batch_deleted_fmt">已删除 %1$d 笔记录</string>
+    <string name="records_batch_selected_with_total_fmt">已选 %1$d 笔 · RM %2$s</string>
+    <string name="records_batch_restored_fmt">已恢复 %1$d 笔记录</string>
+    <string name="records_batch_change_date">改日期</string>
+    <string name="records_batch_add_tag">改标签</string>
+    <string name="records_batch_date_title">批量修改日期</string>
+    <string name="records_batch_date_desc_fmt">将选中的 %1$d 笔记录日期统一更改为：</string>
+    <string name="records_batch_date_today">今天</string>
+    <string name="records_batch_date_yesterday">昨天</string>
+    <string name="records_batch_date_invalid">请输入有效日期（格式 YYYY-MM-DD）</string>
+    <string name="records_batch_updated_date_fmt">已更新 %1$d 笔记录日期为 %2$s</string>
+    <string name="records_batch_tag_title">批量添加标签</string>
+    <string name="records_batch_tag_desc_fmt">为选中的 %1$d 笔记录统一追加标签：</string>
+    <string name="records_batch_tag_placeholder">输入标签名称，例如：可报销</string>
+    <string name="records_batch_tag_quick_label">常用标签</string>
+    <string name="records_batch_updated_tag_fmt">已为 %1$d 笔记录添加标签「%2$s」</string>
+
+    <!-- 支出动用储蓄 -->
+    <string name="tx_from_savings_label">从储蓄中扣除</string>
+    <string name="tx_from_savings_subtitle">从已存金额中支出，不扣减本月结余</string>
+    <string name="tx_from_savings_badge">动用储蓄</string>
 </resources>

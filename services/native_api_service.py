@@ -11,6 +11,7 @@ from decimal import Decimal
 from typing import Dict, Any, Optional, Union
 
 from services.source_tracking_service import format_source_display
+from services.savings_service import is_from_savings_tag, is_tx_from_savings
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +97,8 @@ def get_native_overview_summary(
 
     # 1. Fetch transactions within date range
     rows = db.execute('''
-        SELECT id, date, type, category, amount, note, source, channel, created_at
+        SELECT id, date, type, category, amount, note, source, channel, created_at,
+               COALESCE(tags, '') AS tags, COALESCE(from_savings, 0) AS from_savings
         FROM transactions
         WHERE user_id = ? AND date BETWEEN ? AND ? AND deleted_at IS NULL
         ORDER BY date DESC, id DESC
@@ -104,6 +106,8 @@ def get_native_overview_summary(
 
     expense_amount = 0.0
     income_amount = 0.0
+    savings_amount = 0.0
+    from_savings_expense = 0.0
     transfer_amount = 0.0
     uncategorized_count = 0
     uncategorized_amount = 0.0
@@ -131,6 +135,9 @@ def get_native_overview_summary(
                 transfer_amount += amt
             else:
                 expense_amount += amt
+                if is_tx_from_savings(t_type, r['tags'], r['from_savings']):
+                    savings_amount -= amt
+                    from_savings_expense += amt
                 daily_spending[d] = daily_spending.get(d, 0.0) + amt
                 cat_name = cat or '其他'
                 category_spending[cat_name] = category_spending.get(cat_name, 0.0) + amt
@@ -148,6 +155,8 @@ def get_native_overview_summary(
                         'is_pending_on_hold': False,
                         'source_type': 'transaction'
                     })
+        elif t_type == 'savings':
+            savings_amount += amt
         elif t_type == 'transfer':
             transfer_amount += amt
 
@@ -210,11 +219,13 @@ def get_native_overview_summary(
     # 待确认转账置顶，避免被普通未分类挤掉；总容量扩充至 100 条
     uncategorized_items = on_hold_items + regular_uncat_items[:max(0, 100 - len(on_hold_items))]
 
-    # 严格对齐口径：自转内部划转不计入日常消费总支出
+    # 严格对齐口径：自转内部划转不计入日常消费总支出；动用储蓄支出保留在 expense 并扣减 savings，不重复扣减 net_balance
     total_spending = round(expense_amount, 2)
     transfer_amount = round(transfer_amount, 2)
     income_amount = round(income_amount, 2)
-    net_balance = round(income_amount - expense_amount, 2)
+    savings_amount = round(savings_amount, 2)
+    from_savings_expense = round(from_savings_expense, 2)
+    net_balance = round(income_amount - expense_amount - savings_amount, 2)
 
     # 分类消费占比排行
     category_breakdown = []
@@ -247,6 +258,8 @@ def get_native_overview_summary(
             'category': r['category'] or '其他',
             'amount': float(r['amount'] or 0.0),
             'note': r['note'] or '',
+            'tags': r['tags'] or '',
+            'is_from_savings': is_tx_from_savings(r['type'], r['tags'], r['from_savings']),
             'source': disp['source'],
             'channel': disp['channel'],
             'source_label': disp['source_label'],
@@ -295,6 +308,8 @@ def get_native_overview_summary(
         'total_spending': total_spending,
         'expense_amount': round(expense_amount, 2),
         'income_amount': round(income_amount, 2),
+        'savings_amount': savings_amount,
+        'from_savings_expense': from_savings_expense,
         'net_balance': net_balance,
         'transfer_amount': round(transfer_amount, 2),
         'category_breakdown': category_breakdown,
@@ -699,7 +714,7 @@ def add_native_transaction(user_id: Any, data: Dict[str, Any], db: Any = None) -
     elif tx_type != 'income':
         group_name = None
 
-    from_savings = 1 if (tx_type == 'expense' and data.get('from_savings') in (1, '1', True, 'true', 'on')) else 0
+    from_savings = 1 if (tx_type == 'expense' and (data.get('from_savings') in (1, '1', True, 'true', 'on') or is_from_savings_tag(tags))) else 0
     from_savings_category = (data.get('from_savings_category') or '').strip() if from_savings else None
 
     cur = db.execute('''
@@ -760,11 +775,13 @@ def update_native_transaction_full(user_id: Any, tx_id: int, data: Dict[str, Any
         if not acc:
             return {'ok': False, 'message': '指定的账户不存在或无权访问'}
 
+    from_savings = 1 if (tx_type == 'expense' and (data.get('from_savings') in (1, '1', True, 'true', 'on') or is_from_savings_tag(tags))) else 0
+
     db.execute('''
         UPDATE transactions
-        SET date = ?, type = ?, category = ?, amount = ?, note = ?, tags = ?, account_id = ?
+        SET date = ?, type = ?, category = ?, amount = ?, note = ?, tags = ?, account_id = ?, from_savings = ?
         WHERE id = ? AND user_id = ?
-    ''', (tx_date, tx_type, category, amount, note, tags, account_id, tx_id, str(user_id)))
+    ''', (tx_date, tx_type, category, amount, note, tags, account_id, from_savings, tx_id, str(user_id)))
 
     db.commit()
     bump_data_version('edit', {'id': tx_id, 'user_id': user_id}, user_id=user_id, db=db)

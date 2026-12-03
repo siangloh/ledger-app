@@ -1,5 +1,10 @@
 package com.siangloh.ledger.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -31,26 +36,36 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -72,7 +87,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.siangloh.ledger.core.format.currentMonthString
 import com.siangloh.ledger.core.format.formatMoney
+import com.siangloh.ledger.core.format.shiftDays
 import com.siangloh.ledger.core.format.shiftMonth
+import com.siangloh.ledger.core.format.todayDateString
 import com.siangloh.ledger.data.AppDatabase
 import com.siangloh.ledger.data.SharedLedgerEngine
 import com.siangloh.ledger.data.entities.LocalAccount
@@ -90,6 +107,7 @@ import com.siangloh.ledger.ui.i18n.SharedStrings
 import com.siangloh.ledger.ui.theme.ExpenseRed
 import com.siangloh.ledger.ui.theme.IncomeGreen
 import com.siangloh.ledger.ui.theme.PrimaryTeal
+import com.siangloh.ledger.ui.theme.Slate100
 import com.siangloh.ledger.ui.theme.Slate200
 import com.siangloh.ledger.ui.theme.Slate400
 import com.siangloh.ledger.ui.theme.Slate50
@@ -100,10 +118,12 @@ import com.siangloh.ledger.ui.theme.Teal50
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SharedRecordsTab(
     dataRevision: Int,
@@ -130,15 +150,29 @@ fun SharedRecordsTab(
     var editDate by remember { mutableStateOf("") }
     var editAccountId by remember { mutableStateOf<Int?>(null) }
     var editNote by remember { mutableStateOf("") }
+    var editFromSavings by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var showBatchCategoryDialog by remember { mutableStateOf(false) }
     var showBatchAccountDialog by remember { mutableStateOf(false) }
+    var showBatchDateDialog by remember { mutableStateOf(false) }
+    var batchDateInput by remember { mutableStateOf(todayDateString()) }
+    var showBatchTagDialog by remember { mutableStateOf(false) }
+    var batchTagInput by remember { mutableStateOf("") }
     var showBatchDeleteConfirm by remember { mutableStateOf(false) }
     var isBatchRunning by remember { mutableStateOf(false) }
+    var undoSnapshot by remember { mutableStateOf<List<LocalTransaction>>(emptyList()) }
+    var undoToken by remember { mutableIntStateOf(0) }
     val isSelectionMode = selectedIds.isNotEmpty()
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val haptic = LocalHapticFeedback.current
+
+    LaunchedEffect(undoToken) {
+        if (undoSnapshot.isNotEmpty()) {
+            delay(5000L)
+            undoSnapshot = emptyList()
+        }
+    }
 
     PlatformBackHandler(enabled = isSelectionMode) {
         selectedIds = emptySet()
@@ -193,6 +227,7 @@ fun SharedRecordsTab(
         }
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -207,10 +242,14 @@ fun SharedRecordsTab(
         if (isSelectionMode) {
             val allVisibleIds = filteredTransactions.map { it.id }.toSet()
             val isAllSelected = allVisibleIds.isNotEmpty() && selectedIds.containsAll(allVisibleIds)
+            val selectedTotal = remember(filteredTransactions, selectedIds) {
+                filteredTransactions.filter { it.id in selectedIds }.sumOf { it.amount }
+            }
+            val formattedSelectedTotal = formatMoney(selectedTotal)
             val selectedTitle = when (currentLang) {
-                "en" -> "${selectedIds.size} selected"
-                "ms" -> "${selectedIds.size} dipilih"
-                else -> "已选 ${selectedIds.size} 笔"
+                "en" -> "${selectedIds.size} selected · RM $formattedSelectedTotal"
+                "ms" -> "${selectedIds.size} dipilih · RM $formattedSelectedTotal"
+                else -> "已选 ${selectedIds.size} 笔 · RM $formattedSelectedTotal"
             }
             val selectAllLabel = when (currentLang) {
                 "en" -> if (isAllSelected) "Deselect All" else "Select All"
@@ -233,6 +272,7 @@ fun SharedRecordsTab(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
+                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -249,9 +289,11 @@ fun SharedRecordsTab(
                         }
                         Text(
                             text = selectedTitle,
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate900
+                            color = Slate900,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     TextButton(
@@ -473,31 +515,108 @@ fun SharedRecordsTab(
                 ) { tx ->
                     val accName = accounts.firstOrNull { it.id == tx.accountId }?.name
                     val isSelected = tx.id in selectedIds
-                    RecordTransactionCard(
-                        tx = tx,
-                        accountName = accName,
-                        lang = currentLang,
-                        deleteLabel = s.deleteTransactionTitle,
-                        isSelectionMode = isSelectionMode,
-                        isSelected = isSelected,
-                        onClick = {
-                            if (isSelectionMode) {
-                                selectedIds = if (isSelected) selectedIds - tx.id else selectedIds + tx.id
-                            } else {
-                                editingTx = tx
-                                editAmount = formatMoney(tx.amount, decimals = 2, grouping = false)
-                                editCategory = SharedLedgerEngine.cleanCategoryName(tx.category)
-                                editDate = tx.date
-                                editAccountId = tx.accountId
-                                editNote = tx.note
-                            }
-                        },
-                        onLongClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    val onCardClick = {
+                        if (isSelectionMode) {
                             selectedIds = if (isSelected) selectedIds - tx.id else selectedIds + tx.id
-                        },
-                        onRequestDelete = { pendingDeleteTx = tx }
-                    )
+                        } else {
+                            editingTx = tx
+                            editAmount = formatMoney(tx.amount, decimals = 2, grouping = false)
+                            editCategory = SharedLedgerEngine.cleanCategoryName(tx.category)
+                            editDate = tx.date
+                            editAccountId = tx.accountId
+                            editNote = tx.note
+                            editFromSavings = SharedLedgerEngine.isFromSavings(tx.tags)
+                        }
+                    }
+                    val onCardLongClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        selectedIds = if (isSelected) selectedIds - tx.id else selectedIds + tx.id
+                    }
+
+                    if (!isSelectionMode) {
+                        val dismissState = rememberSwipeToDismissBoxState(
+                            confirmValueChange = { value ->
+                                if (value == SwipeToDismissBoxValue.EndToStart) {
+                                    val snapshot = listOf(tx)
+                                    scope.launch {
+                                        try {
+                                            val deleted = SharedLedgerEngine.deleteTransaction(tx.id)
+                                            if (deleted) {
+                                                undoSnapshot = snapshot
+                                                undoToken++
+                                                onDataChanged()
+                                            }
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            println("Swipe delete transaction failed: ${e.message}")
+                                            showPlatformToast(s.saveFailed)
+                                        }
+                                    }
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+                        )
+                        SwipeToDismissBox(
+                            state = dismissState,
+                            enableDismissFromStartToEnd = false,
+                            enableDismissFromEndToStart = true,
+                            backgroundContent = {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(ExpenseRed)
+                                        .padding(horizontal = 20.dp),
+                                    contentAlignment = Alignment.CenterEnd
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.DeleteOutline,
+                                            contentDescription = s.delete,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Text(
+                                            text = s.delete,
+                                            color = Color.White,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        ) {
+                            RecordTransactionCard(
+                                tx = tx,
+                                accountName = accName,
+                                lang = currentLang,
+                                deleteLabel = s.deleteTransactionTitle,
+                                isSelectionMode = false,
+                                isSelected = false,
+                                onClick = onCardClick,
+                                onLongClick = onCardLongClick,
+                                onRequestDelete = { pendingDeleteTx = tx }
+                            )
+                        }
+                    } else {
+                        RecordTransactionCard(
+                            tx = tx,
+                            accountName = accName,
+                            lang = currentLang,
+                            deleteLabel = s.deleteTransactionTitle,
+                            isSelectionMode = true,
+                            isSelected = isSelected,
+                            onClick = onCardClick,
+                            onLongClick = onCardLongClick,
+                            onRequestDelete = { pendingDeleteTx = tx }
+                        )
+                    }
                 }
             }
         }
@@ -513,6 +632,16 @@ fun SharedRecordsTab(
                 "ms" -> "Akaun"
                 else -> "改账户"
             }
+            val batchDateLabel = when (currentLang) {
+                "en" -> "Date"
+                "ms" -> "Tarikh"
+                else -> "改日期"
+            }
+            val batchTagLabel = when (currentLang) {
+                "en" -> "Tag"
+                "ms" -> "Tag"
+                else -> "改标签"
+            }
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -525,7 +654,7 @@ fun SharedRecordsTab(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                        .padding(horizontal = 4.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -559,6 +688,28 @@ fun SharedRecordsTab(
                         modifier = Modifier.weight(1f)
                     )
                     BatchActionButton(
+                        icon = Icons.Rounded.CalendarToday,
+                        label = batchDateLabel,
+                        tint = PrimaryTeal,
+                        enabled = !isBatchRunning,
+                        onClick = {
+                            batchDateInput = todayDateString()
+                            showBatchDateDialog = true
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    BatchActionButton(
+                        icon = Icons.Rounded.LocalOffer,
+                        label = batchTagLabel,
+                        tint = PrimaryTeal,
+                        enabled = !isBatchRunning,
+                        onClick = {
+                            batchTagInput = ""
+                            showBatchTagDialog = true
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    BatchActionButton(
                         icon = Icons.Rounded.DeleteOutline,
                         label = s.delete,
                         tint = ExpenseRed,
@@ -569,6 +720,88 @@ fun SharedRecordsTab(
                 }
             }
         }
+    }
+
+    // Bottom floating Undo pill banner (auto-dismisses after 5s)
+    AnimatedVisibility(
+        visible = undoSnapshot.isNotEmpty(),
+        enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
+        exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 }),
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        val deletedCount = undoSnapshot.size
+        val deletedText = when (currentLang) {
+            "en" -> if (deletedCount == 1) "Deleted 1 transaction" else "Deleted $deletedCount transactions"
+            "ms" -> "$deletedCount transaksi dipadamkan"
+            else -> "已删除 $deletedCount 笔账单"
+        }
+        val undoLabel = when (currentLang) {
+            "en" -> "Undo"
+            "ms" -> "Batal"
+            else -> "撤销"
+        }
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("records_undo_banner"),
+            shape = RoundedCornerShape(14.dp),
+            color = Slate900,
+            shadowElevation = 6.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = deletedText,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(
+                    onClick = {
+                        val toRestore = undoSnapshot
+                        undoSnapshot = emptyList()
+                        scope.launch {
+                            try {
+                                val restored = SharedLedgerEngine.batchRestoreTransactions(toRestore)
+                                if (restored > 0) {
+                                    onDataChanged()
+                                    val restoredMsg = when (currentLang) {
+                                        "en" -> "Restored $restored transaction(s)"
+                                        "ms" -> "$restored transaksi dipulihkan"
+                                        else -> "已恢复 $restored 笔账单"
+                                    }
+                                    showPlatformToast(restoredMsg)
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                println("Undo restore failed: ${e.message}")
+                                showPlatformToast(s.saveFailed)
+                            }
+                        }
+                    },
+                    modifier = Modifier.testTag("records_undo_btn")
+                ) {
+                    Text(
+                        text = undoLabel,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Teal50
+                    )
+                }
+            }
+        }
+    }
     }
 
     val txToEdit = editingTx
@@ -728,6 +961,71 @@ fun SharedRecordsTab(
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    if (txToEdit.type == "expense") {
+                        val fromSavingsTitle = when (currentLang) {
+                            "en" -> "Pay from Savings"
+                            "ms" -> "Tolak daripada Simpanan"
+                            else -> "从储蓄中扣除"
+                        }
+                        val fromSavingsSubtitle = when (currentLang) {
+                            "en" -> "Does not reduce monthly balance"
+                            "ms" -> "Tidak mengurangkan baki bulanan"
+                            else -> "从已存金额中支出，不扣减本月结余"
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (editFromSavings) Teal50 else Slate50,
+                            border = BorderStroke(
+                                1.dp,
+                                if (editFromSavings) PrimaryTeal.copy(alpha = 0.35f) else Slate200
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { editFromSavings = !editFromSavings }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Savings,
+                                    contentDescription = null,
+                                    tint = if (editFromSavings) PrimaryTeal else Slate500,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = fromSavingsTitle,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Slate900
+                                    )
+                                    Text(
+                                        text = fromSavingsSubtitle,
+                                        fontSize = 11.sp,
+                                        color = Slate500
+                                    )
+                                }
+                                Switch(
+                                    checked = editFromSavings,
+                                    onCheckedChange = { editFromSavings = it },
+                                    modifier = Modifier.testTag("edit_switch_from_savings"),
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color.White,
+                                        checkedTrackColor = PrimaryTeal,
+                                        uncheckedThumbColor = Color.White,
+                                        uncheckedTrackColor = Slate200,
+                                        uncheckedBorderColor = Slate200
+                                    )
+                                )
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -754,6 +1052,11 @@ fun SharedRecordsTab(
                         editingTx = null
                         scope.launch {
                             try {
+                                val updatedTags = if (target.type == "expense") {
+                                    SharedLedgerEngine.withSavingsDeductTag(target.tags, editFromSavings)
+                                } else {
+                                    target.tags
+                                }
                                 val updated = SharedLedgerEngine.updateTransaction(
                                     txId = target.id,
                                     newAmount = parsedAmount,
@@ -762,7 +1065,8 @@ fun SharedRecordsTab(
                                     newDate = trimmedDate,
                                     newNote = editNote.trim(),
                                     newAccountId = editAccountId,
-                                    newToAccountId = target.toAccountId
+                                    newToAccountId = target.toAccountId,
+                                    newTags = updatedTags
                                 )
                                 if (updated) {
                                     showPlatformToast(s.transactionUpdated)
@@ -822,13 +1126,14 @@ fun SharedRecordsTab(
             confirmButton = {
                 Button(
                     onClick = {
-                        val targetId = txToDelete.id
+                        val target = txToDelete
                         pendingDeleteTx = null
                         scope.launch {
                             try {
-                                val deleted = SharedLedgerEngine.deleteTransaction(targetId)
+                                val deleted = SharedLedgerEngine.deleteTransaction(target.id)
                                 if (deleted) {
-                                    showPlatformToast(s.transactionDeleted)
+                                    undoSnapshot = listOf(target)
+                                    undoToken++
                                     onDataChanged()
                                 }
                             } catch (e: CancellationException) {
@@ -1066,19 +1371,18 @@ fun SharedRecordsTab(
                     enabled = !isBatchRunning,
                     onClick = {
                         val ids = selectedIds
+                        val snapshot = monthTransactions.filter { it.id in ids }
                         isBatchRunning = true
                         scope.launch {
                             try {
                                 val deleted = SharedLedgerEngine.batchDeleteTransactions(ids)
                                 showBatchDeleteConfirm = false
                                 selectedIds = emptySet()
-                                onDataChanged()
-                                val msg = when (currentLang) {
-                                    "en" -> "Deleted $deleted records"
-                                    "ms" -> "$deleted rekod dipadamkan"
-                                    else -> "已删除 $deleted 笔账单"
+                                if (deleted > 0) {
+                                    undoSnapshot = snapshot
+                                    undoToken++
                                 }
-                                showPlatformToast(msg)
+                                onDataChanged()
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
@@ -1099,6 +1403,247 @@ fun SharedRecordsTab(
                 TextButton(
                     enabled = !isBatchRunning,
                     onClick = { showBatchDeleteConfirm = false }
+                ) {
+                    Text(s.cancel, color = Slate600)
+                }
+            }
+        )
+    }
+
+    // Batch Change Date Dialog
+    if (showBatchDateDialog) {
+        val dialogTitle = when (currentLang) {
+            "en" -> "Change Date (${selectedIds.size})"
+            "ms" -> "Tukar Tarikh (${selectedIds.size})"
+            else -> "批量修改日期（已选 ${selectedIds.size} 笔）"
+        }
+        val yesterdayLabel = when (currentLang) {
+            "en" -> "Yesterday"
+            "ms" -> "Semalam"
+            else -> "昨天"
+        }
+        val todayStr = remember { todayDateString() }
+        val yesterdayStr = remember(todayStr) { shiftDays(todayStr, -1) }
+        AlertDialog(
+            onDismissRequest = { if (!isBatchRunning) showBatchDateDialog = false },
+            containerColor = Color.White,
+            title = { Text(dialogTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Slate900) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = batchDateInput,
+                        onValueChange = { if (it.length <= 10) batchDateInput = it },
+                        label = { Text(s.dateLabel) },
+                        placeholder = { Text("YYYY-MM-DD", color = Slate400) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PrimaryTeal,
+                            unfocusedBorderColor = Slate200,
+                            focusedLabelColor = PrimaryTeal
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(s.todayLabel to todayStr, yesterdayLabel to yesterdayStr).forEach { (chipLabel, chipDate) ->
+                            val selected = batchDateInput.trim() == chipDate
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (selected) Teal50 else Slate100,
+                                border = BorderStroke(1.dp, if (selected) PrimaryTeal else Slate200),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable { batchDateInput = chipDate }
+                            ) {
+                                Text(
+                                    text = chipLabel,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (selected) PrimaryTeal else Slate600,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !isBatchRunning,
+                    onClick = {
+                        val trimmedDate = batchDateInput.trim()
+                        if (runCatching { LocalDate.parse(trimmedDate) }.isFailure) {
+                            showPlatformToast(s.invalidDateFormat)
+                            return@Button
+                        }
+                        val ids = selectedIds.toList()
+                        isBatchRunning = true
+                        scope.launch {
+                            try {
+                                val updated = SharedLedgerEngine.batchUpdateDate(ids, trimmedDate)
+                                showBatchDateDialog = false
+                                selectedIds = emptySet()
+                                if (updated > 0) {
+                                    onDataChanged()
+                                }
+                                val msg = when (currentLang) {
+                                    "en" -> "Updated date for $updated record(s)"
+                                    "ms" -> "Tarikh dikemas kini untuk $updated rekod"
+                                    else -> "已批量更新 $updated 笔账单日期"
+                                }
+                                showPlatformToast(msg)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                println("Batch update date error: ${e.message}")
+                                showPlatformToast(s.saveFailed)
+                            } finally {
+                                isBatchRunning = false
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal, contentColor = Color.White),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(s.save, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !isBatchRunning,
+                    onClick = { showBatchDateDialog = false }
+                ) {
+                    Text(s.cancel, color = Slate600)
+                }
+            }
+        )
+    }
+
+    // Batch Add Tag Dialog
+    if (showBatchTagDialog) {
+        val dialogTitle = when (currentLang) {
+            "en" -> "Add Tag (${selectedIds.size})"
+            "ms" -> "Tambah Tag (${selectedIds.size})"
+            else -> "批量添加标签（已选 ${selectedIds.size} 笔）"
+        }
+        val tagFieldLabel = when (currentLang) {
+            "en" -> "Tag"
+            "ms" -> "Tag"
+            else -> "标签名称"
+        }
+        val tagPlaceholder = when (currentLang) {
+            "en" -> "e.g. #Travel, #Reimburse"
+            "ms" -> "cth. #Pelancongan, #Tuntutan"
+            else -> "如 #报销、#旅行"
+        }
+        val enterTagMsg = when (currentLang) {
+            "en" -> "Please enter a tag"
+            "ms" -> "Sila masukkan tag"
+            else -> "请输入标签内容"
+        }
+        val quickTags = remember(currentLang) {
+            when (currentLang) {
+                "en" -> listOf("#Reimburse", "#Travel", "#Dining", "#Fixed")
+                "ms" -> listOf("#Tuntutan", "#Pelancongan", "#Jamuan", "#Tetap")
+                else -> listOf("#报销", "#旅行", "#聚餐", "#固定")
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { if (!isBatchRunning) showBatchTagDialog = false },
+            containerColor = Color.White,
+            title = { Text(dialogTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Slate900) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = batchTagInput,
+                        onValueChange = { if (it.length <= 24) batchTagInput = it },
+                        label = { Text(tagFieldLabel) },
+                        placeholder = { Text(tagPlaceholder, color = Slate400) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PrimaryTeal,
+                            unfocusedBorderColor = Slate200,
+                            focusedLabelColor = PrimaryTeal
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        quickTags.forEach { chipTag ->
+                            val selected = batchTagInput.trim().equals(chipTag, ignoreCase = true)
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (selected) Teal50 else Slate100,
+                                border = BorderStroke(1.dp, if (selected) PrimaryTeal else Slate200),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable { batchTagInput = chipTag }
+                            ) {
+                                Text(
+                                    text = chipTag,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (selected) PrimaryTeal else Slate600,
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !isBatchRunning,
+                    onClick = {
+                        val cleanTag = batchTagInput.trim()
+                        if (cleanTag.isBlank()) {
+                            showPlatformToast(enterTagMsg)
+                            return@Button
+                        }
+                        val ids = selectedIds.toList()
+                        isBatchRunning = true
+                        scope.launch {
+                            try {
+                                val updated = SharedLedgerEngine.batchUpdateTags(ids, cleanTag)
+                                showBatchTagDialog = false
+                                selectedIds = emptySet()
+                                if (updated > 0) {
+                                    onDataChanged()
+                                }
+                                val msg = when (currentLang) {
+                                    "en" -> "Added tag to $updated record(s)"
+                                    "ms" -> "Tag ditambah pada $updated rekod"
+                                    else -> "已为 $updated 笔账单添加标签"
+                                }
+                                showPlatformToast(msg)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                println("Batch update tags error: ${e.message}")
+                                showPlatformToast(s.saveFailed)
+                            } finally {
+                                isBatchRunning = false
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal, contentColor = Color.White),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(s.save, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !isBatchRunning,
+                    onClick = { showBatchTagDialog = false }
                 ) {
                     Text(s.cancel, color = Slate600)
                 }
@@ -1227,6 +1772,27 @@ private fun RecordTransactionCard(
                         note = tx.note,
                         lang = lang
                     )
+                    if (tx.type == "expense" && SharedLedgerEngine.isFromSavings(tx.tags)) {
+                        val savingsBadgeLabel = when (lang) {
+                            "en" -> "Savings"
+                            "ms" -> "Simpanan"
+                            else -> "动用储蓄"
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = Teal50,
+                            border = BorderStroke(0.75.dp, PrimaryTeal.copy(alpha = 0.3f))
+                        ) {
+                            Text(
+                                text = savingsBadgeLabel,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = PrimaryTeal,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                 }
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(

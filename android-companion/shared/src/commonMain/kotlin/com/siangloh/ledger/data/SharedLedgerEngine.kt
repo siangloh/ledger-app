@@ -42,9 +42,43 @@ data class SharedAccountsSummary(
 )
 
 object SharedLedgerEngine {
+    const val SAVINGS_DEDUCT_TAG = "动用储蓄"
+
     private val initMutex = Mutex()
     private val writeMutex = Mutex()
     private val categoryJsonRegex = Regex("""['"]?(?:category|name)['"]?\s*:\s*['"]([^'"}]+)['"]""")
+
+    fun isFromSavings(tags: String): Boolean {
+        if (tags.isBlank()) return false
+        return tags.split(',').any { raw ->
+            val token = raw.trim().removePrefix("#").trim()
+            token.equals(SAVINGS_DEDUCT_TAG, ignoreCase = true) ||
+                token.equals("from_savings", ignoreCase = true)
+        }
+    }
+
+    fun withSavingsDeductTag(tags: String, enabled: Boolean): String {
+        val cleaned = tags.split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !isFromSavings(it) }
+            .toMutableList()
+        if (enabled) {
+            cleaned.add(SAVINGS_DEDUCT_TAG)
+        }
+        return cleaned.joinToString(",")
+    }
+
+    fun appendTag(existingTags: String, tagToAdd: String): String {
+        val cleanTag = tagToAdd.trim()
+        if (cleanTag.isBlank()) return existingTags.trim()
+        val tokens = existingTags.split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        if (tokens.any { it.equals(cleanTag, ignoreCase = true) }) {
+            return tokens.joinToString(",")
+        }
+        return (tokens + cleanTag).joinToString(",")
+    }
 
     private val _dataChangeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
     val dataChangeEvents: SharedFlow<Unit> = _dataChangeEvents.asSharedFlow()
@@ -116,7 +150,12 @@ object SharedLedgerEngine {
         for (tx in filtered) {
             when (tx.type) {
                 "income" -> totalIncome += tx.amount
-                "expense" -> totalExpense += tx.amount
+                "expense" -> {
+                    totalExpense += tx.amount
+                    if (isFromSavings(tx.tags)) {
+                        totalSavings -= tx.amount
+                    }
+                }
                 "savings" -> totalSavings += tx.amount
                 "transfer" -> Unit // Internal transfers do not count as income, expense, or savings
             }
@@ -470,6 +509,7 @@ object SharedLedgerEngine {
         newNote: String,
         newAccountId: Int?,
         newToAccountId: Int? = null,
+        newTags: String? = null,
         db: AppDatabase = AppDatabase.getInstance()
     ): Boolean = withContext(Dispatchers.IO) {
         writeMutex.withLock {
@@ -495,6 +535,7 @@ object SharedLedgerEngine {
                 category = cleanCat,
                 date = newDate.trim().ifBlank { existing.date },
                 note = newNote,
+                tags = newTags ?: existing.tags,
                 accountId = newAccountId,
                 toAccountId = effectiveToAccountId,
                 updatedAt = Clock.System.now().toEpochMilliseconds()
@@ -587,6 +628,78 @@ object SharedLedgerEngine {
                     accountDao.updateBalance(accId, roundCents(-delta))
                 }
                 txDao.deleteById(id)
+                count++
+            }
+            if (count > 0) notifyDataChanged()
+            count
+        }
+    }
+
+    suspend fun batchRestoreTransactions(
+        txs: List<LocalTransaction>,
+        db: AppDatabase = AppDatabase.getInstance()
+    ): Int = withContext(Dispatchers.IO) {
+        if (txs.isEmpty()) return@withContext 0
+        writeMutex.withLock {
+            val txDao = db.localTransactionDao()
+            val accountDao = db.localAccountDao()
+            var count = 0
+            for (tx in txs) {
+                txDao.insert(tx)
+                val deltas = computeAccountDeltas(
+                    type = tx.type,
+                    amount = tx.amount,
+                    accountId = tx.accountId,
+                    toAccountId = tx.toAccountId
+                )
+                for ((accId, delta) in deltas) {
+                    accountDao.updateBalance(accId, delta)
+                }
+                count++
+            }
+            if (count > 0) notifyDataChanged()
+            count
+        }
+    }
+
+    suspend fun batchUpdateDate(
+        txIds: List<Long>,
+        newDate: String,
+        db: AppDatabase = AppDatabase.getInstance()
+    ): Int = withContext(Dispatchers.IO) {
+        val cleanDate = newDate.trim()
+        if (txIds.isEmpty() || cleanDate.isBlank()) return@withContext 0
+        writeMutex.withLock {
+            val txDao = db.localTransactionDao()
+            val nowMs = Clock.System.now().toEpochMilliseconds()
+            var count = 0
+            for (id in txIds.distinct()) {
+                val existing = txDao.getById(id) ?: continue
+                if (existing.date == cleanDate) continue
+                txDao.update(existing.copy(date = cleanDate, updatedAt = nowMs))
+                count++
+            }
+            if (count > 0) notifyDataChanged()
+            count
+        }
+    }
+
+    suspend fun batchUpdateTags(
+        txIds: List<Long>,
+        tagToAdd: String,
+        db: AppDatabase = AppDatabase.getInstance()
+    ): Int = withContext(Dispatchers.IO) {
+        val cleanTag = tagToAdd.trim()
+        if (txIds.isEmpty() || cleanTag.isBlank()) return@withContext 0
+        writeMutex.withLock {
+            val txDao = db.localTransactionDao()
+            val nowMs = Clock.System.now().toEpochMilliseconds()
+            var count = 0
+            for (id in txIds.distinct()) {
+                val existing = txDao.getById(id) ?: continue
+                val updatedTags = appendTag(existing.tags, cleanTag)
+                if (updatedTags == existing.tags) continue
+                txDao.update(existing.copy(tags = updatedTags, updatedAt = nowMs))
                 count++
             }
             if (count > 0) notifyDataChanged()

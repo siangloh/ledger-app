@@ -50,6 +50,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -135,6 +137,7 @@ fun SharedAddTab(
     var selectedCategory by remember { mutableStateOf("") }
     var dateText by remember { mutableStateOf(todayDateString()) }
     var noteText by remember { mutableStateOf("") }
+    var payFromSavings by remember { mutableStateOf(false) }
     var detectedChannel by remember { mutableStateOf<String?>(null) }
 
     var accounts by remember { mutableStateOf<List<LocalAccount>>(emptyList()) }
@@ -173,6 +176,9 @@ fun SharedAddTab(
     }
 
     LaunchedEffect(txType) {
+        if (txType != "expense") {
+            payFromSavings = false
+        }
         if (txType == "savings") {
             selectedToAccountId = null
         } else if (txType == "transfer" && (selectedToAccountId == null || selectedToAccountId == selectedAccountId)) {
@@ -658,6 +664,79 @@ fun SharedAddTab(
             }
         }
 
+        // Pay from Savings toggle (expense only)
+        if (txType == "expense") {
+            val fromSavingsTitle = when (currentLang) {
+                "en" -> "Pay from Savings"
+                "ms" -> "Tolak daripada Simpanan"
+                else -> "从储蓄中扣除"
+            }
+            val fromSavingsSubtitle = when (currentLang) {
+                "en" -> "Spend from saved funds without reducing monthly balance"
+                "ms" -> "Dibelanjakan daripada simpanan tanpa mengurangkan baki bulanan"
+                else -> "从已存金额中支出，不扣减本月结余"
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = if (payFromSavings) Teal50 else Color.White),
+                border = BorderStroke(
+                    width = if (payFromSavings) 1.5.dp else 1.dp,
+                    color = if (payFromSavings) PrimaryTeal.copy(alpha = 0.4f) else Slate200
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { payFromSavings = !payFromSavings }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(if (payFromSavings) PrimaryTeal.copy(alpha = 0.14f) else Slate100),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Savings,
+                            contentDescription = null,
+                            tint = if (payFromSavings) PrimaryTeal else Slate500,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = fromSavingsTitle,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Slate900
+                        )
+                        Text(
+                            text = fromSavingsSubtitle,
+                            fontSize = 11.sp,
+                            color = Slate500
+                        )
+                    }
+                    Switch(
+                        checked = payFromSavings,
+                        onCheckedChange = { payFromSavings = it },
+                        modifier = Modifier.testTag("add_switch_from_savings"),
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = PrimaryTeal,
+                            uncheckedThumbColor = Color.White,
+                            uncheckedTrackColor = Slate200,
+                            uncheckedBorderColor = Slate200
+                        )
+                    )
+                }
+            }
+        }
+
         // Date & Note card
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -796,6 +875,7 @@ fun SharedAddTab(
                                 category = effectiveCategory,
                                 amount = parsedAmount,
                                 note = noteText.trim(),
+                                tags = if (txType == "expense" && payFromSavings) SharedLedgerEngine.SAVINGS_DEDUCT_TAG else "",
                                 accountId = selectedAccountId,
                                 toAccountId = if (txType == "transfer" || txType == "savings") selectedToAccountId else null,
                                 source = if (detectedChannel != null) "smart_paste" else "manual",
@@ -803,6 +883,7 @@ fun SharedAddTab(
                             )
                             amountText = ""
                             noteText = ""
+                            payFromSavings = false
                             detectedChannel = null
                             showPlatformToast(SharedStrings.format1(s.savedAmountFmt, formatMoney(parsedAmount)))
                             onSaved()

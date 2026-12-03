@@ -487,6 +487,41 @@ object NativeLedgerApi {
         res
     }
 
+    suspend fun batchRestoreTransactions(
+        context: Context,
+        records: List<TransactionRecord>
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        val res = LocalLedgerRepository.batchRestoreTransactions(context, records)
+        if ((res.getOrNull() ?: 0) > 0) {
+            invalidateCache()
+        }
+        res
+    }
+
+    suspend fun batchUpdateDate(
+        context: Context,
+        txIds: List<Long>,
+        newDate: String
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        val res = LocalLedgerRepository.batchUpdateDate(context, txIds, newDate)
+        if ((res.getOrNull() ?: 0) > 0) {
+            invalidateCache()
+        }
+        res
+    }
+
+    suspend fun batchUpdateTags(
+        context: Context,
+        txIds: List<Long>,
+        tagToAdd: String
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        val res = LocalLedgerRepository.batchUpdateTags(context, txIds, tagToAdd)
+        if ((res.getOrNull() ?: 0) > 0) {
+            invalidateCache()
+        }
+        res
+    }
+
     suspend fun restoreTransaction(context: Context, record: TransactionRecord): Result<Unit> = withContext(Dispatchers.IO) {
         invalidateCache()
         LocalLedgerRepository.restoreTransaction(context, record)

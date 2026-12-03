@@ -6,6 +6,7 @@ from core.db import get_db, get_current_user_id
 from core.utils import shift_month
 from core.i18n import t, get_current_locale
 from services.poster_service import get_monthly_poster_data
+from services.savings_service import is_tx_from_savings
 from services.cashflow_analysis_service import (
     get_monthly_cashflow_summary, update_bill_payment, update_bill, confirm_scheduled_transaction,
 )
@@ -315,7 +316,7 @@ def api_overview():
         end_date = (request.args.get('end') or '').strip() or None
     # 'all': start_date and end_date stay None
 
-    query = 'SELECT date, type, group_name, category, amount, COALESCE(from_savings, 0) as from_savings FROM transactions WHERE user_id = ? AND deleted_at IS NULL'
+    query = "SELECT date, type, group_name, category, amount, COALESCE(from_savings, 0) as from_savings, COALESCE(tags, '') as tags FROM transactions WHERE user_id = ? AND deleted_at IS NULL"
     params = [user_id]
     if start_date:
         query += ' AND date >= ?'
@@ -373,10 +374,12 @@ def api_overview():
         elif t == 'expense':
             total_expense += amt
             monthly_stats[m]['expense'] += amt
-            is_from_savings = bool(r['from_savings'])
+            is_from_savings = is_tx_from_savings(t, r['tags'], r['from_savings'])
             if is_from_savings:
                 savings_expense += amt
                 monthly_stats[m]['savings_expense'] += amt
+                total_savings -= amt
+                monthly_stats[m]['savings'] = monthly_stats[m].get('savings', 0.0) - amt
             else:
                 regular_expense += amt
                 monthly_stats[m]['regular_expense'] += amt
@@ -402,7 +405,7 @@ def api_overview():
             'regular_expense': reg_exp,
             'savings_expense': round(monthly_stats[m]['savings_expense'], 2),
             'savings': sav,
-            'balance': round(inc - reg_exp - sav, 2)
+            'balance': round(inc - exp - sav, 2)
         })
 
     # 月均计算：有月份跨度按跨度算，否则按实际有记录的月份数，至少为 1
@@ -410,7 +413,7 @@ def api_overview():
     avg_income = total_income / num_months
     avg_expense = total_expense / num_months
     avg_savings = total_savings / num_months
-    net_savings = total_income - regular_expense - total_savings
+    net_savings = total_income - total_expense - total_savings
 
     # 支出分类按金额降序排序
     sorted_exp = sorted(expense_cats.items(), key=lambda x: x[1], reverse=True)

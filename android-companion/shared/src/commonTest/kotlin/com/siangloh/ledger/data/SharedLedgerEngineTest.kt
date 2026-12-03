@@ -4,6 +4,7 @@ import com.siangloh.ledger.data.entities.LocalAccount
 import com.siangloh.ledger.data.entities.LocalTransaction
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SharedLedgerEngineTest {
@@ -250,5 +251,101 @@ class SharedLedgerEngineTest {
                 newToAccountId = oldExpense.toAccountId
             ).isEmpty()
         )
+    }
+
+    @Test
+    fun isFromSavings_matchesChineseAndEnglishTagsCaseInsensitively() {
+        assertTrue(SharedLedgerEngine.isFromSavings(SharedLedgerEngine.SAVINGS_DEDUCT_TAG))
+        assertTrue(SharedLedgerEngine.isFromSavings("动用储蓄"))
+        assertTrue(SharedLedgerEngine.isFromSavings("from_savings"))
+        assertTrue(SharedLedgerEngine.isFromSavings("FROM_SAVINGS"))
+        assertTrue(SharedLedgerEngine.isFromSavings("旅行, 动用储蓄, 报销"))
+        assertTrue(SharedLedgerEngine.isFromSavings("#动用储蓄"))
+        assertTrue(SharedLedgerEngine.isFromSavings("travel, From_Savings"))
+
+        assertFalse(SharedLedgerEngine.isFromSavings(""))
+        assertFalse(SharedLedgerEngine.isFromSavings("   "))
+        assertFalse(SharedLedgerEngine.isFromSavings("餐饮,旅行"))
+        assertFalse(SharedLedgerEngine.isFromSavings("savings_goal"))
+    }
+
+    @Test
+    fun withSavingsDeductTag_addsAndRemovesTagCleanly() {
+        assertEquals("动用储蓄", SharedLedgerEngine.withSavingsDeductTag("", enabled = true))
+        assertEquals("旅行,动用储蓄", SharedLedgerEngine.withSavingsDeductTag("旅行", enabled = true))
+        assertEquals("旅行,动用储蓄", SharedLedgerEngine.withSavingsDeductTag("from_savings, 旅行", enabled = true))
+        assertEquals("旅行", SharedLedgerEngine.withSavingsDeductTag("旅行,动用储蓄", enabled = false))
+        assertEquals("", SharedLedgerEngine.withSavingsDeductTag("from_savings", enabled = false))
+    }
+
+    @Test
+    fun appendTag_appendsWithoutDuplicatesCaseInsensitively() {
+        assertEquals("#报销", SharedLedgerEngine.appendTag("", "#报销"))
+        assertEquals("#旅行,#报销", SharedLedgerEngine.appendTag("#旅行", "#报销"))
+        assertEquals("#Travel,#Dining", SharedLedgerEngine.appendTag("#Travel,#Dining", "#travel"))
+        assertEquals("#旅行", SharedLedgerEngine.appendTag("#旅行", "   "))
+    }
+
+    @Test
+    fun computeOverviewStats_expenseFromSavingsReducesSavingsWithoutDoublePenalizingNetBalance() {
+        val txs = listOf(
+            LocalTransaction(
+                id = 1,
+                date = "2026-11-01",
+                type = "income",
+                category = "工资",
+                amount = 5000.0,
+                accountId = 1
+            ),
+            LocalTransaction(
+                id = 2,
+                date = "2026-11-05",
+                type = "expense",
+                category = "餐饮",
+                amount = 400.0,
+                accountId = 1
+            ),
+            LocalTransaction(
+                id = 3,
+                date = "2026-11-10",
+                type = "savings",
+                category = "应急基金",
+                amount = 1000.0,
+                accountId = 1
+            ),
+            // Expense funded from savings (Chinese tag)
+            LocalTransaction(
+                id = 4,
+                date = "2026-11-15",
+                type = "expense",
+                category = "医疗",
+                amount = 200.0,
+                tags = SharedLedgerEngine.SAVINGS_DEDUCT_TAG,
+                accountId = 1
+            ),
+            // Expense funded from savings (English tag mixed with another tag)
+            LocalTransaction(
+                id = 5,
+                date = "2026-11-18",
+                type = "expense",
+                category = "购物",
+                amount = 100.0,
+                tags = "旅行,FROM_SAVINGS",
+                accountId = 1
+            )
+        )
+
+        val stats = SharedLedgerEngine.computeOverviewStats(
+            transactions = txs,
+            yearMonth = "2026-11",
+            period = "month"
+        )
+
+        // income = 5000, expense = 400 + 200 + 100 = 700, savings = 1000 - 200 - 100 = 700
+        // netBalance = 5000 - 700 - 700 = 3600 (not double-penalized!)
+        assertEquals(5000.0, stats.income)
+        assertEquals(700.0, stats.expense)
+        assertEquals(700.0, stats.savings)
+        assertEquals(3600.0, stats.netBalance)
     }
 }

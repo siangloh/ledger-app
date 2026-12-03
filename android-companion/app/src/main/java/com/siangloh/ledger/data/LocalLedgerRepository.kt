@@ -19,8 +19,45 @@ import java.util.*
 
 object LocalLedgerRepository {
     private const val TAG = "LocalLedgerRepository"
+    const val TAG_FROM_SAVINGS = "动用储蓄"
     private val initMutex = Mutex()
     private val cloudSyncScope = kotlinx.coroutines.CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
+
+    fun isFromSavings(tags: String): Boolean {
+        if (tags.isBlank()) return false
+        val lower = tags.lowercase(Locale.ROOT)
+        return lower.contains(TAG_FROM_SAVINGS) || lower.contains("from_savings")
+    }
+
+    fun withFromSavingsTag(tags: String, enabled: Boolean): String {
+        val tokens = tags.split(',', '，')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .filterNot {
+                val norm = it.removePrefix("#").lowercase(Locale.ROOT)
+                norm == TAG_FROM_SAVINGS || norm == "from_savings"
+            }
+            .toMutableList()
+        if (enabled) {
+            tokens.add(TAG_FROM_SAVINGS)
+        }
+        return tokens.joinToString(", ")
+    }
+
+    fun appendTag(existingTags: String, tagToAdd: String): String {
+        val cleanTag = tagToAdd.trim().trim(',', '，').trim()
+        if (cleanTag.isEmpty()) return existingTags.trim()
+        val tokens = existingTags.split(',', '，')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toMutableList()
+        val targetNorm = cleanTag.removePrefix("#").lowercase(Locale.ROOT)
+        val alreadyExists = tokens.any { it.removePrefix("#").lowercase(Locale.ROOT) == targetNorm }
+        if (!alreadyExists) {
+            tokens.add(cleanTag)
+        }
+        return tokens.joinToString(", ")
+    }
 
     suspend fun initDefaultsIfNeeded(context: Context) = withContext(Dispatchers.IO) {
         initMutex.withLock {
@@ -686,6 +723,166 @@ object LocalLedgerRepository {
     }
 
     /**
+     * 批量撤销删除：重新写入交易记录并重算账户余额，同步清理本地回收站。
+     * 全部完成后仅触发一次 notifyDataChanged。
+     */
+    suspend fun batchRestoreTransactions(
+        context: Context,
+        records: List<TransactionRecord>
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        try {
+            if (records.isEmpty()) return@withContext Result.success(0)
+            val db = AppDatabase.getInstance(context)
+            val restoredEntities = mutableListOf<LocalTransaction>()
+            val restoredIdSet = mutableSetOf<Long>()
+
+            for (record in records.distinctBy { it.id }) {
+                val entity = LocalTransaction(
+                    id = record.id,
+                    date = record.date,
+                    time = "",
+                    type = record.type,
+                    category = record.category,
+                    amount = record.amount,
+                    note = record.note,
+                    tags = record.tags,
+                    accountId = record.accountId,
+                    toAccountId = record.toAccountId,
+                    source = record.source,
+                    channel = record.channel
+                )
+                db.localTransactionDao().insert(entity)
+                record.accountId?.let { accId ->
+                    val delta = if (record.type == "income") record.amount else -record.amount
+                    db.localAccountDao().updateBalance(accId, delta)
+                }
+                if (record.type == "transfer") {
+                    record.toAccountId?.let { toAccId ->
+                        db.localAccountDao().updateBalance(toAccId, record.amount)
+                    }
+                }
+                restoredEntities.add(entity)
+                restoredIdSet.add(record.id)
+            }
+
+            if (restoredIdSet.isNotEmpty()) {
+                try {
+                    val sp = context.getSharedPreferences("local_recycle_bin_prefs", Context.MODE_PRIVATE)
+                    val existing = sp.getString("trash_items", "[]") ?: "[]"
+                    val trashArr = JSONArray(existing)
+                    val remaining = JSONArray()
+                    for (i in 0 until trashArr.length()) {
+                        val obj = trashArr.optJSONObject(i) ?: continue
+                        if (obj.optLong("id", -1L) !in restoredIdSet) {
+                            remaining.put(obj)
+                        }
+                    }
+                    sp.edit().putString("trash_items", remaining.toString()).apply()
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to prune restored txs from recycle bin: ${e.message}", e)
+                }
+
+                val appCtx = context.applicationContext
+                cloudSyncScope.launch {
+                    for (entity in restoredEntities) {
+                        TursoCloudClient.restoreTransaction(appCtx, entity)
+                    }
+                }
+                notifyDataChanged(context)
+            }
+            Result.success(restoredEntities.size)
+        } catch (e: Exception) {
+            Log.w(TAG, "batchRestoreTransactions failed: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * 批量修改日期（全部完成后仅触发一次 notifyDataChanged）。
+     */
+    suspend fun batchUpdateDate(
+        context: Context,
+        txIds: List<Long>,
+        newDate: String
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        try {
+            val cleanDate = newDate.trim()
+            if (txIds.isEmpty() || cleanDate.isBlank()) return@withContext Result.success(0)
+            val db = AppDatabase.getInstance(context)
+            val updatedTxs = mutableListOf<LocalTransaction>()
+            val now = System.currentTimeMillis()
+
+            for (id in txIds.distinct()) {
+                val old = db.localTransactionDao().getById(id) ?: continue
+                if (old.date == cleanDate) continue
+                val updated = old.copy(
+                    date = cleanDate,
+                    updatedAt = now
+                )
+                db.localTransactionDao().update(updated)
+                updatedTxs.add(updated)
+            }
+
+            if (updatedTxs.isNotEmpty()) {
+                val appCtx = context.applicationContext
+                cloudSyncScope.launch {
+                    for (tx in updatedTxs) {
+                        TursoCloudClient.updateTransaction(appCtx, tx)
+                    }
+                }
+                notifyDataChanged(context)
+            }
+            Result.success(updatedTxs.size)
+        } catch (e: Exception) {
+            Log.w(TAG, "batchUpdateDate failed: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * 批量追加标签（逗号分隔且自动去重，全部完成后仅触发一次 notifyDataChanged）。
+     */
+    suspend fun batchUpdateTags(
+        context: Context,
+        txIds: List<Long>,
+        tagToAdd: String
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        try {
+            val cleanTag = tagToAdd.trim()
+            if (txIds.isEmpty() || cleanTag.isBlank()) return@withContext Result.success(0)
+            val db = AppDatabase.getInstance(context)
+            val updatedTxs = mutableListOf<LocalTransaction>()
+            val now = System.currentTimeMillis()
+
+            for (id in txIds.distinct()) {
+                val old = db.localTransactionDao().getById(id) ?: continue
+                val mergedTags = appendTag(old.tags, cleanTag)
+                if (mergedTags == old.tags) continue
+                val updated = old.copy(
+                    tags = mergedTags,
+                    updatedAt = now
+                )
+                db.localTransactionDao().update(updated)
+                updatedTxs.add(updated)
+            }
+
+            if (updatedTxs.isNotEmpty()) {
+                val appCtx = context.applicationContext
+                cloudSyncScope.launch {
+                    for (tx in updatedTxs) {
+                        TursoCloudClient.updateTransaction(appCtx, tx)
+                    }
+                }
+                notifyDataChanged(context)
+            }
+            Result.success(updatedTxs.size)
+        } catch (e: Exception) {
+            Log.w(TAG, "batchUpdateTags failed: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
      * 获取近期支出记录，供收入/回扣/朋友还款进行手动抵扣选择
      */
     suspend fun getRecentExpenses(context: Context, limit: Int = 20): Result<List<TransactionRecord>> = withContext(Dispatchers.IO) {
@@ -1117,6 +1314,9 @@ object LocalLedgerRepository {
             txList.forEach { tx ->
                 if (tx.type == "expense") {
                     totalExp += tx.amount
+                    if (isFromSavings(tx.tags)) {
+                        totalSavings -= tx.amount
+                    }
                     catExpMap[tx.category] = (catExpMap[tx.category] ?: 0.0) + tx.amount
                     val trendKey = if (period == "year") {
                         if (tx.date.length >= 7) tx.date.substring(0, 7) else tx.date

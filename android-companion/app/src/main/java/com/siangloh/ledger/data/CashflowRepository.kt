@@ -126,6 +126,9 @@ object CashflowRepository {
             val platformName = matchedAcc?.name ?: "未指定账户"
             if (tx.type == "expense") {
                 exp += amt
+                if (LocalLedgerRepository.isFromSavings(tx.tags)) {
+                    savings -= amt
+                }
                 val entry = expCategoriesMap.getOrPut(tx.category) { Pair(0.0, mutableListOf()) }
                 expCategoriesMap[tx.category] = Pair(entry.first + amt, entry.second.apply { add(tx.id.toInt()) })
 

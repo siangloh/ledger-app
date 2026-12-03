@@ -36,6 +36,7 @@ import com.siangloh.ledger.NetworkHelper
 import com.siangloh.ledger.data.AccountRecord
 import com.siangloh.ledger.data.AppDatabase
 import com.siangloh.ledger.data.CategoryRecord
+import com.siangloh.ledger.data.LocalLedgerRepository
 import com.siangloh.ledger.data.NativeLedgerApi
 import com.siangloh.ledger.data.ServerValidationException
 import com.siangloh.ledger.data.entities.PendingTransaction
@@ -433,6 +434,11 @@ fun AddTransactionScreen(
                             }
 
                             isSaving = true
+                            val finalTags = if (draft.txType == "expense") {
+                                LocalLedgerRepository.withFromSavingsTag(draft.tags, draft.isFromSavings)
+                            } else {
+                                draft.tags.trim()
+                            }
                             scope.launch {
                                 val canUploadOnline = NetworkHelper.canSyncNow(context)
                                 if (!canUploadOnline) {
@@ -455,7 +461,7 @@ fun AddTransactionScreen(
                                                     sync_status = "pending",
                                                     account_id = draft.selectedAccountId?.toLong(),
                                                     to_account_id = draft.selectedToAccountId?.toLong(),
-                                                    tags = draft.tags.trim()
+                                                    tags = finalTags
                                                 )
                                             )
                                         }
@@ -485,7 +491,7 @@ fun AddTransactionScreen(
                                     category = draft.selectedCategory,
                                     date = draft.dateStr,
                                     note = draft.note,
-                                    tags = draft.tags,
+                                    tags = finalTags,
                                     accountId = draft.selectedAccountId,
                                     toAccountId = if (draft.txType == "transfer") draft.selectedToAccountId else null,
                                     groupName = if (draft.txType == "income") draft.incomeGroup else null
@@ -519,7 +525,7 @@ fun AddTransactionScreen(
                                                         sync_status = "pending",
                                                         account_id = draft.selectedAccountId?.toLong(),
                                                         to_account_id = draft.selectedToAccountId?.toLong(),
-                                                        tags = draft.tags.trim()
+                                                        tags = finalTags
                                                     )
                                                 )
                                             }
@@ -1028,6 +1034,75 @@ fun AddTransactionScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            // 3.5 支出动用储蓄开关（仅在支出模式下展示）
+            if (draft.txType == "expense") {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (draft.isFromSavings) Color(0xFFEEF2FF) else Color.White,
+                    shadowElevation = 1.dp,
+                    border = BorderStroke(1.dp, if (draft.isFromSavings) Color(0xFFA5B4FC) else Slate200),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable { draft.isFromSavings = !draft.isFromSavings }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = if (draft.isFromSavings) Color(0xFFE0E7FF) else Slate100,
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Savings,
+                                        contentDescription = null,
+                                        tint = if (draft.isFromSavings) Color(0xFF4338CA) else Slate500,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.tx_from_savings_label),
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Slate900
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = stringResource(R.string.tx_from_savings_subtitle),
+                                    fontSize = 11.5.sp,
+                                    color = Slate500,
+                                    lineHeight = 15.sp
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = draft.isFromSavings,
+                            onCheckedChange = { draft.isFromSavings = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = Color(0xFF4F46E5),
+                                uncheckedThumbColor = Color.White,
+                                uncheckedTrackColor = Slate300
+                            )
+                        )
                     }
                 }
             }

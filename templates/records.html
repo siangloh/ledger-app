@@ -997,6 +997,7 @@ async function openEditRecordModal(txId) {
   const optSide = window.t ? window.t('dashboard.side_income', '副业收入') : '副业收入';
   const optRegularExpense = window.t ? window.t('dashboard.regular_expense', '常规支出') : '常规支出';
   const optSavingsExpense = window.t ? window.t('dashboard.savings_expense', '储蓄支出') : '储蓄支出';
+  const lblDeductFromSavings = window.t ? window.t('dashboard.deduct_from_savings', '从储蓄中扣除') : '从储蓄中扣除';
   const lblFromSavings = window.t ? window.t('dashboard.from_savings_label', '扣除自储蓄分类：') : '扣除自储蓄分类：';
   const lblDate = window.t ? window.t('common.date', '日期') : '日期';
   const lblAmount = window.t ? window.t('common.amount', '金额') : '金额';
@@ -1051,6 +1052,13 @@ async function openEditRecordModal(txId) {
         <div class="row seg-row" id="swalEditExpenseSubRow" style="display:none; margin-bottom: 10px; justify-content: flex-start;">
           <label class="seg"><input type="radio" name="swalEditExpenseMode" value="regular"><span>${optRegularExpense}</span></label>
           <label class="seg"><input type="radio" name="swalEditExpenseMode" value="savings"><span>${optSavingsExpense}</span></label>
+        </div>
+
+        <div class="row" id="swalEditFromSavingsToggleRow" style="display:none; margin-bottom: 10px; align-items: center;">
+          <label class="checkbox-label" style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; user-select: none;">
+            <input type="checkbox" id="swalEditFromSavingsCheckbox">
+            <span>${lblDeductFromSavings}</span>
+          </label>
         </div>
 
         <div id="swalEditFromSavingsBox" class="from-savings-box" style="display:none; margin-bottom: 12px;">
@@ -1111,8 +1119,21 @@ async function openEditRecordModal(txId) {
       const expenseModeInputs = popup.querySelectorAll('input[name="swalEditExpenseMode"]');
       const groupRow = popup.querySelector('#swalEditGroupRow');
       const expenseSubRow = popup.querySelector('#swalEditExpenseSubRow');
+      const fromSavingsToggleRow = popup.querySelector('#swalEditFromSavingsToggleRow');
+      const fromSavingsCheckbox = popup.querySelector('#swalEditFromSavingsCheckbox');
       const fromSavingsBox = popup.querySelector('#swalEditFromSavingsBox');
+      const tagsInput = popup.querySelector('#swalEditTags');
       const categorySelect = popup.querySelector('#swalEditCategory');
+
+      function syncTagsWithSavings(enabled) {
+        if (!tagsInput || typeof window.syncFromSavingsTagInInput !== 'function') return;
+        const currentlyTagged = typeof window.hasFromSavingsTag === 'function' ? window.hasFromSavingsTag(tagsInput.value) : false;
+        if (enabled && !currentlyTagged) {
+          window.syncFromSavingsTagInInput(tagsInput, true);
+        } else if (!enabled && currentlyTagged) {
+          window.syncFromSavingsTagInInput(tagsInput, false);
+        }
+      }
 
       function syncFormView() {
         const typeChecked = popup.querySelector('input[name="swalEditType"]:checked');
@@ -1121,16 +1142,28 @@ async function openEditRecordModal(txId) {
         if (curType === 'income') {
           groupRow.style.display = 'flex';
           expenseSubRow.style.display = 'none';
+          if (fromSavingsToggleRow) fromSavingsToggleRow.style.display = 'none';
+          if (fromSavingsCheckbox) fromSavingsCheckbox.checked = false;
           fromSavingsBox.style.display = 'none';
+          syncTagsWithSavings(false);
         } else if (curType === 'expense') {
           groupRow.style.display = 'none';
           expenseSubRow.style.display = 'flex';
+          if (fromSavingsToggleRow) fromSavingsToggleRow.style.display = 'flex';
           const modeChecked = popup.querySelector('input[name="swalEditExpenseMode"]:checked');
-          fromSavingsBox.style.display = (modeChecked && modeChecked.value === 'savings') ? 'block' : 'none';
+          const isSav = !!(modeChecked && modeChecked.value === 'savings');
+          if (fromSavingsCheckbox && fromSavingsCheckbox.checked !== isSav) {
+            fromSavingsCheckbox.checked = isSav;
+          }
+          fromSavingsBox.style.display = isSav ? 'block' : 'none';
+          syncTagsWithSavings(isSav);
         } else {
           groupRow.style.display = 'none';
           expenseSubRow.style.display = 'none';
+          if (fromSavingsToggleRow) fromSavingsToggleRow.style.display = 'none';
+          if (fromSavingsCheckbox) fromSavingsCheckbox.checked = false;
           fromSavingsBox.style.display = 'none';
+          syncTagsWithSavings(false);
         }
 
         // 分类选项填充
@@ -1163,6 +1196,13 @@ async function openEditRecordModal(txId) {
       typeInputs.forEach(i => i.addEventListener('change', syncFormView));
       groupInputs.forEach(i => i.addEventListener('change', syncFormView));
       expenseModeInputs.forEach(i => i.addEventListener('change', syncFormView));
+      if (fromSavingsCheckbox) {
+        fromSavingsCheckbox.addEventListener('change', function () {
+          const targetMode = popup.querySelector(`input[name="swalEditExpenseMode"][value="${fromSavingsCheckbox.checked ? 'savings' : 'regular'}"]`);
+          if (targetMode) targetMode.checked = true;
+          syncFormView();
+        });
+      }
 
       // 初始选中值
       const typeRadio = popup.querySelector(`input[name="swalEditType"][value="${rowData.type || 'expense'}"]`);
@@ -1171,8 +1211,10 @@ async function openEditRecordModal(txId) {
       const groupRadio = popup.querySelector(`input[name="swalEditGroup"][value="${rowData.group_name || 'main'}"]`);
       if (groupRadio) groupRadio.checked = true;
 
-      const expModeRadio = popup.querySelector(`input[name="swalEditExpenseMode"][value="${rowData.from_savings ? 'savings' : 'regular'}"]`);
+      const initialFromSavings = !!(rowData.from_savings || (typeof window.hasFromSavingsTag === 'function' && window.hasFromSavingsTag(rowData.tags)));
+      const expModeRadio = popup.querySelector(`input[name="swalEditExpenseMode"][value="${initialFromSavings ? 'savings' : 'regular'}"]`);
       if (expModeRadio) expModeRadio.checked = true;
+      if (fromSavingsCheckbox) fromSavingsCheckbox.checked = initialFromSavings;
 
       syncFormView();
 
@@ -1200,7 +1242,13 @@ async function openEditRecordModal(txId) {
       const groupInput = popup.querySelector('input[name="swalEditGroup"]:checked');
       const group = groupInput ? groupInput.value : 'main';
       const expenseModeInput = popup.querySelector('input[name="swalEditExpenseMode"]:checked');
-      const fromSavings = (type === 'expense' && expenseModeInput && expenseModeInput.value === 'savings');
+      const fromSavingsCheckbox = popup.querySelector('#swalEditFromSavingsCheckbox');
+      const tagsVal = popup.querySelector('#swalEditTags').value.trim();
+      const fromSavings = (type === 'expense' && (
+        (fromSavingsCheckbox && fromSavingsCheckbox.checked) ||
+        (expenseModeInput && expenseModeInput.value === 'savings') ||
+        (typeof window.hasFromSavingsTag === 'function' && window.hasFromSavingsTag(tagsVal))
+      ));
       const fromSavingsCatSelect = popup.querySelector('#swalEditFromSavingsSelect');
       const fromSavingsCategory = fromSavings && fromSavingsCatSelect ? fromSavingsCatSelect.value : '';
 
@@ -1209,7 +1257,6 @@ async function openEditRecordModal(txId) {
       const amount = parseFloat(amountVal);
       const categoryVal = popup.querySelector('#swalEditCategory').value;
       const noteVal = popup.querySelector('#swalEditNote').value.trim();
-      const tagsVal = popup.querySelector('#swalEditTags').value.trim();
 
       if (!dateVal) {
         Swal.showValidationMessage(window.t ? window.t('swal.nlp_select_date', '请选择日期') : '请选择日期');
@@ -1282,11 +1329,9 @@ async function openEditRecordModal(txId) {
           ? (window.t ? window.t('common.income', '收入') : '收入')
           : ((v.type === 'savings') ? (window.t ? window.t('common.savings', '结余储蓄') : '结余储蓄') : (window.t ? window.t('common.expense', '支出') : '支出'));
         let typeHtml = `<span class="tag ${typeClass}">${typeText}</span>`;
-        if (v.from_savings) {
-          const savCat = v.from_savings_category || (window.t ? window.t('common.savings', '储蓄') : '储蓄');
-          const savCatLabel = window.t_cat ? window.t_cat(savCat) : savCat;
-          const fromSavTitle = window.t ? window.t('records.tag_from_savings', '自储蓄: {cat}', {cat: savCatLabel}) : `自储蓄: ${savCatLabel}`;
-          typeHtml += ` <span class="tag tag-savings" style="margin-left: 4px; font-size: 10px; padding: 2px 6px;" title="${fromSavTitle}">${fromSavTitle}</span>`;
+        if (v.type === 'expense' && (v.from_savings || (typeof window.hasFromSavingsTag === 'function' && window.hasFromSavingsTag(v.tags)))) {
+          const fromSavTitle = window.t ? window.t('dashboard.deduct_from_savings', '从储蓄中扣除') : '从储蓄中扣除';
+          typeHtml += ` <span class="tag tag-savings from-savings-badge" style="margin-left: 4px; font-size: 10px; padding: 2px 6px;" title="${fromSavTitle}">动用储蓄</span>`;
         }
         typeCol.innerHTML = typeHtml;
       }
@@ -1325,10 +1370,20 @@ async function openEditRecordModal(txId) {
         noteCol.className = (v.note || v.tags) ? 'has-note' : 'no-note';
         let tagsHtml = '';
         if (v.tags) {
-          const pills = v.tags.split(',').map(s => s.trim()).filter(Boolean).map(t =>
+          const isFromSavRow = v.type === 'expense' && (v.from_savings || (typeof window.hasFromSavingsTag === 'function' && window.hasFromSavingsTag(v.tags)));
+          const pills = v.tags.split(',').map(s => s.trim()).filter(t => {
+            if (!t) return false;
+            if (isFromSavRow) {
+              const clean = t.replace(/^#+/, '').toLowerCase();
+              if (clean === '动用储蓄' || clean === 'from_savings') return false;
+            }
+            return true;
+          }).map(t =>
             `<span class="tag tag-pill-sm" style="font-size: 10px; padding: 1px 6px; background: var(--surface-soft); color: var(--muted); border-radius: 10px; border: 1px solid var(--border);">#${t}</span>`
           ).join(' ');
-          tagsHtml = `<div class="record-tags-box" style="margin-top: 3px; display: flex; gap: 4px; flex-wrap: wrap;">${pills}</div>`;
+          if (pills) {
+            tagsHtml = `<div class="record-tags-box" style="margin-top: 3px; display: flex; gap: 4px; flex-wrap: wrap;">${pills}</div>`;
+          }
         }
         const noteDiv = document.createElement('div');
         noteDiv.textContent = v.note;

@@ -1125,4 +1125,24 @@
     <string name="records_batch_updated_cat_fmt">Updated %1$d records to \"%2$s\"</string>
     <string name="records_batch_updated_acc_fmt">Moved %1$d records to \"%2$s\"</string>
     <string name="records_batch_deleted_fmt">Deleted %1$d records</string>
+    <string name="records_batch_selected_with_total_fmt">%1$d selected · RM %2$s</string>
+    <string name="records_batch_restored_fmt">Restored %1$d records</string>
+    <string name="records_batch_change_date">Date</string>
+    <string name="records_batch_add_tag">Tag</string>
+    <string name="records_batch_date_title">Batch Change Date</string>
+    <string name="records_batch_date_desc_fmt">Set the date for %1$d selected records to:</string>
+    <string name="records_batch_date_today">Today</string>
+    <string name="records_batch_date_yesterday">Yesterday</string>
+    <string name="records_batch_date_invalid">Please enter a valid date (YYYY-MM-DD)</string>
+    <string name="records_batch_updated_date_fmt">Updated date to %2$s for %1$d records</string>
+    <string name="records_batch_tag_title">Batch Add Tag</string>
+    <string name="records_batch_tag_desc_fmt">Append a tag to %1$d selected records:</string>
+    <string name="records_batch_tag_placeholder">Enter tag name, e.g. Reimbursable</string>
+    <string name="records_batch_tag_quick_label">Quick Tags</string>
+    <string name="records_batch_updated_tag_fmt">Added tag \"%2$s\" to %1$d records</string>
+
+    <!-- Pay from Savings -->
+    <string name="tx_from_savings_label">Pay from Savings</string>
+    <string name="tx_from_savings_subtitle">Funded from savings without reducing monthly net balance</string>
+    <string name="tx_from_savings_badge">From Savings</string>
 </resources>

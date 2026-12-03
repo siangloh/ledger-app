@@ -292,25 +292,85 @@ function sendPhoneNotification(title, body, options = {}) {
   }
 }
 
+function hasFromSavingsTag(tagsStr) {
+  if (!tagsStr) return false;
+  return String(tagsStr)
+    .split(/[,，;\s]+/)
+    .some(function (tok) {
+      const clean = tok.trim().replace(/^#+/, '').toLowerCase();
+      return clean === '动用储蓄' || clean === 'from_savings';
+    });
+}
+
+function toggleFromSavingsTagValue(tagsStr, enabled) {
+  const raw = String(tagsStr || '').trim();
+  const parts = raw
+    ? raw.split(/[,，]+/).map(function (p) { return p.trim(); }).filter(function (p) {
+        if (!p) return false;
+        const clean = p.replace(/^#+/, '').toLowerCase();
+        return clean !== '动用储蓄' && clean !== 'from_savings';
+      })
+    : [];
+  if (enabled) {
+    parts.push('动用储蓄');
+  }
+  return parts.join(', ');
+}
+
+function syncFromSavingsTagInInput(tagsInput, enabled) {
+  if (!tagsInput) return;
+  tagsInput.value = toggleFromSavingsTagValue(tagsInput.value, !!enabled);
+}
+
+function _applyFromSavingsState(isExpense, isFromSavings) {
+  const fromSavingsInput = document.getElementById('fromSavingsInput');
+  const fromSavingsBox = document.getElementById('fromSavingsCategoryBox');
+  const fromSavingsCheckbox = document.getElementById('fromSavingsCheckbox');
+  const quickChips = document.getElementById('quickChipsRow');
+  const tagsInput = document.querySelector('#quickAddForm input[name="tags"]');
+  const active = !!(isExpense && isFromSavings);
+
+  if (fromSavingsInput) {
+    fromSavingsInput.value = active ? '1' : '0';
+  }
+  if (fromSavingsCheckbox && fromSavingsCheckbox.checked !== active) {
+    fromSavingsCheckbox.checked = active;
+  }
+  if (fromSavingsBox) {
+    fromSavingsBox.style.display = active ? 'block' : 'none';
+  }
+  if (quickChips) {
+    quickChips.style.display = (isExpense && !active) ? 'flex' : 'none';
+  }
+  if (tagsInput) {
+    const currentlyTagged = hasFromSavingsTag(tagsInput.value);
+    if (active && !currentlyTagged) {
+      syncFromSavingsTagInInput(tagsInput, true);
+    } else if (!active && currentlyTagged) {
+      syncFromSavingsTagInInput(tagsInput, false);
+    }
+  }
+  syncSegStyles();
+}
+
+function onFromSavingsToggleChange() {
+  const typeRadio = document.querySelector('input[name="type"]:checked');
+  const isExpense = !typeRadio || typeRadio.value === 'expense';
+  const checkbox = document.getElementById('fromSavingsCheckbox');
+  const checked = !!(checkbox && checkbox.checked);
+  const modeRadio = document.querySelector('input[name="expense_mode"][value="' + (checked ? 'savings' : 'regular') + '"]');
+  if (modeRadio) {
+    modeRadio.checked = true;
+  }
+  _applyFromSavingsState(isExpense, checked);
+}
+
 function onExpenseModeChange() {
   const typeRadio = document.querySelector('input[name="type"]:checked');
   const isExpense = !typeRadio || typeRadio.value === 'expense';
   const modeRadio = document.querySelector('input[name="expense_mode"]:checked');
   const mode = modeRadio ? modeRadio.value : 'regular';
-  const fromSavingsInput = document.getElementById('fromSavingsInput');
-  const fromSavingsBox = document.getElementById('fromSavingsCategoryBox');
-  const quickChips = document.getElementById('quickChipsRow');
-
-  if (fromSavingsInput) {
-    fromSavingsInput.value = (isExpense && mode === 'savings') ? '1' : '0';
-  }
-  if (fromSavingsBox) {
-    fromSavingsBox.style.display = (isExpense && mode === 'savings') ? 'block' : 'none';
-  }
-  if (quickChips) {
-    quickChips.style.display = (isExpense && mode === 'regular') ? 'flex' : 'none';
-  }
-  syncSegStyles();
+  _applyFromSavingsState(isExpense, mode === 'savings');
 }
 
 function onTypeChange() {
@@ -319,20 +379,18 @@ function onTypeChange() {
   const type = checkedRadio.value;
   const groupRow = document.getElementById('groupRow');
   const expenseSubRow = document.getElementById('expenseSubRow');
-  const fromSavingsBox = document.getElementById('fromSavingsCategoryBox');
-  const quickChips = document.getElementById('quickChipsRow');
-  const fromSavingsInput = document.getElementById('fromSavingsInput');
+  const fromSavingsToggleRow = document.getElementById('fromSavingsToggleRow');
 
   if (groupRow) groupRow.style.display = (type === 'income') ? 'flex' : 'none';
 
   if (type === 'expense') {
     if (expenseSubRow) expenseSubRow.style.display = 'flex';
+    if (fromSavingsToggleRow) fromSavingsToggleRow.style.display = 'flex';
     onExpenseModeChange();
   } else {
     if (expenseSubRow) expenseSubRow.style.display = 'none';
-    if (fromSavingsBox) fromSavingsBox.style.display = 'none';
-    if (quickChips) quickChips.style.display = 'none';
-    if (fromSavingsInput) fromSavingsInput.value = '0';
+    if (fromSavingsToggleRow) fromSavingsToggleRow.style.display = 'none';
+    _applyFromSavingsState(false, false);
   }
 
   populateCategories();
@@ -414,6 +472,10 @@ window.toggleMoreSheet = toggleMoreSheet;
 window.onTypeChange = onTypeChange;
 window.populateCategories = populateCategories;
 window.onExpenseModeChange = onExpenseModeChange;
+window.onFromSavingsToggleChange = onFromSavingsToggleChange;
+window.hasFromSavingsTag = hasFromSavingsTag;
+window.toggleFromSavingsTagValue = toggleFromSavingsTagValue;
+window.syncFromSavingsTagInInput = syncFromSavingsTagInInput;
 window.quickFillForm = quickFillForm;
 window.toggleTypeCol = toggleTypeCol;
 window.syncSegStyles = syncSegStyles;
