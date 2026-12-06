@@ -632,13 +632,10 @@ def add_native_transaction(user_id: Any, data: Dict[str, Any], db: Any = None) -
     # 接口级幂等与极速重复点击防抖保障
     client_tx_id = (data.get('client_tx_id') or '').strip()
     if client_tx_id:
-        existing_tx = db.execute(
-            "SELECT id FROM transactions WHERE user_id = ? AND tags LIKE ?",
-            (str(user_id), f"%client_id:{client_tx_id}%")
-        ).fetchone()
-        if existing_tx:
-            logger.info("Idempotent hit for client_tx_id %s -> tx %s", client_tx_id, existing_tx['id'])
-            return {'ok': True, 'id': existing_tx['id'], 'message': '账目已存在 (幂等保护)'}
+        existing_id = find_transaction_by_client_tx_id(user_id=user_id, client_tx_id=client_tx_id, db=db)
+        if existing_id is not None:
+            logger.info("Idempotent hit for client_tx_id %s -> tx %s", client_tx_id, existing_id)
+            return {'ok': True, 'id': existing_id, 'deduplicated': True, 'message': '账目已存在 (幂等保护)'}
         tags = f"{tags} client_id:{client_tx_id}".strip()
     else:
         # 兜底轻量级防重复重放：15秒内同用户、同金额、同日期、同类型、同备注、同账户如果刚写入过，避免网络抖动重发造成双重记账
@@ -1362,5 +1359,95 @@ def undo_native_operation(user_id: Any, snapshot_id: int, db: Any = None) -> Dic
     db.commit()
     bump_data_version('undo', {'snapshot_id': snapshot_id, 'operation_type': op_type, 'user_id': user_id}, user_id=user_id, db=db)
     return {'ok': True, 'message': '已成功撤销操作', 'reverted_count': len(items)}
+
+
+# -----------------------------------------------------------------------------
+# Cross-Device Sync Hardening (Idempotent Lookup & Sync Status)
+# -----------------------------------------------------------------------------
+
+def find_transaction_by_client_tx_id(user_id: Any, client_tx_id: str, db: Any) -> Optional[int]:
+    """
+    Find an active transaction belonging to user_id with an exact `client_id:<client_tx_id>` token
+    in its tags column. Avoids substring collisions (e.g., `tx1` matching `tx10`).
+    """
+    clean_id = (str(client_tx_id or '')).strip()
+    if not db or not user_id or not clean_id:
+        return None
+    target_token = f"client_id:{clean_id}"
+    rows = db.execute(
+        """
+        SELECT id, tags FROM transactions
+        WHERE user_id = ? AND deleted_at IS NULL AND tags LIKE ?
+        ORDER BY id DESC
+        """,
+        (str(user_id), f"%{target_token}%"),
+    ).fetchall()
+    for row in rows:
+        raw_tags = str(row['tags'] or '')
+        tokens = [tok.strip().rstrip(',') for tok in raw_tags.split() if tok.strip()]
+        if target_token in tokens:
+            return row['id']
+    return None
+
+
+def get_sync_status(user_id: Any, db: Any) -> Dict[str, Any]:
+    """
+    Return cross-device sync health metadata for the authenticated user:
+    data_version, transaction_count, account_count, server_time, and last_updated.
+    """
+    if not db or not user_id:
+        return {'ok': False, 'message': '未授权或数据库连接失败'}
+
+    from core.db import get_data_version
+
+    uid_str = str(user_id)
+    data_version = get_data_version(user_id=uid_str, db=db)
+
+    tx_row = db.execute(
+        "SELECT COUNT(*) AS cnt FROM transactions WHERE user_id = ? AND deleted_at IS NULL",
+        (uid_str,),
+    ).fetchone()
+    tx_count = int(tx_row['cnt'] or 0) if tx_row else 0
+
+    acc_row = db.execute(
+        "SELECT COUNT(*) AS cnt FROM accounts WHERE user_id = ? AND is_active = 1",
+        (uid_str,),
+    ).fetchone()
+    acc_count = int(acc_row['cnt'] or 0) if acc_row else 0
+
+    last_updated = None
+    try:
+        meta_row = db.execute(
+            "SELECT updated_at FROM system_metadata WHERE key = ?",
+            (f"user_data_version:{uid_str}",),
+        ).fetchone()
+        if meta_row and meta_row['updated_at']:
+            last_updated = meta_row['updated_at']
+    except Exception as exc:
+        logger.debug("Failed to query system_metadata last_updated for user %s: %s", uid_str, exc)
+
+    if not last_updated:
+        try:
+            latest_tx = db.execute(
+                """
+                SELECT MAX(COALESCE(updated_at, created_at)) AS ts
+                FROM transactions
+                WHERE user_id = ? AND deleted_at IS NULL
+                """,
+                (uid_str,),
+            ).fetchone()
+            if latest_tx and latest_tx['ts']:
+                last_updated = latest_tx['ts']
+        except Exception as exc:
+            logger.debug("Failed to query fallback last_updated from transactions for user %s: %s", uid_str, exc)
+
+    return {
+        'ok': True,
+        'data_version': int(data_version),
+        'transaction_count': tx_count,
+        'account_count': acc_count,
+        'server_time': datetime.now().isoformat(),
+        'last_updated': last_updated,
+    }
 
 

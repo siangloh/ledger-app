@@ -5,8 +5,15 @@ from flask import Blueprint, request, jsonify, render_template, session
 from core.db import get_db, get_current_user_id
 from core.utils import shift_month
 from core.i18n import t, get_current_locale
-from services.poster_service import get_monthly_poster_data
-from services.savings_service import is_tx_from_savings
+from services.poster_service import get_monthly_poster_data, build_yearly_report
+from services.savings_service import (
+    is_tx_from_savings,
+    list_savings_goals,
+    create_savings_goal,
+    update_savings_goal,
+    delete_savings_goal,
+    adjust_savings_goal_with_transaction,
+)
 from services.cashflow_analysis_service import (
     get_monthly_cashflow_summary, update_bill_payment, update_bill, confirm_scheduled_transaction,
 )
@@ -468,5 +475,192 @@ def api_monthly_poster():
     db = get_db()
     data = get_monthly_poster_data(user_id=user_id, month_str=month_str, lang=lang, db=db)
     return jsonify(data)
+
+
+# ---------------------------------------------------------------------------
+# Savings Goals REST API (储蓄目标罐)
+# ---------------------------------------------------------------------------
+
+@analytics_bp.route('/api/savings-goals', methods=['GET'], endpoint='api_savings_goals_list')
+def api_savings_goals_list():
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({'ok': False, 'message': 'Unauthorized'}), 401
+    db = get_db()
+    goals = list_savings_goals(user_id=user_id, db=db)
+    total_saved = round(sum(g['current_amount'] for g in goals), 2)
+    total_target = round(sum(g['target_amount'] for g in goals), 2)
+    return jsonify({
+        'ok': True,
+        'goals': goals,
+        'total_saved': total_saved,
+        'total_target': total_target,
+    })
+
+
+@analytics_bp.route('/api/savings-goals', methods=['POST'], endpoint='api_savings_goals_create')
+def api_savings_goals_create():
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({'ok': False, 'message': 'Unauthorized'}), 401
+    payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return jsonify({'ok': False, 'message': '请求数据格式无效'}), 400
+    db = get_db()
+    try:
+        goal = create_savings_goal(
+            user_id=user_id,
+            name=payload.get('name', ''),
+            target_amount=payload.get('target_amount'),
+            current_amount=payload.get('current_amount', 0.0),
+            emoji=payload.get('emoji', '🎯'),
+            deadline=payload.get('deadline', ''),
+            db=db,
+        )
+        return jsonify({'ok': True, 'goal': goal}), 201
+    except ValueError as err:
+        return jsonify({'ok': False, 'message': str(err)}), 400
+
+
+@analytics_bp.route('/api/savings-goals/<int:goal_id>', methods=['PUT'], endpoint='api_savings_goals_update')
+def api_savings_goals_update(goal_id: int):
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({'ok': False, 'message': 'Unauthorized'}), 401
+    payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return jsonify({'ok': False, 'message': '请求数据格式无效'}), 400
+    db = get_db()
+    try:
+        goal = update_savings_goal(
+            user_id=user_id,
+            goal_id=goal_id,
+            name=payload.get('name') if 'name' in payload else None,
+            target_amount=payload.get('target_amount') if 'target_amount' in payload else None,
+            current_amount=payload.get('current_amount') if 'current_amount' in payload else None,
+            emoji=payload.get('emoji') if 'emoji' in payload else None,
+            deadline=payload.get('deadline') if 'deadline' in payload else None,
+            db=db,
+        )
+        if goal is None:
+            return jsonify({'ok': False, 'message': '未找到该储蓄目标'}), 404
+        return jsonify({'ok': True, 'goal': goal})
+    except ValueError as err:
+        return jsonify({'ok': False, 'message': str(err)}), 400
+
+
+@analytics_bp.route('/api/savings-goals/<int:goal_id>', methods=['DELETE'], endpoint='api_savings_goals_delete')
+def api_savings_goals_delete(goal_id: int):
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({'ok': False, 'message': 'Unauthorized'}), 401
+    db = get_db()
+    deleted = delete_savings_goal(user_id=user_id, goal_id=goal_id, db=db)
+    if not deleted:
+        return jsonify({'ok': False, 'message': '未找到该储蓄目标'}), 404
+    return jsonify({'ok': True})
+
+
+@analytics_bp.route('/api/savings-goals/<int:goal_id>/adjust', methods=['POST'], endpoint='api_savings_goals_adjust')
+def api_savings_goals_adjust(goal_id: int):
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({'ok': False, 'message': 'Unauthorized'}), 401
+    payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return jsonify({'ok': False, 'message': '请求数据格式无效'}), 400
+    if 'delta' not in payload:
+        return jsonify({'ok': False, 'message': '请提供存入或支取金额'}), 400
+
+    record_tx = payload.get('record_tx') in (True, 1, '1', 'true', 'True')
+    account_id = payload.get('account_id')
+    try:
+        account_id = int(account_id) if account_id else None
+    except (ValueError, TypeError):
+        account_id = None
+
+    db = get_db()
+    try:
+        res = adjust_savings_goal_with_transaction(
+            user_id=user_id,
+            goal_id=goal_id,
+            delta=payload.get('delta'),
+            record_tx=record_tx,
+            tx_date=payload.get('date'),
+            note=payload.get('note'),
+            account_id=account_id,
+            db=db,
+        )
+        if res is None:
+            return jsonify({'ok': False, 'message': '未找到该储蓄目标'}), 404
+        return jsonify({
+            'ok': True,
+            'goal': res['goal'],
+            'transaction_id': res['transaction_id'],
+        })
+    except ValueError as err:
+        return jsonify({'ok': False, 'message': str(err)}), 400
+
+
+# ---------------------------------------------------------------------------
+# Monthly & Yearly Financial Report + Printable View
+# ---------------------------------------------------------------------------
+
+def _build_report_payload(user_id: int, mode: str, period: str, lang: str, db):
+    norm_mode = (mode or 'month').strip().lower()
+    if norm_mode not in ('month', 'year'):
+        norm_mode = 'month'
+    clean_period = (period or '').strip()
+    if norm_mode == 'year':
+        year_arg = clean_period[:4] if len(clean_period) >= 4 else str(date.today().year)
+        return build_yearly_report(user_id=user_id, year=year_arg, db=db, lang=lang)
+    month_arg = clean_period if len(clean_period) >= 7 else date.today().strftime('%Y-%m')
+    data = get_monthly_poster_data(user_id=user_id, month_str=month_arg, lang=lang, db=db)
+    if data.get('ok'):
+        data['mode'] = 'month'
+        data['period'] = data.get('month', month_arg)
+        data['display_title'] = data.get('month_display_title', month_arg)
+    return data
+
+
+@analytics_bp.route('/api/report', methods=['GET'], endpoint='api_financial_report')
+def api_financial_report():
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({'ok': False, 'message': 'Unauthorized'}), 401
+    mode = request.args.get('mode', 'month')
+    period = request.args.get('period', '')
+    raw_lang = (request.args.get('lang') or '').strip()
+    lang = raw_lang if raw_lang in ('zh', 'zh_TW', 'en', 'ms') else get_current_locale()
+    db = get_db()
+    data = _build_report_payload(user_id=user_id, mode=mode, period=period, lang=lang, db=db)
+    status_code = 200 if data.get('ok') else 400
+    return jsonify(data), status_code
+
+
+@analytics_bp.route('/report', methods=['GET'], endpoint='financial_report_page')
+def financial_report_page():
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({'ok': False, 'message': 'Unauthorized'}), 401
+    mode = (request.args.get('mode') or 'month').strip().lower()
+    if mode not in ('month', 'year'):
+        mode = 'month'
+    today = date.today()
+    period = (request.args.get('period') or '').strip()
+    if not period:
+        period = str(today.year) if mode == 'year' else today.strftime('%Y-%m')
+    raw_lang = (request.args.get('lang') or '').strip()
+    lang = raw_lang if raw_lang in ('zh', 'zh_TW', 'en', 'ms') else get_current_locale()
+    db = get_db()
+    report = _build_report_payload(user_id=user_id, mode=mode, period=period, lang=lang, db=db)
+    return render_template(
+        'report.html',
+        report=report,
+        mode=mode,
+        period=report.get('period', period),
+        current_month=today.strftime('%Y-%m'),
+        current_year=today.year,
+    )
 
 

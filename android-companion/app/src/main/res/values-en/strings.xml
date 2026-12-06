@@ -1215,4 +1215,79 @@
     <string name="tx_from_savings_label">Pay from Savings</string>
     <string name="tx_from_savings_subtitle">Funded from savings without reducing monthly net balance</string>
     <string name="tx_from_savings_badge">From Savings</string>
+
+    <!-- Savings Goals -->
+    <string name="savings_goals_title">Savings Goals</string>
+    <string name="savings_goals_count_short_fmt">%1$d goals</string>
+    <string name="savings_goals_add_btn">New Goal</string>
+    <string name="savings_goals_total_saved_label">Total Dedicated Savings</string>
+    <string name="savings_goals_summary_count_fmt">%1$d/%2$d completed</string>
+    <string name="savings_goals_total_target_fmt">Target RM %1$s</string>
+    <string name="savings_goals_empty_title">No savings goals yet</string>
+    <string name="savings_goals_empty_desc">Create dedicated goals for travel, emergency funds, or major purchases</string>
+    <string name="savings_goals_add_first_btn">Create First Goal</string>
+    <string name="savings_goals_saved_toast">Savings goal saved</string>
+    <string name="savings_goals_deposit_btn">Deposit</string>
+    <string name="savings_goals_deposit_success_fmt">Deposited RM %1$s</string>
+    <string name="savings_goals_withdraw_btn">Withdraw</string>
+    <string name="savings_goals_withdraw_success_fmt">Withdrew RM %1$s</string>
+    <string name="savings_goals_delete_title">Delete Savings Goal?</string>
+    <string name="savings_goals_delete_msg_fmt">Delete \"%1$s\"? Your existing transaction history will remain intact.</string>
+    <string name="savings_goals_deleted_toast">Savings goal deleted</string>
+    <string name="savings_goals_deadline_fmt">Target date %1$s</string>
+    <string name="savings_goals_completed_badge">Goal Achieved</string>
+    <string name="savings_goals_remaining_fmt">RM %1$s to go</string>
+    <string name="savings_goals_dialog_add_title">New Savings Goal</string>
+    <string name="savings_goals_dialog_edit_title">Edit Savings Goal</string>
+    <string name="savings_goals_name_label">Goal Name</string>
+    <string name="savings_goals_name_placeholder">e.g. Emergency Fund, Japan Trip</string>
+    <string name="savings_goals_target_label">Target Amount (MYR)</string>
+    <string name="savings_goals_current_label">Current Saved (MYR)</string>
+    <string name="savings_goals_deadline_label">Target Date (Optional, YYYY-MM-DD)</string>
+    <string name="savings_goals_invalid_input">Please enter a valid goal name and target amount &gt; 0</string>
+    <string name="savings_goals_deposit_title_fmt">Deposit to \"%1$s\"</string>
+    <string name="savings_goals_withdraw_title_fmt">Withdraw from \"%1$s\"</string>
+    <string name="savings_goals_available_fmt">Current balance: RM %1$s</string>
+    <string name="savings_goals_amount_label">Amount (MYR)</string>
+    <string name="savings_goals_note_label">Note (Optional)</string>
+    <string name="savings_goals_record_deposit_tx_label">Record as savings transaction</string>
+    <string name="savings_goals_record_deposit_tx_desc">Automatically add a savings entry to your ledger</string>
+    <string name="savings_goals_record_withdraw_tx_label">Record as expense transaction</string>
+    <string name="savings_goals_record_withdraw_tx_desc">Tagged as From Savings without reducing monthly net balance</string>
+    <string name="savings_goals_withdraw_exceeds">Withdrawal amount cannot exceed saved balance</string>
+
+    <!-- Financial Reports -->
+    <string name="report_title">Financial Report</string>
+    <string name="report_card_title">Monthly / Yearly Report</string>
+    <string name="report_card_subtitle">Summary &amp; PDF Export</string>
+    <string name="report_mode_month">Monthly</string>
+    <string name="report_mode_year">Yearly</string>
+    <string name="report_prev_period">Previous Period</string>
+    <string name="report_next_period">Next Period</string>
+    <string name="report_tx_count_fmt">%1$d transactions</string>
+    <string name="report_net_balance_label">Net Balance</string>
+    <string name="report_income_label">Total Income</string>
+    <string name="report_expense_label">Total Expense</string>
+    <string name="report_savings_label">Net Savings</string>
+    <string name="report_savings_rate_label">Savings Rate</string>
+    <string name="report_daily_avg_label">Daily Avg Spend</string>
+    <string name="report_mom_compare_title">Month-over-Month</string>
+    <string name="report_yoy_compare_title">Year-over-Year</string>
+    <string name="report_prev_period_amt_fmt">Previous RM %1$s</string>
+    <string name="report_top_categories_title">Top 5 Expense Categories</string>
+    <string name="report_no_expense_data">No expense records for this period</string>
+    <string name="report_print_pdf_btn">Print / Save PDF</string>
+    <string name="report_print_unavailable">Print service is unavailable on this device</string>
+    <string name="report_print_failed">Failed to generate PDF report. Please try again</string>
+    <string name="report_share_btn">Share Summary</string>
+    <string name="report_share_subject_fmt">Financial Report · %1$s</string>
+
+    <!-- Sync Status -->
+    <string name="sync_status_never">Sync Now</string>
+    <string name="sync_status_syncing">Syncing...</string>
+    <string name="sync_status_synced_just_now">Synced · Just now</string>
+    <string name="sync_status_minutes_ago_fmt">Synced · %1$dm ago</string>
+    <string name="sync_status_hours_ago_fmt">Synced · %1$dh ago</string>
+    <string name="sync_status_date_fmt">Synced · %1$s</string>
+    <string name="sync_status_retry_needed">Tap to retry sync</string>
 </resources>

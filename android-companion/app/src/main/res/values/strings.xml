@@ -1215,4 +1215,79 @@
     <string name="tx_from_savings_label">从储蓄中扣除</string>
     <string name="tx_from_savings_subtitle">从已存金额中支出，不扣减本月结余</string>
     <string name="tx_from_savings_badge">动用储蓄</string>
+
+    <!-- 储蓄目标 -->
+    <string name="savings_goals_title">储蓄目标</string>
+    <string name="savings_goals_count_short_fmt">%1$d 个目标</string>
+    <string name="savings_goals_add_btn">新建目标</string>
+    <string name="savings_goals_total_saved_label">专项储蓄总额</string>
+    <string name="savings_goals_summary_count_fmt">%1$d/%2$d 已达成</string>
+    <string name="savings_goals_total_target_fmt">总目标 RM %1$s</string>
+    <string name="savings_goals_empty_title">暂无储蓄目标</string>
+    <string name="savings_goals_empty_desc">为旅行、应急备用金或心愿大件设立专项储蓄计划</string>
+    <string name="savings_goals_add_first_btn">创建首个储蓄目标</string>
+    <string name="savings_goals_saved_toast">储蓄目标已保存</string>
+    <string name="savings_goals_deposit_btn">存入</string>
+    <string name="savings_goals_deposit_success_fmt">已存入 RM %1$s</string>
+    <string name="savings_goals_withdraw_btn">动用</string>
+    <string name="savings_goals_withdraw_success_fmt">已动用 RM %1$s</string>
+    <string name="savings_goals_delete_title">确认删除储蓄目标？</string>
+    <string name="savings_goals_delete_msg_fmt">确定要删除「%1$s」吗？历史账单记录不受影响。</string>
+    <string name="savings_goals_deleted_toast">已删除储蓄目标</string>
+    <string name="savings_goals_deadline_fmt">目标日期 %1$s</string>
+    <string name="savings_goals_completed_badge">已达成目标</string>
+    <string name="savings_goals_remaining_fmt">还差 RM %1$s</string>
+    <string name="savings_goals_dialog_add_title">新建储蓄目标</string>
+    <string name="savings_goals_dialog_edit_title">编辑储蓄目标</string>
+    <string name="savings_goals_name_label">目标名称</string>
+    <string name="savings_goals_name_placeholder">例如：应急备用金、日本旅行</string>
+    <string name="savings_goals_target_label">目标金额 (MYR)</string>
+    <string name="savings_goals_current_label">已存金额 (MYR)</string>
+    <string name="savings_goals_deadline_label">目标日期（可选，YYYY-MM-DD）</string>
+    <string name="savings_goals_invalid_input">请输入有效的目标名称及大于 0 的目标金额</string>
+    <string name="savings_goals_deposit_title_fmt">存入「%1$s」</string>
+    <string name="savings_goals_withdraw_title_fmt">动用「%1$s」</string>
+    <string name="savings_goals_available_fmt">当前已存：RM %1$s</string>
+    <string name="savings_goals_amount_label">金额 (MYR)</string>
+    <string name="savings_goals_note_label">备注（可选）</string>
+    <string name="savings_goals_record_deposit_tx_label">同步记入储蓄账单</string>
+    <string name="savings_goals_record_deposit_tx_desc">自动新增一笔储蓄记录</string>
+    <string name="savings_goals_record_withdraw_tx_label">同步记入支出账单</string>
+    <string name="savings_goals_record_withdraw_tx_desc">标记为动用储蓄，不扣减本月结余</string>
+    <string name="savings_goals_withdraw_exceeds">动用金额不能超过当前已存金额</string>
+
+    <!-- 财务月报与年报 -->
+    <string name="report_title">财务报告</string>
+    <string name="report_card_title">财务月报 / 年报</string>
+    <string name="report_card_subtitle">收支总览 · 导出 PDF</string>
+    <string name="report_mode_month">月度报告</string>
+    <string name="report_mode_year">年度报告</string>
+    <string name="report_prev_period">上一周期</string>
+    <string name="report_next_period">下一周期</string>
+    <string name="report_tx_count_fmt">共 %1$d 笔记录</string>
+    <string name="report_net_balance_label">净结余</string>
+    <string name="report_income_label">总收入</string>
+    <string name="report_expense_label">总支出</string>
+    <string name="report_savings_label">净储蓄</string>
+    <string name="report_savings_rate_label">储蓄率</string>
+    <string name="report_daily_avg_label">日均支出</string>
+    <string name="report_mom_compare_title">环比上月变化</string>
+    <string name="report_yoy_compare_title">同比上年变化</string>
+    <string name="report_prev_period_amt_fmt">上期 RM %1$s</string>
+    <string name="report_top_categories_title">支出分类排行 Top 5</string>
+    <string name="report_no_expense_data">该周期暂无支出记录</string>
+    <string name="report_print_pdf_btn">打印 / 保存 PDF</string>
+    <string name="report_print_unavailable">当前设备暂不支持打印服务</string>
+    <string name="report_print_failed">生成 PDF 报告失败，请稍后重试</string>
+    <string name="report_share_btn">分享文字摘要</string>
+    <string name="report_share_subject_fmt">财务报告 · %1$s</string>
+
+    <!-- 同步状态 -->
+    <string name="sync_status_never">立即同步</string>
+    <string name="sync_status_syncing">同步中...</string>
+    <string name="sync_status_synced_just_now">已同步 · 刚刚</string>
+    <string name="sync_status_minutes_ago_fmt">已同步 · %1$d分钟前</string>
+    <string name="sync_status_hours_ago_fmt">已同步 · %1$d小时前</string>
+    <string name="sync_status_date_fmt">已同步 · %1$s</string>
+    <string name="sync_status_retry_needed">点击重试同步</string>
 </resources>

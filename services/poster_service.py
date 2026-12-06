@@ -12,6 +12,7 @@ from typing import Dict, Any, Optional, List
 from core.db import get_user_settings
 from core.i18n import t_cat
 from core.utils import shift_month
+from services.savings_service import is_tx_from_savings
 
 logger = logging.getLogger(__name__)
 
@@ -461,7 +462,9 @@ def get_monthly_poster_data(
     try:
         # 1. 抓取该月份的所有收支明细
         rows = db.execute('''
-            SELECT id, date, type, group_name, category, amount, note, from_savings
+            SELECT id, date, type, group_name, category, amount, note,
+                   COALESCE(from_savings, 0) AS from_savings,
+                   COALESCE(tags, '') AS tags
             FROM transactions
             WHERE user_id = ? AND date BETWEEN ? AND ? AND deleted_at IS NULL
             ORDER BY date ASC, id ASC
@@ -470,6 +473,7 @@ def get_monthly_poster_data(
         total_income = 0.0
         total_expense = 0.0
         regular_expense = 0.0
+        from_savings_expense = 0.0
         savings_allocated = 0.0
         main_income = 0.0
         side_income = 0.0
@@ -499,7 +503,8 @@ def get_monthly_poster_data(
                     main_income += amt
             elif tx_type == 'expense':
                 total_expense += amt
-                if r['from_savings']:
+                if is_tx_from_savings(tx_type, r['tags'], r['from_savings']):
+                    from_savings_expense += amt
                     savings_allocated += amt
                 else:
                     regular_expense += amt
@@ -624,6 +629,7 @@ def get_monthly_poster_data(
             'total_income': round(total_income, 2),
             'total_expense': round(total_expense, 2),
             'regular_expense': round(regular_expense, 2),
+            'from_savings_expense': round(from_savings_expense, 2),
             'savings_allocated': round(savings_allocated, 2),
             'net_balance': net_balance,
             'savings_rate': savings_rate,
@@ -702,3 +708,343 @@ def get_monthly_poster_data(
     except Exception as e:
         logger.error("Error generating monthly poster data for user %s, month %s: %s", user_id, month_str, e, exc_info=True)
         return {'ok': False, 'message': f'Failed to generate poster data: {e}'}
+
+
+def _query_year_metrics(user_id: int, year_val: int, db: Any) -> Dict[str, Any]:
+    """聚合指定年份的基础收支指标（供年度同比 YoY 计算使用）。"""
+    start_d = f"{year_val:04d}-01-01"
+    end_d = f"{year_val:04d}-12-31"
+    rows = db.execute(
+        '''
+        SELECT amount, type, COALESCE(from_savings, 0) AS from_savings, COALESCE(tags, '') AS tags
+        FROM transactions
+        WHERE user_id = ? AND date BETWEEN ? AND ? AND deleted_at IS NULL
+        ''',
+        (user_id, start_d, end_d),
+    ).fetchall()
+
+    income = 0.0
+    expense = 0.0
+    from_savings_expense = 0.0
+    savings_in = 0.0
+
+    for r in rows:
+        amt = float(r['amount'] or 0.0)
+        t = (r['type'] or '').strip().lower()
+        if t == 'income':
+            income += amt
+        elif t == 'expense':
+            expense += amt
+            if is_tx_from_savings(t, r['tags'], r['from_savings']):
+                from_savings_expense += amt
+        elif t == 'savings':
+            savings_in += amt
+
+    net_savings = round(savings_in - from_savings_expense, 2)
+    net_balance = round(income - expense - net_savings, 2)
+    cash_surplus = round(income - expense, 2)
+    rate = round((cash_surplus / income * 100), 1) if income > 0 else 0.0
+
+    return {
+        'month': str(year_val),
+        'year': year_val,
+        'total_income': round(income, 2),
+        'total_expense': round(expense, 2),
+        'from_savings_expense': round(from_savings_expense, 2),
+        'savings': net_savings,
+        'net_balance': net_balance,
+        'cash_surplus': cash_surplus,
+        'savings_rate': rate,
+        'tx_count': len(rows),
+    }
+
+
+def build_yearly_report(
+    user_id: int,
+    year: Any,
+    db: Any,
+    lang: str = 'zh',
+) -> Dict[str, Any]:
+    """
+    Build a comprehensive yearly financial report with 12-month breakdown,
+    expense-from-savings accuracy via `is_tx_from_savings`, Top 5 categories,
+    YoY comparison, 50/30/20 diagnostic, and actionable recommendations.
+    """
+    if not db or not user_id:
+        return {'ok': False, 'message': 'Missing database connection or user ID'}
+
+    if lang not in ('zh', 'zh_TW', 'en', 'ms'):
+        lang = 'zh'
+
+    try:
+        year_str = str(year or '').strip()
+        year_val = int(year_str[:4]) if len(year_str) >= 4 else date.today().year
+        if year_val < 1970 or year_val > 2100:
+            year_val = date.today().year
+    except (ValueError, TypeError):
+        year_val = date.today().year
+
+    start_date = f"{year_val:04d}-01-01"
+    end_date = f"{year_val:04d}-12-31"
+
+    currency_symbol = 'RM'
+    try:
+        settings = get_user_settings(user_id, db=db)
+        currency_symbol = settings.get('currency_symbol', 'RM')
+    except Exception as exc:
+        logger.debug("Failed to get user currency settings for yearly report: %s", exc)
+
+    try:
+        rows = db.execute(
+            '''
+            SELECT id, date, type, group_name, category, amount, note,
+                   COALESCE(from_savings, 0) AS from_savings,
+                   COALESCE(tags, '') AS tags
+            FROM transactions
+            WHERE user_id = ? AND date BETWEEN ? AND ? AND deleted_at IS NULL
+            ORDER BY date ASC, id ASC
+            ''',
+            (user_id, start_date, end_date),
+        ).fetchall()
+
+        total_income = 0.0
+        total_expense = 0.0
+        regular_expense = 0.0
+        from_savings_expense = 0.0
+        savings_in = 0.0
+        main_income = 0.0
+        side_income = 0.0
+        needs_expense = 0.0
+        wants_expense = 0.0
+
+        category_expenses: Dict[str, float] = {}
+        monthly_map: Dict[str, Dict[str, float]] = {
+            f"{year_val:04d}-{m:02d}": {
+                'income': 0.0,
+                'expense': 0.0,
+                'regular_expense': 0.0,
+                'from_savings_expense': 0.0,
+                'savings_in': 0.0,
+                'tx_count': 0,
+            }
+            for m in range(1, 13)
+        }
+        max_expense = {'amount': 0.0, 'note': '', 'category': '', 'date': ''}
+        tx_count = len(rows)
+
+        for r in rows:
+            amt = float(r['amount'] or 0.0)
+            tx_type = (r['type'] or '').strip().lower()
+            tx_date = str(r['date'] or '')
+            month_key = tx_date[:7]
+            cat = r['category'] or '其他'
+            note = (r['note'] or '').strip()
+
+            bucket = monthly_map.get(month_key)
+            if bucket is not None:
+                bucket['tx_count'] += 1
+
+            if tx_type == 'income':
+                total_income += amt
+                if bucket is not None:
+                    bucket['income'] += amt
+                gn = r['group_name'] or 'main'
+                if gn == 'side':
+                    side_income += amt
+                else:
+                    main_income += amt
+            elif tx_type == 'expense':
+                total_expense += amt
+                if bucket is not None:
+                    bucket['expense'] += amt
+                if is_tx_from_savings(tx_type, r['tags'], r['from_savings']):
+                    from_savings_expense += amt
+                    if bucket is not None:
+                        bucket['from_savings_expense'] += amt
+                else:
+                    regular_expense += amt
+                    if bucket is not None:
+                        bucket['regular_expense'] += amt
+
+                category_expenses[cat] = category_expenses.get(cat, 0.0) + amt
+
+                c_lower = cat.lower()
+                if any(kw in c_lower for kw in NEEDS_KEYWORDS):
+                    needs_expense += amt
+                else:
+                    wants_expense += amt
+
+                if amt > max_expense['amount']:
+                    max_expense = {
+                        'amount': round(amt, 2),
+                        'note': note or cat,
+                        'category': cat,
+                        'date': tx_date,
+                    }
+            elif tx_type == 'savings':
+                savings_in += amt
+                if bucket is not None:
+                    bucket['savings_in'] += amt
+
+        if max_expense['category']:
+            raw_cat = max_expense['category']
+            max_expense['raw_category'] = raw_cat
+            max_expense['category'] = t_cat(raw_cat, default=raw_cat, lang=lang)
+            max_expense['category_display'] = max_expense['category']
+
+        net_savings = round(savings_in - from_savings_expense, 2)
+        net_balance = round(total_income - total_expense - net_savings, 2)
+        cash_surplus = round(total_income - total_expense, 2)
+        savings_rate = round((cash_surplus / total_income * 100), 1) if total_income > 0 else 0.0
+
+        monthly_breakdown: List[Dict[str, Any]] = []
+        active_months = 0
+        for m in range(1, 13):
+            mk = f"{year_val:04d}-{m:02d}"
+            b = monthly_map[mk]
+            if b['tx_count'] > 0:
+                active_months += 1
+            m_inc = round(b['income'], 2)
+            m_exp = round(b['expense'], 2)
+            m_reg = round(b['regular_expense'], 2)
+            m_fs = round(b['from_savings_expense'], 2)
+            m_sav = round(b['savings_in'] - b['from_savings_expense'], 2)
+            monthly_breakdown.append({
+                'month': mk,
+                'month_num': m,
+                'income': m_inc,
+                'expense': m_exp,
+                'regular_expense': m_reg,
+                'from_savings_expense': m_fs,
+                'savings': m_sav,
+                'net_balance': round(m_inc - m_exp - m_sav, 2),
+                'tx_count': int(b['tx_count']),
+            })
+
+        sorted_cats = sorted(category_expenses.items(), key=lambda x: x[1], reverse=True)
+        top_categories = []
+        for cname, camt in sorted_cats[:5]:
+            pct = round((camt / total_expense * 100), 1) if total_expense > 0 else 0.0
+            top_categories.append({
+                'name': t_cat(cname, default=cname, lang=lang),
+                'raw_name': cname,
+                'amount': round(camt, 2),
+                'percentage': pct,
+            })
+
+        empty_top_cat = (
+            '无支出' if lang == 'zh' else ('無支出' if lang == 'zh_TW' else ('Tiada Belanja' if lang == 'ms' else 'No Expenses'))
+        )
+        top_cat_name = top_categories[0]['name'] if top_categories else empty_top_cat
+
+        if total_income == 0 and total_expense == 0:
+            p_key = 'fresh_start'
+        elif savings_rate >= 50:
+            p_key = 'master_saver'
+        elif savings_rate >= 30:
+            p_key = 'wealth_builder'
+        elif savings_rate >= 10:
+            p_key = 'balanced'
+        elif cash_surplus >= 0:
+            p_key = 'break_even'
+        else:
+            p_key = 'explorer'
+
+        p_info = PERSONA_DATA[p_key]
+        p_lang_dict = p_info.get(lang, p_info['zh'])
+        commentary = p_lang_dict['commentary'].format(
+            rate=savings_rate,
+            deficit=f"{abs(cash_surplus):,.2f}",
+            curr=currency_symbol,
+        )
+
+        current_summary = {
+            'month': str(year_val),
+            'year': year_val,
+            'total_income': round(total_income, 2),
+            'total_expense': round(total_expense, 2),
+            'net_balance': net_balance,
+            'savings_rate': savings_rate,
+            'tx_count': tx_count,
+        }
+        prev_year_metrics = _query_year_metrics(user_id, year_val - 1, db)
+        yoy_comparison = _calculate_comparison(current_summary, prev_year_metrics)
+
+        divisor = max(active_months, 1)
+        metrics_dict = {
+            'total_income': round(total_income, 2),
+            'total_expense': round(total_expense, 2),
+            'regular_expense': round(regular_expense, 2),
+            'from_savings_expense': round(from_savings_expense, 2),
+            'savings_in': round(savings_in, 2),
+            'savings': net_savings,
+            'savings_allocated': round(savings_in, 2),
+            'net_balance': net_balance,
+            'cash_surplus': cash_surplus,
+            'savings_rate': savings_rate,
+            'tx_count': tx_count,
+            'active_months': active_months,
+            'avg_monthly_income': round(total_income / divisor, 2),
+            'avg_monthly_expense': round(total_expense / divisor, 2),
+            'needs_expense': round(needs_expense, 2),
+            'wants_expense': round(wants_expense, 2),
+            'max_expense': max_expense['amount'],
+        }
+
+        budget_diagnostic = _generate_budget_diagnostic(
+            total_income=total_income,
+            total_expense=total_expense,
+            needs_expense=needs_expense,
+            wants_expense=wants_expense,
+            net_balance=cash_surplus,
+            savings_rate=savings_rate,
+            lang=lang,
+        )
+        savings_strategies = _generate_savings_strategies(
+            metrics=metrics_dict,
+            top_categories=top_categories,
+            currency_symbol=currency_symbol,
+            lang=lang,
+        )
+
+        display_title = (
+            f"{year_val} Annual Financial Report" if lang == 'en'
+            else f"Laporan Kewangan Tahunan {year_val}" if lang == 'ms'
+            else f"{year_val} 年度財務報告" if lang == 'zh_TW'
+            else f"{year_val} 年度财务报告"
+        )
+
+        return {
+            'ok': True,
+            'mode': 'year',
+            'period': str(year_val),
+            'year': year_val,
+            'display_title': display_title,
+            'currency_symbol': currency_symbol,
+            'lang': lang,
+            'quote': QUOTES.get(lang, QUOTES['zh']),
+            'metrics': metrics_dict,
+            'income_breakdown': {
+                'main': round(main_income, 2),
+                'side': round(side_income, 2),
+                'side_ratio': round((side_income / total_income * 100), 1) if total_income > 0 else 0.0,
+            },
+            'monthly_breakdown': monthly_breakdown,
+            'top_categories': top_categories,
+            'top_category': top_cat_name,
+            'max_expense': max_expense,
+            'persona': {
+                'key': p_key,
+                'title': p_lang_dict['title'],
+                'badge': p_info['badge'],
+                'commentary': commentary,
+            },
+            'comparison': {
+                'yoy': yoy_comparison,
+            },
+            'budget_diagnostic': budget_diagnostic,
+            'savings_strategies': savings_strategies,
+        }
+    except Exception as exc:
+        logger.error("Error generating yearly report for user %s, year %s: %s", user_id, year_val, exc, exc_info=True)
+        return {'ok': False, 'message': f'Failed to generate yearly report: {exc}'}

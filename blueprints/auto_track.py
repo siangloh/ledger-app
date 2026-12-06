@@ -44,7 +44,9 @@ from services.native_api_service import (
     restore_native_recycle_bin,
     permanent_delete_native_recycle_bin,
     empty_native_recycle_bin,
-    undo_native_operation
+    undo_native_operation,
+    find_transaction_by_client_tx_id,
+    get_sync_status
 )
 from services.reconciliation_service import (
     get_account_reconciliation_details,
@@ -979,29 +981,52 @@ def api_sync_transactions():
 
     synced_ids = []
     failed_items = []
+    deduplicated_count = 0
+    server_ids = {}
     for item in txs:
         local_id = item.get('local_id') or item.get('id')
+        client_tx_id = (item.get('client_tx_id') or '').strip()
         try:
+            # 优先基于 client_tx_id 执行严格幂等防重（断网重试直接命中已有记录，绝不重复入库）
+            if client_tx_id:
+                existing_by_cid = find_transaction_by_client_tx_id(
+                    user_id=user_id,
+                    client_tx_id=client_tx_id,
+                    db=db,
+                )
+                if existing_by_cid is not None:
+                    deduplicated_count += 1
+                    server_ids[client_tx_id] = existing_by_cid
+                    if local_id is not None:
+                        synced_ids.append(local_id)
+                    continue
+
             amt = float(item.get('amount') or 0.0)
             t_date = item.get('date') or date.today().isoformat()
             t_type = item.get('type') or 'expense'
             t_note = (item.get('note') or '离线录入').strip()
 
-            # 离线同步防重检查：如果同用户、同日期、同类型、同金额、同备注的交易已存在，跳过插入
-            existing = db.execute('''
-                SELECT id FROM transactions
-                WHERE user_id = ? AND date = ? AND (type = ? OR (type IN ('expense', 'income') AND ? = 'transfer')) AND abs(amount - ?) < 0.005 AND note = ? AND deleted_at IS NULL
-                LIMIT 1
-            ''', (str(user_id), t_date, t_type, t_type, amt, t_note)).fetchone()
+            # 离线同步兜底防重检查：未提供 client_tx_id 时按同日期/同类型/同金额/同备注去重
+            if not client_tx_id:
+                existing = db.execute('''
+                    SELECT id FROM transactions
+                    WHERE user_id = ? AND date = ? AND (type = ? OR (type IN ('expense', 'income') AND ? = 'transfer')) AND abs(amount - ?) < 0.005 AND note = ? AND deleted_at IS NULL
+                    LIMIT 1
+                ''', (str(user_id), t_date, t_type, t_type, amt, t_note)).fetchone()
 
-            if existing:
-                if local_id is not None:
-                    synced_ids.append(local_id)
-                continue
+                if existing:
+                    deduplicated_count += 1
+                    if local_id is not None:
+                        synced_ids.append(local_id)
+                    continue
 
             # 复用核心业务服务以完整支持 account_id, to_account_id (双端配对转账), tags, 储蓄等完整语义
             res = add_native_transaction(user_id=user_id, data=item, db=db)
             if res.get('ok'):
+                if res.get('deduplicated'):
+                    deduplicated_count += 1
+                if client_tx_id and res.get('id') is not None:
+                    server_ids[client_tx_id] = res['id']
                 if local_id is not None:
                     synced_ids.append(local_id)
             else:
@@ -1016,8 +1041,11 @@ def api_sync_transactions():
                 fallback_item.pop('account_id', None)
                 fallback_item.pop('to_account_id', None)
                 fallback_res = add_native_transaction(user_id=user_id, data=fallback_item, db=db)
-                if fallback_res.get('ok') and local_id is not None:
-                    synced_ids.append(local_id)
+                if fallback_res.get('ok'):
+                    if client_tx_id and fallback_res.get('id') is not None:
+                        server_ids[client_tx_id] = fallback_res['id']
+                    if local_id is not None:
+                        synced_ids.append(local_id)
                 elif local_id is not None:
                     failed_items.append({'local_id': local_id, 'reason': res.get('message') or '记账校验失败'})
         except Exception as e:
@@ -1030,13 +1058,27 @@ def api_sync_transactions():
         bump_data_version('sync', {
             'count': len(synced_ids),
             'user_id': user_id
-        })
+        }, user_id=user_id, db=db)
     return jsonify({
         'ok': True,
         'synced_count': len(synced_ids),
         'synced_ids': synced_ids,
+        'deduplicated_count': deduplicated_count,
+        'server_ids': server_ids,
         'failed_items': failed_items
     })
+
+
+@auto_track_bp.route('/api/sync/status', methods=['GET'], endpoint='api_sync_status')
+@csrf.exempt
+def api_sync_status():
+    """Return cross-device sync status (supports both Web session and mobile API key)."""
+    db = get_db()
+    user_id, err = _resolve_native_user(db)
+    if err:
+        return jsonify({'ok': False, 'message': err[0]}), err[1]
+    res = get_sync_status(user_id=user_id, db=db)
+    return jsonify(res), 200 if res.get('ok') else 400
 
 
 @auto_track_bp.route('/download/apk', endpoint='download_apk')

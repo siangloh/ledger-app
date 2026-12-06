@@ -1,0 +1,360 @@
+import sqlite3
+from datetime import datetime
+
+from core.db import get_db
+from services.poster_service import build_yearly_report
+from services.savings_service import (
+    FROM_SAVINGS_TAG,
+    adjust_savings_goal,
+    create_savings_goal,
+    delete_savings_goal,
+    ensure_savings_goals_table,
+    list_savings_goals,
+    update_savings_goal,
+)
+
+
+def _open_db(flask_app):
+    conn = sqlite3.connect(flask_app.DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+# ---------------------------------------------------------------------------
+# 1. Savings Goals Service & API Tests
+# ---------------------------------------------------------------------------
+
+def test_savings_goals_service_crud_and_clamping(flask_app, admin_user_id):
+    db = _open_db(flask_app)
+    try:
+        ensure_savings_goals_table(db)
+        created = create_savings_goal(
+            admin_user_id, "日本旅行基金", 5000.0, 500.0, "✈️", "2027-06-01", db
+        )
+        assert created["id"] is not None
+        assert created["name"] == "日本旅行基金"
+        assert created["target_amount"] == 5000.0
+        assert created["current_amount"] == 500.0
+        assert created["emoji"] == "✈️"
+        assert created["deadline"] == "2027-06-01"
+        assert created["progress_pct"] == 10.0
+        assert created["is_completed"] is False
+
+        listed = list_savings_goals(admin_user_id, db)
+        assert any(g["id"] == created["id"] for g in listed)
+
+        updated = update_savings_goal(
+            admin_user_id, created["id"], "东京自由行", 4000.0, 1000.0, "🗼", "2027-07-01", db
+        )
+        assert updated is not None
+        assert updated["name"] == "东京自由行"
+        assert updated["target_amount"] == 4000.0
+        assert updated["current_amount"] == 1000.0
+        assert updated["progress_pct"] == 25.0
+
+        deposited = adjust_savings_goal(admin_user_id, created["id"], 500.0, db)
+        assert deposited["current_amount"] == 1500.0
+        assert deposited["applied_delta"] == 500.0
+
+        # Withdraw more than current balance -> must clamp at 0.0
+        clamped = adjust_savings_goal(admin_user_id, created["id"], -9999.0, db)
+        assert clamped["current_amount"] == 0.0
+        assert clamped["applied_delta"] == -1500.0
+
+        assert delete_savings_goal(admin_user_id, created["id"], db) is True
+        assert delete_savings_goal(admin_user_id, created["id"], db) is False
+    finally:
+        db.close()
+
+
+def test_savings_goals_api_crud_and_record_tx(client, logged_in_client, flask_app, admin_user_id):
+    # Unauthenticated check on fresh client
+    anon = flask_app.app.test_client()
+    assert anon.get("/api/savings-goals").status_code in (302, 401)
+
+    # Create
+    r_create = logged_in_client.post(
+        "/api/savings-goals",
+        json={
+            "name": "应急储备金",
+            "target_amount": 10000,
+            "current_amount": 1000,
+            "emoji": "🛡️",
+            "deadline": "2027-12-31",
+        },
+    )
+    assert r_create.status_code == 201
+    goal = r_create.get_json()["goal"]
+    goal_id = goal["id"]
+    assert goal["current_amount"] == 1000.0
+
+    # List
+    r_list = logged_in_client.get("/api/savings-goals")
+    assert r_list.status_code == 200
+    list_data = r_list.get_json()
+    assert list_data["ok"] is True
+    assert any(g["id"] == goal_id for g in list_data["goals"])
+
+    # Update
+    r_put = logged_in_client.put(
+        f"/api/savings-goals/{goal_id}",
+        json={"name": "家庭应急储备金", "target_amount": 12000},
+    )
+    assert r_put.status_code == 200
+    assert r_put.get_json()["goal"]["name"] == "家庭应急储备金"
+
+    # Deposit with record_tx=True -> creates a `savings` transaction
+    r_dep = logged_in_client.post(
+        f"/api/savings-goals/{goal_id}/adjust",
+        json={"delta": 600.0, "record_tx": True, "date": "2026-11-10", "note": "发薪定存"},
+    )
+    assert r_dep.status_code == 200
+    dep_data = r_dep.get_json()
+    assert dep_data["goal"]["current_amount"] == 1600.0
+    dep_tx_id = dep_data["transaction_id"]
+    assert dep_tx_id is not None
+
+    # Withdraw with record_tx=True -> creates an `expense` transaction with `动用储蓄` tag
+    r_wdr = logged_in_client.post(
+        f"/api/savings-goals/{goal_id}/adjust",
+        json={"delta": -250.0, "record_tx": True, "date": "2026-11-12", "note": "临时急用"},
+    )
+    assert r_wdr.status_code == 200
+    wdr_data = r_wdr.get_json()
+    assert wdr_data["goal"]["current_amount"] == 1350.0
+    wdr_tx_id = wdr_data["transaction_id"]
+    assert wdr_tx_id is not None
+
+    db = _open_db(flask_app)
+    try:
+        dep_row = db.execute("SELECT type, amount, note FROM transactions WHERE id = ?", (dep_tx_id,)).fetchone()
+        assert dep_row["type"] == "savings"
+        assert dep_row["amount"] == 600.0
+
+        wdr_row = db.execute(
+            "SELECT type, amount, tags, from_savings FROM transactions WHERE id = ?", (wdr_tx_id,)
+        ).fetchone()
+        assert wdr_row["type"] == "expense"
+        assert wdr_row["amount"] == 250.0
+        assert wdr_row["from_savings"] == 1
+        assert FROM_SAVINGS_TAG in (wdr_row["tags"] or "")
+    finally:
+        db.execute("DELETE FROM transactions WHERE id IN (?, ?)", (dep_tx_id, wdr_tx_id))
+        db.commit()
+        db.close()
+
+    # Delete
+    r_del = logged_in_client.delete(f"/api/savings-goals/{goal_id}")
+    assert r_del.status_code == 200
+    assert r_del.get_json()["ok"] is True
+
+
+# ---------------------------------------------------------------------------
+# 2. Monthly & Yearly Financial Report + Print View Tests
+# ---------------------------------------------------------------------------
+
+def test_yearly_report_and_report_endpoints(logged_in_client, flask_app, admin_user_id):
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    test_year = 2029
+    prev_year = 2028
+
+    with flask_app.app.app_context():
+        db = get_db()
+        # Previous year baseline for YoY comparison
+        db.execute(
+            """
+            INSERT INTO transactions (user_id, date, type, group_name, category, amount, note, from_savings, tags, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (admin_user_id, f"{prev_year}-03-10", "income", "main", "工资", 8000.0, "上年薪水", 0, "", now_str),
+        )
+        db.execute(
+            """
+            INSERT INTO transactions (user_id, date, type, group_name, category, amount, note, from_savings, tags, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (admin_user_id, f"{prev_year}-03-15", "expense", None, "餐饮", 2000.0, "上年餐饮", 0, "", now_str),
+        )
+
+        # Target year data: income, regular expense, savings deposit, and expense from savings via tag
+        tx_rows = [
+            (admin_user_id, f"{test_year}-01-05", "income", "main", "工资", 10000.0, "1月工资", 0, "", now_str),
+            (admin_user_id, f"{test_year}-01-12", "expense", None, "餐饮", 1200.0, "日常餐饮", 0, "", now_str),
+            (admin_user_id, f"{test_year}-02-01", "savings", None, "定期存款", 2000.0, "年度定存", 0, "", now_str),
+            (admin_user_id, f"{test_year}-06-20", "expense", None, "旅行", 800.0, "机票酒店", 0, FROM_SAVINGS_TAG, now_str),
+            (admin_user_id, f"{test_year}-08-08", "expense", None, "房租", 1500.0, "房租", 0, "", now_str),
+        ]
+        db.executemany(
+            """
+            INSERT INTO transactions (user_id, date, type, group_name, category, amount, note, from_savings, tags, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            tx_rows,
+        )
+        db.commit()
+
+        try:
+            yearly = build_yearly_report(user_id=admin_user_id, year=test_year, db=db, lang="zh")
+            assert yearly["ok"] is True
+            assert yearly["mode"] == "year"
+            assert yearly["year"] == test_year
+            m = yearly["metrics"]
+            assert m["total_income"] == 10000.0
+            assert m["total_expense"] == 3500.0
+            assert m["regular_expense"] == 2700.0
+            assert m["from_savings_expense"] == 800.0
+            assert m["savings_in"] == 2000.0
+            # net savings = 2000 - 800 = 1200; net_balance = 10000 - 3500 - 1200 = 5300 (no double penalty!)
+            assert m["savings"] == 1200.0
+            assert m["net_balance"] == 5300.0
+            assert m["savings_rate"] == 65.0
+            assert len(yearly["monthly_breakdown"]) == 12
+            assert yearly["top_categories"][0]["raw_name"] == "房租"
+            assert yearly["comparison"]["yoy"]["has_data"] is True
+            assert yearly["comparison"]["yoy"]["income_diff"] == 2000.0
+
+            # API endpoint (year & month)
+            r_year = logged_in_client.get(f"/api/report?mode=year&period={test_year}")
+            assert r_year.status_code == 200
+            y_json = r_year.get_json()
+            assert y_json["ok"] is True
+            assert y_json["mode"] == "year"
+            assert y_json["metrics"]["from_savings_expense"] == 800.0
+
+            r_month = logged_in_client.get(f"/api/report?mode=month&period={test_year}-06")
+            assert r_month.status_code == 200
+            m_json = r_month.get_json()
+            assert m_json["ok"] is True
+            assert m_json["mode"] == "month"
+            assert m_json["metrics"]["from_savings_expense"] == 800.0
+
+            # Printable HTML view
+            r_html = logged_in_client.get(f"/report?mode=year&period={test_year}")
+            assert r_html.status_code == 200
+            html = r_html.get_data(as_text=True)
+            assert "@media print" in html
+            assert "window.print()" in html
+            assert f"{test_year}" in html
+        finally:
+            db.execute(
+                "DELETE FROM transactions WHERE user_id = ? AND (date LIKE ? OR date LIKE ?)",
+                (admin_user_id, f"{test_year}-%", f"{prev_year}-%"),
+            )
+            db.commit()
+
+
+# ---------------------------------------------------------------------------
+# 3. Cross-Device Sync Status & Idempotent Deduplication Tests
+# ---------------------------------------------------------------------------
+
+def test_sync_status_session_and_api_key(logged_in_client, flask_app):
+    # Unauthenticated rejected
+    anon = flask_app.app.test_client()
+    r_unauth = anon.get("/api/sync/status")
+    assert r_unauth.status_code == 401
+
+    # Authenticated via Web session
+    r_sess = logged_in_client.get("/api/sync/status")
+    assert r_sess.status_code == 200
+    s_data = r_sess.get_json()
+    assert s_data["ok"] is True
+    for key in ("data_version", "transaction_count", "account_count", "server_time", "last_updated"):
+        assert key in s_data
+
+    # Authenticated via API Key
+    r_key = anon.get("/api/sync/status", headers={"X-API-KEY": "test-auto-track-key"})
+    assert r_key.status_code == 200
+    k_data = r_key.get_json()
+    assert k_data["ok"] is True
+    assert isinstance(k_data["transaction_count"], int)
+    assert isinstance(k_data["account_count"], int)
+
+
+def test_mobile_push_and_batch_sync_client_tx_id_idempotency(flask_app, admin_user_id):
+    client = flask_app.app.test_client()
+    headers = {"X-API-KEY": "test-auto-track-key", "Content-Type": "application/json"}
+
+    # 1. Single push via /api/native/transactions with client_tx_id
+    p1 = {
+        "client_tx_id": "mobile-retry-1",
+        "date": "2026-12-01",
+        "type": "expense",
+        "category": "餐饮",
+        "amount": 22.50,
+        "note": "海南鸡饭",
+    }
+    r1 = client.post("/api/native/transactions", json=p1, headers=headers)
+    assert r1.status_code == 200
+    d1 = r1.get_json()
+    assert d1["ok"] is True
+    tx_id_1 = d1["id"]
+
+    # Exact retry -> returns same ID without inserting duplicate
+    r1_retry = client.post("/api/native/transactions", json=p1, headers=headers)
+    assert r1_retry.status_code == 200
+    d1_retry = r1_retry.get_json()
+    assert d1_retry["ok"] is True
+    assert d1_retry["id"] == tx_id_1
+    assert d1_retry.get("deduplicated") is True
+
+    # Prefix-similar client_tx_id ("mobile-retry-10") must NOT collide with "mobile-retry-1"
+    p10 = dict(p1, client_tx_id="mobile-retry-10", note="海南鸡饭加蛋", amount=25.00)
+    r10 = client.post("/api/native/transactions", json=p10, headers=headers)
+    assert r10.status_code == 200
+    tx_id_10 = r10.get_json()["id"]
+    assert tx_id_10 != tx_id_1
+
+    # 2. Batch sync via /api/transactions/sync with client_tx_id retry
+    batch_payload = {
+        "username": "admin",
+        "transactions": [
+            {
+                "local_id": 501,
+                "client_tx_id": "batch-cid-alpha",
+                "date": "2026-12-02",
+                "type": "expense",
+                "category": "交通",
+                "amount": 18.00,
+                "note": "Grab 打车",
+            }
+        ],
+    }
+    rb1 = client.post("/api/transactions/sync", json=batch_payload, headers=headers)
+    assert rb1.status_code == 200
+    db1 = rb1.get_json()
+    assert db1["ok"] is True
+    assert 501 in db1["synced_ids"]
+    first_server_id = db1["server_ids"]["batch-cid-alpha"]
+
+    # Retry batch sync (even if note differs slightly, client_tx_id guarantees idempotency)
+    batch_retry = {
+        "username": "admin",
+        "transactions": [
+            {
+                "local_id": 501,
+                "client_tx_id": "batch-cid-alpha",
+                "date": "2026-12-02",
+                "type": "expense",
+                "category": "交通",
+                "amount": 18.00,
+                "note": "Grab 打车（重试）",
+            }
+        ],
+    }
+    rb2 = client.post("/api/transactions/sync", json=batch_retry, headers=headers)
+    assert rb2.status_code == 200
+    db2 = rb2.get_json()
+    assert db2["ok"] is True
+    assert db2["deduplicated_count"] == 1
+    assert db2["server_ids"]["batch-cid-alpha"] == first_server_id
+
+    db = _open_db(flask_app)
+    try:
+        cnt = db.execute(
+            "SELECT COUNT(*) FROM transactions WHERE tags LIKE '%client_id:batch-cid-alpha%'"
+        ).fetchone()[0]
+        assert cnt == 1
+    finally:
+        db.execute("DELETE FROM transactions WHERE id IN (?, ?, ?)", (tx_id_1, tx_id_10, first_server_id))
+        db.commit()
+        db.close()

@@ -1,11 +1,15 @@
 package com.siangloh.ledger.ui.compose
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import android.util.Log
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -39,6 +43,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.siangloh.ledger.R
 import com.siangloh.ledger.NetworkHelper
 import com.siangloh.ledger.data.*
+import com.siangloh.ledger.sync.SyncStatusHelper
 import com.siangloh.ledger.sync.SyncWorker
 import com.siangloh.ledger.ui.AppSelectionActivity
 import com.siangloh.ledger.ui.NotificationLogActivity
@@ -84,6 +89,8 @@ fun MoreToolsScreen(
     var userCategories by remember { mutableStateOf<List<String>>(emptyList()) }
     var userIncomeCategories by remember { mutableStateOf<List<String>>(emptyList()) }
     var isSyncing by remember { mutableStateOf(false) }
+    var syncStatus by remember { mutableStateOf(SyncStatusHelper.getStatus(context)) }
+    var savingsGoalCount by remember { mutableStateOf(AndroidSavingsGoalStore.getGoals(context).size) }
 
     // Settings & Permissions states
     var isListeningEnabled by remember {
@@ -106,6 +113,8 @@ fun MoreToolsScreen(
 
 
     fun refreshAll() {
+        syncStatus = SyncStatusHelper.getStatus(context)
+        savingsGoalCount = AndroidSavingsGoalStore.getGoals(context).size
         if (toolsSummary == null) isLoading = true
         isPendingLoading = true
         toolsError = null
@@ -208,6 +217,28 @@ fun MoreToolsScreen(
         refreshAll()
     }
 
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                syncStatus = SyncStatusHelper.getStatus(context)
+                isSyncing = false
+            }
+        }
+        val filter = IntentFilter("com.siangloh.ledger.SYNC_COMPLETED")
+        try {
+            ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        } catch (e: Exception) {
+            Log.w("MoreToolsScreen", "Failed to register SYNC_COMPLETED receiver: ${e.message}", e)
+        }
+        onDispose {
+            try {
+                context.unregisterReceiver(receiver)
+            } catch (e: Exception) {
+                Log.d("MoreToolsScreen", "SYNC_COMPLETED receiver already unregistered: ${e.message}")
+            }
+        }
+    }
+
     BackHandler(enabled = activeSubPage != null) {
         activeSubPage = null
         refreshAll()
@@ -288,6 +319,22 @@ fun MoreToolsScreen(
                     }
                 )
             }
+            "savings_goals" -> {
+                SavingsGoalsScreen(
+                    onBack = {
+                        activeSubPage = null
+                        refreshAll()
+                    }
+                )
+            }
+            "financial_report" -> {
+                FinancialReportScreen(
+                    onBack = {
+                        activeSubPage = null
+                        refreshAll()
+                    }
+                )
+            }
             else -> {
                 Scaffold(
                     topBar = {
@@ -317,20 +364,50 @@ fun MoreToolsScreen(
                         )
                     }
 
-                    IconButton(
-                        onClick = {
-                            isSyncing = true
-                            SyncWorker.enqueueSync(context)
-                            Toast.makeText(context, context.getString(R.string.tools_sync_triggered), Toast.LENGTH_SHORT).show()
-                            refreshAll()
-                            isSyncing = false
-                        }
+                    val syncLabel = if (isSyncing) {
+                        stringResource(R.string.sync_status_syncing)
+                    } else {
+                        SyncStatusHelper.formatStatusLabel(context, syncStatus)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (!syncStatus.lastSyncSuccess && syncStatus.lastSyncTimestamp > 0L) Amber50 else Teal50,
+                        border = BorderStroke(
+                            1.dp,
+                            if (!syncStatus.lastSyncSuccess && syncStatus.lastSyncTimestamp > 0L) Amber200 else Teal100
+                        ),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable {
+                                isSyncing = true
+                                SyncWorker.enqueueSync(context)
+                                Toast.makeText(context, context.getString(R.string.tools_sync_triggered), Toast.LENGTH_SHORT).show()
+                                refreshAll()
+                            }
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Sync,
-                            contentDescription = stringResource(R.string.tools_sync_action),
-                            tint = PrimaryBlue
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (syncStatus.lastSyncTimestamp > 0L && syncStatus.lastSyncSuccess && !isSyncing) {
+                                    Icons.Rounded.CloudDone
+                                } else {
+                                    Icons.Default.Sync
+                                },
+                                contentDescription = stringResource(R.string.tools_sync_action),
+                                tint = if (!syncStatus.lastSyncSuccess && syncStatus.lastSyncTimestamp > 0L) WarningAmber else PrimaryTeal,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = syncLabel,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (!syncStatus.lastSyncSuccess && syncStatus.lastSyncTimestamp > 0L) WarningAmber else PrimaryTeal,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
@@ -420,6 +497,25 @@ fun MoreToolsScreen(
                             subtitle = "$instCount ${stringResource(R.string.common_items_unit)}",
                             modifier = Modifier.weight(1f),
                             onClick = { activeSubPage = "installment" }
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        FinanceBentoTile(
+                            icon = Icons.Rounded.Flag,
+                            title = stringResource(R.string.savings_goals_title),
+                            subtitle = stringResource(R.string.savings_goals_count_short_fmt, savingsGoalCount),
+                            modifier = Modifier.weight(1f),
+                            onClick = { activeSubPage = "savings_goals" }
+                        )
+                        FinanceBentoTile(
+                            icon = Icons.Rounded.Assessment,
+                            title = stringResource(R.string.report_card_title),
+                            subtitle = stringResource(R.string.report_card_subtitle),
+                            modifier = Modifier.weight(1f),
+                            onClick = { activeSubPage = "financial_report" }
                         )
                     }
                 }

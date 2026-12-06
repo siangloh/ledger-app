@@ -24,6 +24,9 @@
       <a href="{{ url_for('index', month=next_month) }}" class="month-nav-arrow" hx-get="{{ url_for('index', month=next_month) }}" hx-target="#mainContainer" hx-swap="innerHTML show:window:top" hx-push-url="true">{{ t('dashboard.next_month') }} &rarr;</a>
     </div>
     <div class="month-nav-actions">
+      <a href="{{ url_for('analytics.financial_report_page', mode='month', period=month) }}" class="btn-poster-pill" style="text-decoration:none;" title="查看月度/年度财务报告与打印导出">
+        <span>📊 财务报告</span>
+      </a>
       <button type="button" class="btn-poster-pill" onclick="openMonthlyPosterModal('{{ month }}')" title="{{ t('poster.btn_title') }}">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="poster-icon"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
         <span>{{ t('poster.generate_btn') }}</span>
@@ -38,6 +41,20 @@
   <div id="dashboardBudgetWrap">
     {% include 'partials/dashboard_budget.html' %}
   </div>
+
+  <!-- 专项储蓄目标罐 -->
+  <section class="panel" id="savingsGoalsPanel" style="margin-bottom: 16px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <h3 style="margin:0;">🎯 专项储蓄目标</h3>
+        <span id="savingsGoalsSummaryPill" style="font-size:12.5px; color:var(--text-muted,#64748b);"></span>
+      </div>
+      <button type="button" class="btn-primary btn-sm" onclick="openSavingsGoalModal()">+ 新建目标</button>
+    </div>
+    <div id="savingsGoalsGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:12px;">
+      <div style="font-size:13px; color:var(--text-muted,#64748b);">正在加载储蓄目标...</div>
+    </div>
+  </section>
 
   {% include 'partials/cashflow_summary.html' %}
 
@@ -259,6 +276,78 @@
   </div>
 </div>
 
+<!-- 新建/编辑储蓄目标弹窗 -->
+<div id="savingsGoalModal" class="modal-overlay" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:1200; align-items:center; justify-content:center; padding:16px;">
+  <div class="modal-content" style="background:var(--card-bg,#ffffff); color:var(--text-main,#0f172a); border-radius:16px; padding:22px; width:100%; max-width:420px; box-shadow:0 20px 50px rgba(0,0,0,0.2);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h3 id="savingsGoalModalTitle" style="margin:0; font-size:17px;">新建储蓄目标</h3>
+      <button type="button" onclick="closeModal('savingsGoalModal')" style="border:none; background:transparent; font-size:20px; cursor:pointer; color:var(--text-muted,#64748b);">&times;</button>
+    </div>
+    <form id="savingsGoalForm" onsubmit="submitSavingsGoalForm(event)">
+      <input type="hidden" id="sgGoalId" value="">
+      <div style="display:flex; gap:10px; margin-bottom:12px;">
+        <label style="width:76px; font-size:13px;">图标
+          <input type="text" id="sgEmoji" value="🎯" maxlength="8" style="width:100%; margin-top:4px; text-align:center;">
+        </label>
+        <label style="flex:1; font-size:13px;">目标名称
+          <input type="text" id="sgName" placeholder="例如：应急基金、旅行计划" required style="width:100%; margin-top:4px;">
+        </label>
+      </div>
+      <div style="display:flex; gap:10px; margin-bottom:12px;">
+        <label style="flex:1; font-size:13px;">目标金额
+          <input type="number" id="sgTargetAmount" step="0.01" min="0.01" required placeholder="0.00" style="width:100%; margin-top:4px;">
+        </label>
+        <label style="flex:1; font-size:13px;">当前已存
+          <input type="number" id="sgCurrentAmount" step="0.01" min="0" value="0" placeholder="0.00" style="width:100%; margin-top:4px;">
+        </label>
+      </div>
+      <div style="margin-bottom:16px;">
+        <label style="display:block; font-size:13px;">目标日期（选填）
+          <input type="date" id="sgDeadline" style="width:100%; margin-top:4px;">
+        </label>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn-secondary btn-sm" onclick="closeModal('savingsGoalModal')">取消</button>
+        <button type="submit" class="btn-primary btn-sm">保存目标</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 存入/支取储蓄目标弹窗 -->
+<div id="savingsGoalAdjustModal" class="modal-overlay" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:1200; align-items:center; justify-content:center; padding:16px;">
+  <div class="modal-content" style="background:var(--card-bg,#ffffff); color:var(--text-main,#0f172a); border-radius:16px; padding:22px; width:100%; max-width:400px; box-shadow:0 20px 50px rgba(0,0,0,0.2);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h3 id="sgAdjustTitle" style="margin:0; font-size:17px;">存入储蓄目标</h3>
+      <button type="button" onclick="closeModal('savingsGoalAdjustModal')" style="border:none; background:transparent; font-size:20px; cursor:pointer; color:var(--text-muted,#64748b);">&times;</button>
+    </div>
+    <form id="savingsGoalAdjustForm" onsubmit="submitSavingsGoalAdjustForm(event)">
+      <input type="hidden" id="sgAdjustGoalId" value="">
+      <input type="hidden" id="sgAdjustDirection" value="deposit">
+      <div style="margin-bottom:12px;">
+        <label style="display:block; font-size:13px;">金额
+          <input type="number" id="sgAdjustAmount" step="0.01" min="0.01" required placeholder="0.00" style="width:100%; margin-top:4px;">
+        </label>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label style="display:block; font-size:13px;">备注（选填）
+          <input type="text" id="sgAdjustNote" placeholder="例如：本月发薪定存" style="width:100%; margin-top:4px;">
+        </label>
+      </div>
+      <div style="margin-bottom:16px;">
+        <label style="display:inline-flex; align-items:center; gap:6px; font-size:13px; cursor:pointer; user-select:none;">
+          <input type="checkbox" id="sgAdjustRecordTx" checked>
+          <span>同步记入账本收支明细</span>
+        </label>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn-secondary btn-sm" onclick="closeModal('savingsGoalAdjustModal')">取消</button>
+        <button type="submit" class="btn-primary btn-sm" id="sgAdjustSubmitBtn">确认</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <script>
 window.CATEGORY_DATA = {
   expense: {{ expense_categories | default([]) | tojson }},
@@ -282,6 +371,9 @@ if (typeof onTypeChange === 'function') {
 }
 if (typeof renderDonutCharts === 'function') {
   renderDonutCharts();
+}
+if (typeof loadSavingsGoals === 'function') {
+  loadSavingsGoals();
 }
 </script>
 {% endblock %}

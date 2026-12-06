@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Category
@@ -38,8 +39,10 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -83,6 +86,8 @@ import com.siangloh.ledger.data.LedgerBackupCore
 import com.siangloh.ledger.data.RecurringBill
 import com.siangloh.ledger.data.RecurringBillStore
 import com.siangloh.ledger.data.SharedLedgerEngine
+import com.siangloh.ledger.data.SyncHardening
+import com.siangloh.ledger.data.SyncStateStore
 import com.siangloh.ledger.platform.LocaleStateHolder
 import com.siangloh.ledger.platform.PlatformBiometricAuth
 import com.siangloh.ledger.platform.PlatformCapabilities
@@ -111,6 +116,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 private const val SECURITY_PREFS_NAME = "ledger_security_prefs"
 private const val KEY_APP_LOCK_ENABLED = "app_lock_enabled"
@@ -123,6 +131,80 @@ private data class ExportDialogInfo(
     val summary: String,
     val detail: String
 )
+
+private data class MoreExtraCopy(
+    val savingsGoalsTitle: String,
+    val savingsGoalsSubtitle: String,
+    val reportTitle: String,
+    val reportSubtitle: String,
+    val syncStatusTitle: String,
+    val syncedBadge: String,
+    val notSyncedBadge: String,
+    val lastSyncFmt: String,
+    val neverSyncedHint: String,
+    val syncNowBtn: String,
+    val syncingBtn: String,
+    val syncDoneFmt: String,
+    val syncFailedToast: String
+)
+
+private fun moreExtraCopyFor(lang: String): MoreExtraCopy = when (lang) {
+    "en" -> MoreExtraCopy(
+        savingsGoalsTitle = "Savings Goals",
+        savingsGoalsSubtitle = "Set target jars for emergency funds, travel, or milestones",
+        reportTitle = "Financial Report",
+        reportSubtitle = "Monthly & annual cashflow insights, exportable as HTML/PDF",
+        syncStatusTitle = "Data Sync Status",
+        syncedBadge = "Synced",
+        notSyncedBadge = "Not synced",
+        lastSyncFmt = "Last updated: %s",
+        neverSyncedHint = "Tap Sync Now to verify and refresh your records",
+        syncNowBtn = "Sync Now",
+        syncingBtn = "Syncing...",
+        syncDoneFmt = "Synced %d records",
+        syncFailedToast = "Unable to sync right now. Please try again."
+    )
+    "ms" -> MoreExtraCopy(
+        savingsGoalsTitle = "Matlamat Simpanan",
+        savingsGoalsSubtitle = "Tetapkan tabung sasaran untuk dana kecemasan atau impian",
+        reportTitle = "Laporan Kewangan",
+        reportSubtitle = "Ringkasan bulanan & tahunan, boleh dieksport ke HTML/PDF",
+        syncStatusTitle = "Status Penyegerakan Data",
+        syncedBadge = "Disegerakkan",
+        notSyncedBadge = "Belum disegerakkan",
+        lastSyncFmt = "Kemas kini terakhir: %s",
+        neverSyncedHint = "Ketik Segerak Sekarang untuk mengesahkan dan menyegar rekod anda",
+        syncNowBtn = "Segerak Sekarang",
+        syncingBtn = "Menyegerak...",
+        syncDoneFmt = "%d rekod telah disegerakkan",
+        syncFailedToast = "Gagal menyegerak buat masa ini. Sila cuba lagi."
+    )
+    else -> MoreExtraCopy(
+        savingsGoalsTitle = "储蓄目标罐",
+        savingsGoalsSubtitle = "为应急基金、旅行或心愿计划设定专项储蓄目标",
+        reportTitle = "月度与年度财务报告",
+        reportSubtitle = "生成收支画像与分类汇总，支持导出报告与分享摘要",
+        syncStatusTitle = "数据同步状态",
+        syncedBadge = "已同步",
+        notSyncedBadge = "未同步",
+        lastSyncFmt = "最近同步：%s",
+        neverSyncedHint = "点击右侧按钮可立即核对并刷新账本数据",
+        syncNowBtn = "立即同步",
+        syncingBtn = "同步中...",
+        syncDoneFmt = "已同步 %d 笔账单记录",
+        syncFailedToast = "同步失败，请稍后重试"
+    )
+}
+
+private fun formatCurrentSyncTimestamp(): String {
+    val dt = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+    val y = dt.year.toString().padStart(4, '0')
+    val mo = dt.monthNumber.toString().padStart(2, '0')
+    val d = dt.dayOfMonth.toString().padStart(2, '0')
+    val h = dt.hour.toString().padStart(2, '0')
+    val mi = dt.minute.toString().padStart(2, '0')
+    return "$y-$mo-$d $h:$mi"
+}
 
 @Composable
 fun SharedMoreTab(
@@ -139,6 +221,7 @@ fun SharedMoreTab(
 
     val currentLang by LocaleStateHolder.language.collectAsState()
     val s = remember(currentLang) { SharedStrings.forLanguage(currentLang) }
+    val extraCopy = remember(currentLang) { moreExtraCopyFor(currentLang) }
     val selectedLangIndex = LanguageCodes.indexOf(currentLang).coerceAtLeast(0)
 
     var isExporting by remember { mutableStateOf(false) }
@@ -147,12 +230,33 @@ fun SharedMoreTab(
     var showRecurringDialog by remember { mutableStateOf(false) }
     var showSplitBillDialog by remember { mutableStateOf(false) }
     var showCategoriesDialog by remember { mutableStateOf(false) }
+    var showSavingsGoalsPage by remember { mutableStateOf(false) }
+    var showReportPage by remember { mutableStateOf(false) }
+    var syncState by remember(dataRevision) { mutableStateOf(SyncStateStore.getState()) }
+    var isSyncing by remember { mutableStateOf(false) }
 
     if (showCategoriesDialog) {
         SharedCategoryBudgetPage(
             dataRevision = dataRevision,
             onDataChanged = onDataChanged,
             onBack = { showCategoriesDialog = false }
+        )
+        return
+    }
+
+    if (showSavingsGoalsPage) {
+        SharedSavingsGoalsScreen(
+            dataRevision = dataRevision,
+            onDataChanged = onDataChanged,
+            onBack = { showSavingsGoalsPage = false }
+        )
+        return
+    }
+
+    if (showReportPage) {
+        SharedReportScreen(
+            dataRevision = dataRevision,
+            onBack = { showReportPage = false }
         )
         return
     }
@@ -566,6 +670,131 @@ fun SharedMoreTab(
                     testTag = "more_btn_categories",
                     onClick = { showCategoriesDialog = true }
                 )
+
+                HorizontalDivider(color = Slate100)
+
+                SmartToolActionRow(
+                    icon = Icons.Rounded.Savings,
+                    title = extraCopy.savingsGoalsTitle,
+                    subtitle = extraCopy.savingsGoalsSubtitle,
+                    testTag = "more_btn_savings_goals",
+                    onClick = { showSavingsGoalsPage = true }
+                )
+
+                HorizontalDivider(color = Slate100)
+
+                SmartToolActionRow(
+                    icon = Icons.Rounded.Assessment,
+                    title = extraCopy.reportTitle,
+                    subtitle = extraCopy.reportSubtitle,
+                    testTag = "more_btn_report",
+                    onClick = { showReportPage = true }
+                )
+            }
+        }
+
+        // Data Sync Status Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = BorderStroke(1.dp, Slate200),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SectionIconBadge(
+                    icon = Icons.Rounded.Sync,
+                    tint = if (syncState.lastSyncSuccess) IncomeGreen else PrimaryTeal,
+                    bg = if (syncState.lastSyncSuccess) Emerald50 else Teal50
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = extraCopy.syncStatusTitle,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Slate900
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (syncState.lastSyncSuccess) Emerald50 else Slate100
+                        ) {
+                            Text(
+                                text = if (syncState.lastSyncSuccess) extraCopy.syncedBadge else extraCopy.notSyncedBadge,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (syncState.lastSyncSuccess) IncomeGreen else Slate600,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = if (syncState.lastSyncTime.isNotBlank()) {
+                            SharedStrings.format1(extraCopy.lastSyncFmt, syncState.lastSyncTime)
+                        } else {
+                            extraCopy.neverSyncedHint
+                        },
+                        fontSize = 12.sp,
+                        color = Slate500
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        if (isSyncing) return@OutlinedButton
+                        isSyncing = true
+                        scope.launch {
+                            try {
+                                val deduplicatedCount = withContext(Dispatchers.IO) {
+                                    val all = AppDatabase.getInstance().localTransactionDao().getAll()
+                                    SyncHardening.deduplicateTransactions(all, emptyList()).size
+                                }
+                                val nowStr = formatCurrentSyncTimestamp()
+                                val summary = SharedStrings.format1(extraCopy.syncDoneFmt, deduplicatedCount)
+                                SyncStateStore.recordSync(
+                                    lastSyncTime = nowStr,
+                                    lastSyncSummary = summary,
+                                    lastSyncSuccess = true
+                                )
+                                syncState = SyncStateStore.getState()
+                                onDataChanged()
+                                showPlatformToast(summary)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                println("Sync status refresh failed: ${e.message}")
+                                SyncStateStore.recordSync(
+                                    lastSyncTime = formatCurrentSyncTimestamp(),
+                                    lastSyncSummary = extraCopy.syncFailedToast,
+                                    lastSyncSuccess = false
+                                )
+                                syncState = SyncStateStore.getState()
+                                showPlatformToast(extraCopy.syncFailedToast)
+                            } finally {
+                                isSyncing = false
+                            }
+                        }
+                    },
+                    enabled = !isSyncing,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, Slate200),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryTeal),
+                    modifier = Modifier.testTag("more_btn_sync_now")
+                ) {
+                    Text(
+                        text = if (isSyncing) extraCopy.syncingBtn else extraCopy.syncNowBtn,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
 

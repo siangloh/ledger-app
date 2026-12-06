@@ -1145,4 +1145,79 @@
     <string name="tx_from_savings_label">Tolak daripada Simpanan</string>
     <string name="tx_from_savings_subtitle">Dibiayai daripada simpanan tanpa mengurangkan baki bersih bulanan</string>
     <string name="tx_from_savings_badge">Dari Simpanan</string>
+
+    <!-- Matlamat Simpanan -->
+    <string name="savings_goals_title">Matlamat Simpanan</string>
+    <string name="savings_goals_count_short_fmt">%1$d matlamat</string>
+    <string name="savings_goals_add_btn">Matlamat Baharu</string>
+    <string name="savings_goals_total_saved_label">Jumlah Simpanan Khusus</string>
+    <string name="savings_goals_summary_count_fmt">%1$d/%2$d dicapai</string>
+    <string name="savings_goals_total_target_fmt">Sasaran RM %1$s</string>
+    <string name="savings_goals_empty_title">Tiada matlamat simpanan lagi</string>
+    <string name="savings_goals_empty_desc">Tetapkan tabung khas untuk percutian, dana kecemasan atau pembelian besar</string>
+    <string name="savings_goals_add_first_btn">Cipta Matlamat Pertama</string>
+    <string name="savings_goals_saved_toast">Matlamat simpanan disimpan</string>
+    <string name="savings_goals_deposit_btn">Simpan</string>
+    <string name="savings_goals_deposit_success_fmt">Berjaya simpan RM %1$s</string>
+    <string name="savings_goals_withdraw_btn">Keluarkan</string>
+    <string name="savings_goals_withdraw_success_fmt">Berjaya keluarkan RM %1$s</string>
+    <string name="savings_goals_delete_title">Padam Matlamat Simpanan?</string>
+    <string name="savings_goals_delete_msg_fmt">Padam \"%1$s\"? Rekod transaksi sedia ada anda tidak akan terjejas.</string>
+    <string name="savings_goals_deleted_toast">Matlamat simpanan dipadamkan</string>
+    <string name="savings_goals_deadline_fmt">Tarikh sasaran %1$s</string>
+    <string name="savings_goals_completed_badge">Matlamat Tercapai</string>
+    <string name="savings_goals_remaining_fmt">Baki sasaran RM %1$s</string>
+    <string name="savings_goals_dialog_add_title">Matlamat Simpanan Baharu</string>
+    <string name="savings_goals_dialog_edit_title">Edit Matlamat Simpanan</string>
+    <string name="savings_goals_name_label">Nama Matlamat</string>
+    <string name="savings_goals_name_placeholder">cth. Dana Kecemasan, Percutian Jepun</string>
+    <string name="savings_goals_target_label">Jumlah Sasaran (MYR)</string>
+    <string name="savings_goals_current_label">Simpanan Semasa (MYR)</string>
+    <string name="savings_goals_deadline_label">Tarikh Sasaran (Pilihan, YYYY-MM-DD)</string>
+    <string name="savings_goals_invalid_input">Sila masukkan nama matlamat dan jumlah sasaran &gt; 0</string>
+    <string name="savings_goals_deposit_title_fmt">Simpan ke \"%1$s\"</string>
+    <string name="savings_goals_withdraw_title_fmt">Keluarkan daripada \"%1$s\"</string>
+    <string name="savings_goals_available_fmt">Baki semasa: RM %1$s</string>
+    <string name="savings_goals_amount_label">Jumlah (MYR)</string>
+    <string name="savings_goals_note_label">Nota (Pilihan)</string>
+    <string name="savings_goals_record_deposit_tx_label">Rekod sebagai transaksi simpanan</string>
+    <string name="savings_goals_record_deposit_tx_desc">Tambah rekod simpanan secara automatik</string>
+    <string name="savings_goals_record_withdraw_tx_label">Rekod sebagai transaksi perbelanjaan</string>
+    <string name="savings_goals_record_withdraw_tx_desc">Ditanda Dari Simpanan tanpa mengurangkan baki bersih bulanan</string>
+    <string name="savings_goals_withdraw_exceeds">Jumlah pengeluaran tidak boleh melebihi baki simpanan</string>
+
+    <!-- Laporan Kewangan -->
+    <string name="report_title">Laporan Kewangan</string>
+    <string name="report_card_title">Laporan Bulanan / Tahunan</string>
+    <string name="report_card_subtitle">Ringkasan &amp; Eksport PDF</string>
+    <string name="report_mode_month">Bulanan</string>
+    <string name="report_mode_year">Tahunan</string>
+    <string name="report_prev_period">Tempoh Sebelumnya</string>
+    <string name="report_next_period">Tempoh Seterusnya</string>
+    <string name="report_tx_count_fmt">%1$d transaksi</string>
+    <string name="report_net_balance_label">Baki Bersih</string>
+    <string name="report_income_label">Jumlah Pendapatan</string>
+    <string name="report_expense_label">Jumlah Perbelanjaan</string>
+    <string name="report_savings_label">Simpanan Bersih</string>
+    <string name="report_savings_rate_label">Kadar Simpanan</string>
+    <string name="report_daily_avg_label">Purata Harian</string>
+    <string name="report_mom_compare_title">Bandingan Bulan ke Bulan</string>
+    <string name="report_yoy_compare_title">Bandingan Tahun ke Tahun</string>
+    <string name="report_prev_period_amt_fmt">Tempoh lalu RM %1$s</string>
+    <string name="report_top_categories_title">5 Kategori Perbelanjaan Tertinggi</string>
+    <string name="report_no_expense_data">Tiada rekod perbelanjaan untuk tempoh ini</string>
+    <string name="report_print_pdf_btn">Cetak / Simpan PDF</string>
+    <string name="report_print_unavailable">Perkhidmatan cetak tidak tersedia pada peranti ini</string>
+    <string name="report_print_failed">Gagal menjana laporan PDF, sila cuba lagi</string>
+    <string name="report_share_btn">Kongsi Ringkasan</string>
+    <string name="report_share_subject_fmt">Laporan Kewangan · %1$s</string>
+
+    <!-- Status Penyelarasan -->
+    <string name="sync_status_never">Selaras Sekarang</string>
+    <string name="sync_status_syncing">Menyelaras...</string>
+    <string name="sync_status_synced_just_now">Diselaraskan · Sebentar tadi</string>
+    <string name="sync_status_minutes_ago_fmt">Diselaraskan · %1$d min lalu</string>
+    <string name="sync_status_hours_ago_fmt">Diselaraskan · %1$d jam lalu</string>
+    <string name="sync_status_date_fmt">Diselaraskan · %1$s</string>
+    <string name="sync_status_retry_needed">Ketik untuk cuba semula</string>
 </resources>

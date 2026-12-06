@@ -6259,3 +6259,269 @@ if (window.matchMedia) {
     }
   };
 })();
+
+// ===========================================================================
+// 专项储蓄目标罐 (Savings Goals Web Module)
+// ===========================================================================
+(function () {
+  let _savingsGoalsCache = [];
+
+  function getCsrfToken() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute('content') || '' : '';
+  }
+
+  function showNotice(msg, isError) {
+    if (typeof window.showToast === 'function') {
+      window.showToast(msg, isError ? 'error' : 'success');
+    } else if (window.Swal) {
+      window.Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: isError ? 'error' : 'success',
+        title: msg,
+        showConfirmButton: false,
+        timer: 2600
+      });
+    } else if (isError) {
+      alert(msg);
+    }
+  }
+
+  function renderSavingsGoals(goals, totalSaved, totalTarget) {
+    const grid = document.getElementById('savingsGoalsGrid');
+    const summaryPill = document.getElementById('savingsGoalsSummaryPill');
+    if (!grid) return;
+
+    if (summaryPill) {
+      if (goals.length > 0) {
+        summaryPill.textContent = `已存 ${formatMoney(totalSaved)} / 目标 ${formatMoney(totalTarget)}`;
+      } else {
+        summaryPill.textContent = '';
+      }
+    }
+
+    if (!goals.length) {
+      grid.innerHTML =
+        '<div style="grid-column:1/-1; padding:18px; text-align:center; border:1px dashed var(--border-color,#cbd5e1); border-radius:12px; color:var(--text-muted,#64748b); font-size:13.5px;">' +
+        '暂无专项储蓄目标，点击右上角「+ 新建目标」开始规划你的储蓄计划。' +
+        '</div>';
+      return;
+    }
+
+    grid.innerHTML = goals.map(function (g) {
+      const pct = Math.min(100, Math.max(0, Number(g.progress_pct) || 0));
+      const barColor = g.is_completed ? '#059669' : '#2563eb';
+      const deadlineHtml = g.deadline
+        ? `<span style="font-size:11.5px; color:var(--text-muted,#64748b);">截止 ${escapeHtml(g.deadline)}</span>`
+        : '';
+      const statusBadge = g.is_completed
+        ? '<span style="font-size:11px; font-weight:600; color:#059669; background:rgba(5,150,105,0.12); padding:2px 7px; border-radius:999px;">已达成</span>'
+        : `<span style="font-size:11.5px; font-weight:600; color:var(--primary,#2563eb);">${pct.toFixed(1)}%</span>`;
+
+      return (
+        `<div class="savings-goal-card" style="padding:14px 16px; border:1px solid var(--border-color,#e5e7eb); border-radius:12px; background:var(--bg-subtle,#f8fafc); display:flex; flex-direction:column; gap:10px;">` +
+        `  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">` +
+        `    <div style="display:flex; align-items:center; gap:8px; min-width:0;">` +
+        `      <span style="font-size:20px; line-height:1;">${escapeHtml(g.emoji || '🎯')}</span>` +
+        `      <div style="min-width:0;">` +
+        `        <div style="font-weight:600; font-size:14.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(g.name)}</div>` +
+        `        ${deadlineHtml}` +
+        `      </div>` +
+        `    </div>` +
+        `    ${statusBadge}` +
+        `  </div>` +
+        `  <div>` +
+        `    <div style="height:8px; border-radius:999px; background:var(--border-color,#e2e8f0); overflow:hidden;">` +
+        `      <div style="height:100%; width:${pct}%; background:${barColor}; border-radius:999px; transition:width 0.3s ease;"></div>` +
+        `    </div>` +
+        `    <div style="display:flex; justify-content:space-between; font-size:12.5px; margin-top:6px; color:var(--text-muted,#475569);">` +
+        `      <span>已存 <strong>${formatMoney(g.current_amount)}</strong></span>` +
+        `      <span>目标 ${formatMoney(g.target_amount)}</span>` +
+        `    </div>` +
+        `  </div>` +
+        `  <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:2px;">` +
+        `    <button type="button" class="btn-primary btn-sm" style="flex:1; padding:5px 8px; font-size:12px;" onclick="openSavingsGoalAdjustModal(${g.id}, 'deposit')">存入</button>` +
+        `    <button type="button" class="btn-secondary btn-sm" style="flex:1; padding:5px 8px; font-size:12px;" onclick="openSavingsGoalAdjustModal(${g.id}, 'withdraw')">支取</button>` +
+        `    <button type="button" class="btn-secondary btn-sm" style="padding:5px 8px; font-size:12px;" onclick="openSavingsGoalModal(${g.id})">编辑</button>` +
+        `    <button type="button" class="btn-secondary btn-sm" style="padding:5px 8px; font-size:12px; color:#dc2626;" onclick="deleteSavingsGoalItem(${g.id})">删除</button>` +
+        `  </div>` +
+        `</div>`
+      );
+    }).join('');
+  }
+
+  window.loadSavingsGoals = async function () {
+    const grid = document.getElementById('savingsGoalsGrid');
+    if (!grid) return;
+    try {
+      const resp = await fetch('/api/savings-goals', { credentials: 'same-origin' });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (data && data.ok) {
+        _savingsGoalsCache = data.goals || [];
+        renderSavingsGoals(_savingsGoalsCache, data.total_saved || 0, data.total_target || 0);
+      }
+    } catch (err) {
+      console.error('Failed to load savings goals:', err);
+    }
+  };
+
+  window.openSavingsGoalModal = function (goalId) {
+    const idInput = document.getElementById('sgGoalId');
+    const titleEl = document.getElementById('savingsGoalModalTitle');
+    const emojiEl = document.getElementById('sgEmoji');
+    const nameEl = document.getElementById('sgName');
+    const targetEl = document.getElementById('sgTargetAmount');
+    const currentEl = document.getElementById('sgCurrentAmount');
+    const deadlineEl = document.getElementById('sgDeadline');
+    if (!idInput || !nameEl) return;
+
+    const existing = goalId ? _savingsGoalsCache.find(function (x) { return x.id === goalId; }) : null;
+    if (existing) {
+      idInput.value = String(existing.id);
+      if (titleEl) titleEl.textContent = '编辑储蓄目标';
+      emojiEl.value = existing.emoji || '🎯';
+      nameEl.value = existing.name || '';
+      targetEl.value = existing.target_amount;
+      currentEl.value = existing.current_amount;
+      deadlineEl.value = existing.deadline || '';
+    } else {
+      idInput.value = '';
+      if (titleEl) titleEl.textContent = '新建储蓄目标';
+      emojiEl.value = '🎯';
+      nameEl.value = '';
+      targetEl.value = '';
+      currentEl.value = '0';
+      deadlineEl.value = '';
+    }
+    window.openModal('savingsGoalModal');
+  };
+
+  window.submitSavingsGoalForm = async function (event) {
+    event.preventDefault();
+    const goalId = document.getElementById('sgGoalId').value.trim();
+    const payload = {
+      emoji: (document.getElementById('sgEmoji').value || '🎯').trim(),
+      name: (document.getElementById('sgName').value || '').trim(),
+      target_amount: parseFloat(document.getElementById('sgTargetAmount').value),
+      current_amount: parseFloat(document.getElementById('sgCurrentAmount').value || '0'),
+      deadline: (document.getElementById('sgDeadline').value || '').trim()
+    };
+
+    const url = goalId ? `/api/savings-goals/${encodeURIComponent(goalId)}` : '/api/savings-goals';
+    const method = goalId ? 'PUT' : 'POST';
+
+    try {
+      const resp = await fetch(url, {
+        method: method,
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken()
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        showNotice((data && data.message) || '保存失败，请检查输入', true);
+        return;
+      }
+      window.closeModal('savingsGoalModal');
+      showNotice(goalId ? '储蓄目标已更新' : '储蓄目标已创建', false);
+      await window.loadSavingsGoals();
+    } catch (err) {
+      console.error('Failed to save savings goal:', err);
+      showNotice('网络异常，请稍后重试', true);
+    }
+  };
+
+  window.openSavingsGoalAdjustModal = function (goalId, direction) {
+    const goal = _savingsGoalsCache.find(function (x) { return x.id === goalId; });
+    if (!goal) return;
+    document.getElementById('sgAdjustGoalId').value = String(goalId);
+    document.getElementById('sgAdjustDirection').value = direction === 'withdraw' ? 'withdraw' : 'deposit';
+    document.getElementById('sgAdjustTitle').textContent =
+      (direction === 'withdraw' ? '支取储蓄目标：' : '存入储蓄目标：') + goal.name;
+    document.getElementById('sgAdjustAmount').value = '';
+    document.getElementById('sgAdjustNote').value = '';
+    document.getElementById('sgAdjustRecordTx').checked = true;
+    document.getElementById('sgAdjustSubmitBtn').textContent = direction === 'withdraw' ? '确认支取' : '确认存入';
+    window.openModal('savingsGoalAdjustModal');
+  };
+
+  window.submitSavingsGoalAdjustForm = async function (event) {
+    event.preventDefault();
+    const goalId = document.getElementById('sgAdjustGoalId').value.trim();
+    const direction = document.getElementById('sgAdjustDirection').value;
+    const rawAmt = parseFloat(document.getElementById('sgAdjustAmount').value);
+    if (!rawAmt || rawAmt <= 0) {
+      showNotice('请输入大于 0 的金额', true);
+      return;
+    }
+    const delta = direction === 'withdraw' ? -Math.abs(rawAmt) : Math.abs(rawAmt);
+    const payload = {
+      delta: delta,
+      note: (document.getElementById('sgAdjustNote').value || '').trim(),
+      record_tx: !!document.getElementById('sgAdjustRecordTx').checked
+    };
+
+    try {
+      const resp = await fetch(`/api/savings-goals/${encodeURIComponent(goalId)}/adjust`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken()
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        showNotice((data && data.message) || '操作失败', true);
+        return;
+      }
+      window.closeModal('savingsGoalAdjustModal');
+      showNotice(direction === 'withdraw' ? '已从储蓄目标支取' : '已存入储蓄目标', false);
+      await window.loadSavingsGoals();
+    } catch (err) {
+      console.error('Failed to adjust savings goal:', err);
+      showNotice('网络异常，请稍后重试', true);
+    }
+  };
+
+  window.deleteSavingsGoalItem = async function (goalId) {
+    const goal = _savingsGoalsCache.find(function (x) { return x.id === goalId; });
+    const label = goal ? goal.name : '该储蓄目标';
+    if (!confirm(`确定要删除储蓄目标「${label}」吗？`)) return;
+
+    try {
+      const resp = await fetch(`/api/savings-goals/${encodeURIComponent(goalId)}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        headers: {
+          'X-CSRFToken': getCsrfToken()
+        }
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        showNotice((data && data.message) || '删除失败', true);
+        return;
+      }
+      showNotice('储蓄目标已删除', false);
+      await window.loadSavingsGoals();
+    } catch (err) {
+      console.error('Failed to delete savings goal:', err);
+      showNotice('网络异常，请稍后重试', true);
+    }
+  };
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('DOMContentLoaded', function () {
+      window.loadSavingsGoals();
+    });
+    document.addEventListener('htmx:afterSwap', function () {
+      window.loadSavingsGoals();
+    });
+  }
+})();

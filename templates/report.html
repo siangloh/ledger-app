@@ -1,0 +1,463 @@
+{% extends layout|default('base.html') %}
+{% block title %}{{ report.display_title|default('财务报告') }} - {{ t('nav.brand') }}{% endblock %}
+{% block content %}
+<style>
+  .report-shell {
+    max-width: 960px;
+    margin: 0 auto 40px;
+  }
+  .report-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding: 14px 18px;
+    background: var(--card-bg, #ffffff);
+    border: 1px solid var(--border-color, #e5e7eb);
+    border-radius: 14px;
+  }
+  .report-mode-tabs {
+    display: inline-flex;
+    gap: 6px;
+    background: var(--bg-subtle, #f3f4f6);
+    padding: 4px;
+    border-radius: 10px;
+  }
+  .report-mode-btn {
+    border: none;
+    background: transparent;
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-muted, #6b7280);
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .report-mode-btn.active {
+    background: var(--card-bg, #ffffff);
+    color: var(--primary, #2563eb);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  }
+  .report-period-form {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .report-period-form input,
+  .report-period-form select {
+    padding: 7px 10px;
+    border: 1px solid var(--border-color, #d1d5db);
+    border-radius: 8px;
+    font-size: 13.5px;
+    background: var(--input-bg, #ffffff);
+    color: var(--text-main, #111827);
+  }
+  .report-paper {
+    background: var(--card-bg, #ffffff);
+    border: 1px solid var(--border-color, #e5e7eb);
+    border-radius: 16px;
+    padding: 28px;
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+  }
+  .report-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border-color, #e5e7eb);
+    margin-bottom: 22px;
+  }
+  .report-title {
+    margin: 0 0 6px;
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text-main, #0f172a);
+  }
+  .report-subtitle {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--text-muted, #64748b);
+  }
+  .report-persona-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    background: rgba(37, 99, 235, 0.1);
+    color: var(--primary, #2563eb);
+  }
+  .report-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+  .report-kpi {
+    padding: 16px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color, #e5e7eb);
+    background: var(--bg-subtle, #f8fafc);
+  }
+  .report-kpi-label {
+    font-size: 12.5px;
+    color: var(--text-muted, #64748b);
+    margin-bottom: 6px;
+  }
+  .report-kpi-value {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-main, #0f172a);
+  }
+  .report-kpi-value.income { color: #059669; }
+  .report-kpi-value.expense { color: #dc2626; }
+  .report-kpi-sub {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--text-muted, #64748b);
+  }
+  .report-section {
+    margin-top: 24px;
+    break-inside: avoid;
+  }
+  .report-section h3 {
+    margin: 0 0 12px;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-main, #0f172a);
+  }
+  .report-cat-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .report-cat-row {
+    display: grid;
+    grid-template-columns: 140px 1fr 120px;
+    align-items: center;
+    gap: 12px;
+    font-size: 13.5px;
+  }
+  .report-bar-track {
+    height: 10px;
+    border-radius: 999px;
+    background: var(--bg-subtle, #e5e7eb);
+    overflow: hidden;
+  }
+  .report-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #3b82f6, #6366f1);
+  }
+  .report-compare-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 14px;
+  }
+  .report-compare-card {
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color, #e5e7eb);
+  }
+  .report-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .report-table th,
+  .report-table td {
+    padding: 9px 10px;
+    text-align: right;
+    border-bottom: 1px solid var(--border-color, #e5e7eb);
+  }
+  .report-table th:first-child,
+  .report-table td:first-child {
+    text-align: left;
+  }
+  .report-table th {
+    font-weight: 600;
+    color: var(--text-muted, #64748b);
+    background: var(--bg-subtle, #f8fafc);
+  }
+  .report-strategies {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+  }
+  .report-strategy-card {
+    padding: 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color, #e5e7eb);
+    background: var(--bg-subtle, #f8fafc);
+  }
+  .report-strategy-title {
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 6px;
+  }
+  .report-strategy-desc {
+    font-size: 12.5px;
+    color: var(--text-muted, #475569);
+    line-height: 1.5;
+    margin: 0;
+  }
+  .report-footer-quote {
+    margin-top: 26px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--border-color, #cbd5e1);
+    font-size: 12.5px;
+    color: var(--text-muted, #64748b);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  @media print {
+    header.app-header,
+    .mobile-bottom-nav,
+    .more-sheet,
+    .report-toolbar,
+    .no-print,
+    #appProgressBar {
+      display: none !important;
+    }
+    body,
+    html {
+      background: #ffffff !important;
+      color: #0f172a !important;
+    }
+    main,
+    #mainContainer,
+    .report-shell {
+      margin: 0 !important;
+      padding: 0 !important;
+      max-width: 100% !important;
+      width: 100% !important;
+    }
+    .report-paper {
+      border: none !important;
+      box-shadow: none !important;
+      padding: 0 !important;
+      background: #ffffff !important;
+    }
+    .report-kpi,
+    .report-strategy-card,
+    .report-compare-card {
+      background: #ffffff !important;
+      border-color: #cbd5e1 !important;
+      break-inside: avoid;
+    }
+    .report-bar-fill {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+  }
+</style>
+
+<div class="report-shell">
+  <div class="report-toolbar no-print">
+    <div class="report-mode-tabs" role="tablist">
+      <a href="{{ url_for('analytics.financial_report_page', mode='month', period=current_month) }}"
+         class="report-mode-btn {{ 'active' if mode == 'month' else '' }}">月度报告</a>
+      <a href="{{ url_for('analytics.financial_report_page', mode='year', period=current_year) }}"
+         class="report-mode-btn {{ 'active' if mode == 'year' else '' }}">年度报告</a>
+    </div>
+
+    <form method="get" action="{{ url_for('analytics.financial_report_page') }}" class="report-period-form">
+      <input type="hidden" name="mode" value="{{ mode }}">
+      {% if mode == 'year' %}
+        <label for="reportPeriodInput" style="font-size:13px; color:var(--text-muted,#64748b);">年份</label>
+        <input id="reportPeriodInput" type="number" name="period" min="2000" max="2099" value="{{ period }}" style="width:92px;">
+      {% else %}
+        <label for="reportPeriodInput" style="font-size:13px; color:var(--text-muted,#64748b);">月份</label>
+        <input id="reportPeriodInput" type="month" name="period" value="{{ period }}">
+      {% endif %}
+      <button type="submit" class="btn-secondary btn-sm">查看报告</button>
+      <button type="button" class="btn-primary btn-sm" onclick="window.print()">🖨️ 打印 / 导出 PDF</button>
+    </form>
+  </div>
+
+  {% if not report.ok %}
+    <div class="report-paper">
+      <p style="color:#dc2626;">{{ report.message|default('暂无法生成财务报告，请稍后重试。') }}</p>
+    </div>
+  {% else %}
+    {% set curr = report.currency_symbol|default('RM') %}
+    {% set m = report.metrics %}
+    <article class="report-paper">
+      <div class="report-header">
+        <div>
+          <h1 class="report-title">{{ report.display_title }}</h1>
+          <p class="report-subtitle">
+            周期：{{ report.period }} · 共 {{ m.tx_count }} 笔收支记录
+            {% if report.persona and report.persona.commentary %}
+              <br>{{ report.persona.commentary }}
+            {% endif %}
+          </p>
+        </div>
+        {% if report.persona %}
+          <span class="report-persona-badge">{{ report.persona.badge }} · {{ report.persona.title }}</span>
+        {% endif %}
+      </div>
+
+      <div class="report-kpi-grid">
+        <div class="report-kpi">
+          <div class="report-kpi-label">总收入</div>
+          <div class="report-kpi-value income">{{ curr }} {{ "%.2f"|format(m.total_income|default(0)) }}</div>
+          {% if mode == 'year' %}
+            <div class="report-kpi-sub">月均 {{ curr }} {{ "%.2f"|format(m.avg_monthly_income|default(0)) }}</div>
+          {% endif %}
+        </div>
+        <div class="report-kpi">
+          <div class="report-kpi-label">总支出</div>
+          <div class="report-kpi-value expense">{{ curr }} {{ "%.2f"|format(m.total_expense|default(0)) }}</div>
+          {% if m.from_savings_expense and m.from_savings_expense > 0 %}
+            <div class="report-kpi-sub">含动用储蓄 {{ curr }} {{ "%.2f"|format(m.from_savings_expense) }}</div>
+          {% elif mode == 'year' %}
+            <div class="report-kpi-sub">月均 {{ curr }} {{ "%.2f"|format(m.avg_monthly_expense|default(0)) }}</div>
+          {% endif %}
+        </div>
+        <div class="report-kpi">
+          <div class="report-kpi-label">净结余</div>
+          <div class="report-kpi-value {{ 'income' if (m.net_balance|default(0)) >= 0 else 'expense' }}">
+            {{ curr }} {{ "%.2f"|format(m.net_balance|default(0)) }}
+          </div>
+          {% if mode == 'year' and m.savings is defined and m.savings != 0 %}
+            <div class="report-kpi-sub">净储蓄变动 {{ curr }} {{ "%.2f"|format(m.savings) }}</div>
+          {% endif %}
+        </div>
+        <div class="report-kpi">
+          <div class="report-kpi-label">储蓄率</div>
+          <div class="report-kpi-value">{{ "%.1f"|format(m.savings_rate|default(0)) }}%</div>
+          {% if report.budget_diagnostic %}
+            <div class="report-kpi-sub">{{ report.budget_diagnostic.status_title }}</div>
+          {% endif %}
+        </div>
+      </div>
+
+      {% if report.comparison %}
+        <section class="report-section">
+          <h3>同比与环比分析</h3>
+          <div class="report-compare-grid">
+            {% if report.comparison.mom %}
+              {% set mom = report.comparison.mom %}
+              <div class="report-compare-card">
+                <div style="font-weight:600; margin-bottom:8px;">环比上月（{{ mom.month }}）</div>
+                {% if mom.has_data %}
+                  <div style="font-size:13px; line-height:1.8;">
+                    收入变动：<strong>{{ "+" if mom.income_diff >= 0 else "" }}{{ curr }} {{ "%.2f"|format(mom.income_diff) }}</strong>（{{ "+" if mom.income_pct >= 0 else "" }}{{ mom.income_pct }}%）<br>
+                    支出变动：<strong>{{ "+" if mom.expense_diff >= 0 else "" }}{{ curr }} {{ "%.2f"|format(mom.expense_diff) }}</strong>（{{ "+" if mom.expense_pct >= 0 else "" }}{{ mom.expense_pct }}%）<br>
+                    净结余变动：<strong>{{ "+" if mom.net_diff >= 0 else "" }}{{ curr }} {{ "%.2f"|format(mom.net_diff) }}</strong>
+                  </div>
+                {% else %}
+                  <div style="font-size:13px; color:var(--text-muted,#64748b);">上月暂无可对比数据</div>
+                {% endif %}
+              </div>
+            {% endif %}
+
+            {% if report.comparison.yoy %}
+              {% set yoy = report.comparison.yoy %}
+              <div class="report-compare-card">
+                <div style="font-weight:600; margin-bottom:8px;">同比上年（{{ yoy.month }}）</div>
+                {% if yoy.has_data %}
+                  <div style="font-size:13px; line-height:1.8;">
+                    收入变动：<strong>{{ "+" if yoy.income_diff >= 0 else "" }}{{ curr }} {{ "%.2f"|format(yoy.income_diff) }}</strong>（{{ "+" if yoy.income_pct >= 0 else "" }}{{ yoy.income_pct }}%）<br>
+                    支出变动：<strong>{{ "+" if yoy.expense_diff >= 0 else "" }}{{ curr }} {{ "%.2f"|format(yoy.expense_diff) }}</strong>（{{ "+" if yoy.expense_pct >= 0 else "" }}{{ yoy.expense_pct }}%）<br>
+                    净结余变动：<strong>{{ "+" if yoy.net_diff >= 0 else "" }}{{ curr }} {{ "%.2f"|format(yoy.net_diff) }}</strong>
+                  </div>
+                {% else %}
+                  <div style="font-size:13px; color:var(--text-muted,#64748b);">上年同期暂无可对比数据</div>
+                {% endif %}
+              </div>
+            {% endif %}
+          </div>
+        </section>
+      {% endif %}
+
+      <section class="report-section">
+        <h3>支出分类 Top 5</h3>
+        {% if report.top_categories %}
+          <div class="report-cat-list">
+            {% for cat in report.top_categories %}
+              <div class="report-cat-row">
+                <div style="font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                  {{ loop.index }}. {{ cat.name }}
+                </div>
+                <div class="report-bar-track">
+                  <div class="report-bar-fill" style="width: {{ [cat.percentage, 100]|min }}%;"></div>
+                </div>
+                <div style="text-align:right; font-variant-numeric:tabular-nums;">
+                  <strong>{{ curr }} {{ "%.2f"|format(cat.amount) }}</strong>
+                  <span style="color:var(--text-muted,#64748b); font-size:12px;">({{ cat.percentage }}%)</span>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p style="font-size:13.5px; color:var(--text-muted,#64748b);">本周期暂无支出分类记录。</p>
+        {% endif %}
+      </section>
+
+      {% if mode == 'year' and report.monthly_breakdown %}
+        <section class="report-section">
+          <h3>月度收支明细</h3>
+          <div style="overflow-x:auto;">
+            <table class="report-table">
+              <thead>
+                <tr>
+                  <th>月份</th>
+                  <th>总收入</th>
+                  <th>总支出</th>
+                  <th>动用储蓄</th>
+                  <th>净储蓄</th>
+                  <th>净结余</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in report.monthly_breakdown %}
+                  <tr>
+                    <td>{{ row.month }}</td>
+                    <td style="color:#059669;">{{ curr }} {{ "%.2f"|format(row.income) }}</td>
+                    <td style="color:#dc2626;">{{ curr }} {{ "%.2f"|format(row.expense) }}</td>
+                    <td>{{ curr }} {{ "%.2f"|format(row.from_savings_expense) }}</td>
+                    <td>{{ curr }} {{ "%.2f"|format(row.savings) }}</td>
+                    <td style="font-weight:600;">{{ curr }} {{ "%.2f"|format(row.net_balance) }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      {% endif %}
+
+      {% if report.savings_strategies %}
+        <section class="report-section">
+          <h3>财务优化建议</h3>
+          <div class="report-strategies">
+            {% for st in report.savings_strategies %}
+              <div class="report-strategy-card">
+                <div class="report-strategy-title">{{ st.icon }} {{ st.title }}</div>
+                <p class="report-strategy-desc">{{ st.detail }}</p>
+              </div>
+            {% endfor %}
+          </div>
+        </section>
+      {% endif %}
+
+      <div class="report-footer-quote">
+        <span>{{ report.quote }}</span>
+        <span>{{ t('nav.brand') }} · 财务报告</span>
+      </div>
+    </article>
+  {% endif %}
+</div>
+{% endblock %}
