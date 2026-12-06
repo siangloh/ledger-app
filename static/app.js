@@ -4674,17 +4674,86 @@ window.toggleBudgetDashExpand = function () {
   }
 };
 
-// 监听操作系统暗黑模式切换（当用户设置为跟随系统时自动响应）
-if (window.matchMedia) {
-  try {
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-      const mode = localStorage.getItem('ledger_theme_mode') || 'system';
-      if (mode === 'system') {
-        document.documentElement.removeAttribute('data-theme');
-      }
-    });
-  } catch (e) {}
-}
+// 主题模式快捷切换 (跟随系统 / 暗色 / 浅色) 与导航栏状态同步
+(function () {
+  var THEME_ORDER = ['system', 'dark', 'light'];
+  var THEME_META = {
+    system: { icon: '🖥️', label: '自动', title: '外观主题：跟随系统（点击切换为暗色）' },
+    dark: { icon: '🌙', label: '暗色', title: '外观主题：暗色模式（点击切换为浅色）' },
+    light: { icon: '☀️', label: '浅色', title: '外观主题：浅色模式（点击切换为跟随系统）' }
+  };
+
+  function getSavedThemeMode() {
+    try {
+      var saved = localStorage.getItem('ledger_theme_mode');
+      if (saved === 'dark' || saved === 'light' || saved === 'system') return saved;
+    } catch (e) {}
+    var attr = document.documentElement.getAttribute('data-theme');
+    if (attr === 'dark' || attr === 'light') return attr;
+    return 'system';
+  }
+
+  function applyThemeMode(mode) {
+    var normalized = (mode === 'dark' || mode === 'light') ? mode : 'system';
+    try {
+      localStorage.setItem('ledger_theme_mode', normalized);
+    } catch (e) {}
+    if (normalized === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    } else if (normalized === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+    syncThemeToggleUI(normalized);
+    try {
+      window.dispatchEvent(new CustomEvent('app:theme-changed', { detail: { mode: normalized } }));
+    } catch (e) {}
+  }
+
+  function syncThemeToggleUI(forcedMode) {
+    var mode = forcedMode || getSavedThemeMode();
+    var meta = THEME_META[mode] || THEME_META.system;
+    var btn = document.getElementById('themeToggleBtn');
+    var icon = document.getElementById('themeToggleIcon');
+    var label = document.getElementById('themeToggleLabel');
+    if (btn) btn.setAttribute('title', meta.title);
+    if (icon) icon.textContent = meta.icon;
+    if (label) label.textContent = meta.label;
+
+    var mIcon = document.getElementById('mobileSheetThemeIcon');
+    var mBadge = document.getElementById('mobileSheetThemeBadge');
+    if (mIcon) mIcon.textContent = meta.icon;
+    if (mBadge) mBadge.textContent = meta.label;
+  }
+
+  window.cycleThemeMode = function () {
+    var current = getSavedThemeMode();
+    var idx = THEME_ORDER.indexOf(current);
+    var next = THEME_ORDER[(idx + 1) % THEME_ORDER.length];
+    applyThemeMode(next);
+  };
+  window.syncThemeToggleUI = syncThemeToggleUI;
+
+  document.addEventListener('DOMContentLoaded', function () { syncThemeToggleUI(); });
+  document.addEventListener('htmx:afterSettle', function () { syncThemeToggleUI(); });
+  window.addEventListener('app:theme-changed', function (ev) {
+    syncThemeToggleUI(ev && ev.detail ? ev.detail.mode : undefined);
+  });
+
+  // 监听操作系统暗黑模式切换（当用户设置为跟随系统时自动响应）
+  if (window.matchMedia) {
+    try {
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+        var mode = getSavedThemeMode();
+        if (mode === 'system') {
+          document.documentElement.removeAttribute('data-theme');
+          syncThemeToggleUI('system');
+        }
+      });
+    } catch (e) {}
+  }
+})();
 
 // ============================================================================
 // 智能商户自动补全与分类智能匹配 (Smart Merchant Autocomplete)
@@ -6303,7 +6372,7 @@ if (window.matchMedia) {
 
     if (!goals.length) {
       grid.innerHTML =
-        '<div style="grid-column:1/-1; padding:18px; text-align:center; border:1px dashed var(--border-color,#cbd5e1); border-radius:12px; color:var(--text-muted,#64748b); font-size:13.5px;">' +
+        '<div style="grid-column:1/-1; padding:18px; text-align:center; border:1px dashed var(--border,#cbd5e1); border-radius:12px; color:var(--muted,#64748b); font-size:13.5px;">' +
         '暂无专项储蓄目标，点击右上角「+ 新建目标」开始规划你的储蓄计划。' +
         '</div>';
       return;
@@ -6311,32 +6380,32 @@ if (window.matchMedia) {
 
     grid.innerHTML = goals.map(function (g) {
       const pct = Math.min(100, Math.max(0, Number(g.progress_pct) || 0));
-      const barColor = g.is_completed ? '#059669' : '#2563eb';
+      const barColor = g.is_completed ? 'var(--green,#059669)' : 'var(--primary,#0F766E)';
       const deadlineHtml = g.deadline
-        ? `<span style="font-size:11.5px; color:var(--text-muted,#64748b);">截止 ${escapeHtml(g.deadline)}</span>`
+        ? `<span style="font-size:11.5px; color:var(--muted,#64748b);">截止 ${escapeHtml(g.deadline)}</span>`
         : '';
       const statusBadge = g.is_completed
-        ? '<span style="font-size:11px; font-weight:600; color:#059669; background:rgba(5,150,105,0.12); padding:2px 7px; border-radius:999px;">已达成</span>'
-        : `<span style="font-size:11.5px; font-weight:600; color:var(--primary,#2563eb);">${pct.toFixed(1)}%</span>`;
+        ? '<span style="font-size:11px; font-weight:600; color:var(--green,#059669); background:var(--green-soft,rgba(5,150,105,0.12)); padding:2px 7px; border-radius:999px;">已达成</span>'
+        : `<span style="font-size:11.5px; font-weight:600; color:var(--primary,#0F766E);">${pct.toFixed(1)}%</span>`;
 
       return (
-        `<div class="savings-goal-card" style="padding:14px 16px; border:1px solid var(--border-color,#e5e7eb); border-radius:12px; background:var(--bg-subtle,#f8fafc); display:flex; flex-direction:column; gap:10px;">` +
+        `<div class="savings-goal-card" style="padding:14px 16px; border:1px solid var(--border,#e5e7eb); border-radius:12px; background:var(--surface-soft,#f8fafc); color:var(--ink,#0f172a); display:flex; flex-direction:column; gap:10px;">` +
         `  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">` +
         `    <div style="display:flex; align-items:center; gap:8px; min-width:0;">` +
         `      <span style="font-size:20px; line-height:1;">${escapeHtml(g.emoji || '🎯')}</span>` +
         `      <div style="min-width:0;">` +
-        `        <div style="font-weight:600; font-size:14.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(g.name)}</div>` +
+        `        <div style="font-weight:600; font-size:14.5px; color:var(--ink,#0f172a); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(g.name)}</div>` +
         `        ${deadlineHtml}` +
         `      </div>` +
         `    </div>` +
         `    ${statusBadge}` +
         `  </div>` +
         `  <div>` +
-        `    <div style="height:8px; border-radius:999px; background:var(--border-color,#e2e8f0); overflow:hidden;">` +
+        `    <div style="height:8px; border-radius:999px; background:var(--border,#e2e8f0); overflow:hidden;">` +
         `      <div style="height:100%; width:${pct}%; background:${barColor}; border-radius:999px; transition:width 0.3s ease;"></div>` +
         `    </div>` +
-        `    <div style="display:flex; justify-content:space-between; font-size:12.5px; margin-top:6px; color:var(--text-muted,#475569);">` +
-        `      <span>已存 <strong>${formatMoney(g.current_amount)}</strong></span>` +
+        `    <div style="display:flex; justify-content:space-between; font-size:12.5px; margin-top:6px; color:var(--muted,#475569);">` +
+        `      <span>已存 <strong style="color:var(--ink,#0f172a);">${formatMoney(g.current_amount)}</strong></span>` +
         `      <span>目标 ${formatMoney(g.target_amount)}</span>` +
         `    </div>` +
         `  </div>` +
@@ -6344,7 +6413,7 @@ if (window.matchMedia) {
         `    <button type="button" class="btn-primary btn-sm" style="flex:1; padding:5px 8px; font-size:12px;" onclick="openSavingsGoalAdjustModal(${g.id}, 'deposit')">存入</button>` +
         `    <button type="button" class="btn-secondary btn-sm" style="flex:1; padding:5px 8px; font-size:12px;" onclick="openSavingsGoalAdjustModal(${g.id}, 'withdraw')">支取</button>` +
         `    <button type="button" class="btn-secondary btn-sm" style="padding:5px 8px; font-size:12px;" onclick="openSavingsGoalModal(${g.id})">编辑</button>` +
-        `    <button type="button" class="btn-secondary btn-sm" style="padding:5px 8px; font-size:12px; color:#dc2626;" onclick="deleteSavingsGoalItem(${g.id})">删除</button>` +
+        `    <button type="button" class="btn-secondary btn-sm" style="padding:5px 8px; font-size:12px; color:var(--rose,#dc2626);" onclick="deleteSavingsGoalItem(${g.id})">删除</button>` +
         `  </div>` +
         `</div>`
       );

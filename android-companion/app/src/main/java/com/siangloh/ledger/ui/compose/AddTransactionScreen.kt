@@ -865,7 +865,7 @@ fun AddTransactionScreen(
                                                 verticalArrangement = Arrangement.Center,
                                                 modifier = Modifier
                                                     .fillMaxSize()
-                                                    .padding(vertical = 6.dp, horizontal = 4.dp)
+                                                    .padding(vertical = 6.dp, horizontal = 3.dp)
                                             ) {
                                                 Surface(
                                                     shape = CircleShape,
@@ -884,13 +884,14 @@ fun AddTransactionScreen(
                                                 Spacer(modifier = Modifier.height(5.dp))
                                                 Text(
                                                     text = CategoryUiHelper.getLocalizedCategoryName(context, cat.name),
-                                                    fontSize = 11.sp,
+                                                    fontSize = 10.5.sp,
                                                     lineHeight = 13.sp,
                                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                                     color = if (isSelected) PrimaryTeal else Slate700,
                                                     textAlign = TextAlign.Center,
-                                                    maxLines = 2,
-                                                    overflow = TextOverflow.Ellipsis
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.fillMaxWidth()
                                                 )
                                             }
                                         }

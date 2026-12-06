@@ -1,6 +1,7 @@
 package com.siangloh.ledger.data
 
 import com.siangloh.ledger.data.entities.LocalTransaction
+import com.siangloh.ledger.ui.theme.SharedThemeStateHolder
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -297,6 +298,177 @@ class SavingsAndReportTest {
             assertFalse(SyncStateStore.getState().lastSyncSuccess)
         } finally {
             SyncStateStore.clear()
+        }
+    }
+
+    @Test
+    fun sharedThemeStateHolder_roundTripAndInvalidFallback() {
+        SharedThemeStateHolder.clear()
+        try {
+            assertEquals(SharedThemeStateHolder.MODE_SYSTEM, SharedThemeStateHolder.themeMode.value)
+
+            SharedThemeStateHolder.setThemeMode("light")
+            assertEquals("light", SharedThemeStateHolder.themeMode.value)
+            SharedThemeStateHolder.refresh()
+            assertEquals("light", SharedThemeStateHolder.themeMode.value)
+
+            SharedThemeStateHolder.setThemeMode("  DARK ")
+            assertEquals("dark", SharedThemeStateHolder.themeMode.value)
+            SharedThemeStateHolder.refresh()
+            assertEquals("dark", SharedThemeStateHolder.themeMode.value)
+
+            SharedThemeStateHolder.setThemeMode("system")
+            assertEquals("system", SharedThemeStateHolder.themeMode.value)
+            SharedThemeStateHolder.refresh()
+            assertEquals("system", SharedThemeStateHolder.themeMode.value)
+
+            // Invalid / blank values safely fall back to "system"
+            SharedThemeStateHolder.setThemeMode("amoled-neon")
+            assertEquals("system", SharedThemeStateHolder.themeMode.value)
+            SharedThemeStateHolder.setThemeMode("   ")
+            assertEquals("system", SharedThemeStateHolder.themeMode.value)
+            assertEquals("system", SharedThemeStateHolder.normalizeMode(null))
+        } finally {
+            SharedThemeStateHolder.clear()
+        }
+    }
+
+    @Test
+    fun savingsGoalStore_mergeRemoteGoalsAndSyncJsonRoundTrip() {
+        SavingsGoalStore.clear()
+        try {
+            val localEmergency = SavingsGoal(
+                id = "goal-emg",
+                name = "Emergency Fund",
+                targetAmount = 10000.0,
+                currentAmount = 3000.0,
+                emoji = "🛡️",
+                deadline = "2027-06-30",
+                createdAt = "2026-10-01"
+            )
+            val localTrip = SavingsGoal(
+                id = "goal-trip",
+                name = "Japan Trip",
+                targetAmount = 6000.0,
+                currentAmount = 1200.0,
+                emoji = "🎯",
+                deadline = "",
+                createdAt = "2026-11-05"
+            )
+            SavingsGoalStore.upsert(localEmergency)
+            SavingsGoalStore.upsert(localTrip)
+
+            val remote = listOf(
+                // Matches by ID with higher currentAmount
+                SavingsGoal(
+                    id = "goal-emg",
+                    name = "Emergency Fund",
+                    targetAmount = 12000.0,
+                    currentAmount = 4500.25,
+                    emoji = "🛡️",
+                    deadline = "2027-06-30",
+                    createdAt = "2026-10-01"
+                ),
+                // Matches localTrip by trimmed case-insensitive name with different ID & richer metadata
+                SavingsGoal(
+                    id = "remote-trip-99",
+                    name = "  japan trip ",
+                    targetAmount = 6000.0,
+                    currentAmount = 2100.0,
+                    emoji = "✈️",
+                    deadline = "2027-04-01",
+                    createdAt = "2026-10-20"
+                ),
+                // Brand new remote goal
+                SavingsGoal(
+                    id = "goal-laptop",
+                    name = "New Laptop",
+                    targetAmount = 5500.0,
+                    currentAmount = 800.0,
+                    emoji = "📱",
+                    deadline = "2027-01-15",
+                    createdAt = "2026-11-10"
+                ),
+                // Duplicate inside remote payload with higher progress
+                SavingsGoal(
+                    id = "goal-laptop-dup",
+                    name = "new laptop",
+                    targetAmount = 5500.0,
+                    currentAmount = 950.0,
+                    emoji = "📱",
+                    deadline = "2027-01-15",
+                    createdAt = "2026-11-12"
+                ),
+                // Blank name should be skipped cleanly
+                SavingsGoal(id = "goal-blank", name = "   ", targetAmount = 100.0, currentAmount = 10.0)
+            )
+
+            val mergedFirst = SavingsGoalStore.mergeRemoteGoals(remote)
+            assertEquals(3, mergedFirst.size)
+
+            val emg = mergedFirst.first { it.id == "goal-emg" }
+            assertEquals(12000.0, emg.targetAmount)
+            assertEquals(4500.25, emg.currentAmount)
+
+            val trip = mergedFirst.first { it.id == "goal-trip" }
+            assertEquals(2100.0, trip.currentAmount)
+            assertEquals("✈️", trip.emoji)
+            assertEquals("2027-04-01", trip.deadline)
+            assertEquals("2026-10-20", trip.createdAt)
+
+            val laptop = mergedFirst.first { it.name == "New Laptop" }
+            assertEquals("goal-laptop", laptop.id)
+            assertEquals(950.0, laptop.currentAmount)
+
+            // Idempotency: merging the same remote list again yields identical persisted state
+            val mergedSecond = SavingsGoalStore.mergeRemoteGoals(remote)
+            assertEquals(mergedFirst, mergedSecond)
+            assertEquals(mergedFirst, SavingsGoalStore.getAll())
+
+            // exportSyncJson -> parseRemoteGoalsJson round-trip
+            val exportedJson = SavingsGoalStore.exportSyncJson()
+            val parsedRoundTrip = SavingsGoalStore.parseRemoteGoalsJson(exportedJson)
+            assertEquals(mergedFirst, parsedRoundTrip)
+
+            // Raw JSON array + snake_case compatibility
+            val snakeCaseArray = """
+                [
+                  {
+                    "id": "cloud-1",
+                    "name": "House Downpayment",
+                    "target_amount": 50000.5,
+                    "current_amount": 12500.75,
+                    "emoji": "🏠",
+                    "deadline": "2029-12-31",
+                    "created_at": "2026-09-01"
+                  }
+                ]
+            """.trimIndent()
+            val parsedSnake = SavingsGoalStore.parseRemoteGoalsJson(snakeCaseArray)
+            assertEquals(1, parsedSnake.size)
+            assertEquals("House Downpayment", parsedSnake[0].name)
+            assertEquals(50000.5, parsedSnake[0].targetAmount)
+            assertEquals(12500.75, parsedSnake[0].currentAmount)
+            assertEquals("2026-09-01", parsedSnake[0].createdAt)
+
+            // Blank / malformed JSON safely returns empty list
+            assertTrue(SavingsGoalStore.parseRemoteGoalsJson("   ").isEmpty())
+            assertTrue(SavingsGoalStore.parseRemoteGoalsJson("{not valid json").isEmpty())
+
+            // LedgerBackupCore round-trip preserves savings goals
+            val backupJson = LedgerBackupCore.buildBackupJson(
+                accounts = emptyList(),
+                categories = emptyList(),
+                transactions = emptyList(),
+                exportedAt = "2026-12-06T12:00:00",
+                savingsGoals = mergedFirst
+            )
+            val restoredBackup = LedgerBackupCore.parseBackupJson(backupJson)
+            assertEquals(mergedFirst, restoredBackup.savingsGoals)
+            // Full backup JSON can also be parsed directly by parseRemoteGoalsJson
+            assertEquals(mergedFirst, SavingsGoalStore.parseRemoteGoalsJson(backupJson))
+        } finally {
+            SavingsGoalStore.clear()
         }
     }
 }

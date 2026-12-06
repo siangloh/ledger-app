@@ -657,6 +657,20 @@ fun MoreToolsScreen(
                 com.siangloh.ledger.ui.compose.components.SecurityAndBackupCard()
             }
 
+            // 5.5. 外观主题设置 (Appearance Theme Settings)
+            item {
+                val currentThemeMode by ThemePreferenceStore.mode.collectAsState()
+                LaunchedEffect(context) {
+                    ThemePreferenceStore.ensureLoaded(context)
+                }
+                AppearanceSettingsCard(
+                    currentMode = currentThemeMode,
+                    onSelectMode = { newMode ->
+                        ThemePreferenceStore.setMode(context, newMode)
+                    }
+                )
+            }
+
             // 6. 界面语言设置 (Language Settings)
             item {
                 val currentLang = com.siangloh.ledger.util.AppLanguageManager.getLanguage(context)
@@ -1997,6 +2011,100 @@ fun FullLedgerFeaturesCard(
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Component: 外观主题选择卡片 (Appearance / Dark Mode Settings)
+// -----------------------------------------------------------------------------
+@Composable
+fun AppearanceSettingsCard(
+    currentMode: String,
+    onSelectMode: (String) -> Unit
+) {
+    val options = listOf(
+        ThemePreferenceStore.MODE_SYSTEM to stringResource(R.string.appearance_mode_system),
+        ThemePreferenceStore.MODE_LIGHT to stringResource(R.string.appearance_mode_light),
+        ThemePreferenceStore.MODE_DARK to stringResource(R.string.appearance_mode_dark)
+    )
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.DarkMode,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = stringResource(R.string.appearance_settings_title),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    options.forEach { (modeKey, label) ->
+                        val isSelected = currentMode == modeKey
+                        Surface(
+                            shape = RoundedCornerShape(9.dp),
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(9.dp))
+                                .clickable { onSelectMode(modeKey) }
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }

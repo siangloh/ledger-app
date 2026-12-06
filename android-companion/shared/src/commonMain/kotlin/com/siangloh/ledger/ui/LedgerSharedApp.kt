@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -75,13 +76,7 @@ import com.siangloh.ledger.ui.screens.SharedMoreTab
 import com.siangloh.ledger.ui.screens.SharedOverviewTab
 import com.siangloh.ledger.ui.screens.SharedRecordsTab
 import com.siangloh.ledger.ui.theme.LedgerSharedTheme
-import com.siangloh.ledger.ui.theme.PrimaryTeal
-import com.siangloh.ledger.ui.theme.Slate200
-import com.siangloh.ledger.ui.theme.Slate400
-import com.siangloh.ledger.ui.theme.Slate50
-import com.siangloh.ledger.ui.theme.Slate500
 import com.siangloh.ledger.ui.theme.Slate900
-import com.siangloh.ledger.ui.theme.Teal50
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
@@ -201,14 +196,15 @@ fun LedgerSharedApp(runUiSmokeTest: Boolean = false) {
             }
         }
 
+        val colorScheme = MaterialTheme.colorScheme
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Slate50)
+                .background(colorScheme.background)
         ) {
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
-                containerColor = Slate50,
+                containerColor = colorScheme.background,
                 contentWindowInsets = WindowInsets.statusBars,
                 snackbarHost = {
                     SnackbarHost(
@@ -235,7 +231,7 @@ fun LedgerSharedApp(runUiSmokeTest: Boolean = false) {
                                         modifier = Modifier
                                             .size(7.dp)
                                             .clip(CircleShape)
-                                            .background(PrimaryTeal)
+                                            .background(colorScheme.primary)
                                     )
                                     Text(
                                         text = data.visuals.message,
@@ -256,12 +252,12 @@ fun LedgerSharedApp(runUiSmokeTest: Boolean = false) {
                         .calculateBottomPadding()
                     val compactBottomPadding = (rawBottomInset - 14.dp).coerceAtLeast(0.dp)
                     Surface(
-                        color = Color.White,
+                        color = colorScheme.surface,
                         tonalElevation = 0.dp,
                         shadowElevation = 0.dp
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            HorizontalDivider(thickness = 1.dp, color = Slate200)
+                            HorizontalDivider(thickness = 1.dp, color = colorScheme.outline)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -295,14 +291,14 @@ fun LedgerSharedApp(runUiSmokeTest: Boolean = false) {
                                         Box(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(999.dp))
-                                                .background(if (isSelected) Teal50 else Color.Transparent)
+                                                .background(if (isSelected) colorScheme.primaryContainer else Color.Transparent)
                                                 .padding(horizontal = 14.dp, vertical = 3.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
                                                 imageVector = tab.icon,
                                                 contentDescription = null,
-                                                tint = if (isSelected) PrimaryTeal else Slate400,
+                                                tint = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.size(if (tab.index == 2) 23.dp else 21.dp)
                                             )
                                         }
@@ -312,7 +308,7 @@ fun LedgerSharedApp(runUiSmokeTest: Boolean = false) {
                                             fontSize = 11.sp,
                                             lineHeight = 13.sp,
                                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = if (isSelected) PrimaryTeal else Slate500,
+                                            color = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )

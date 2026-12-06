@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Group
@@ -52,6 +53,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -103,6 +105,7 @@ import com.siangloh.ledger.ui.theme.Emerald50
 import com.siangloh.ledger.ui.theme.ExpenseRed
 import com.siangloh.ledger.ui.theme.IncomeGreen
 import com.siangloh.ledger.ui.theme.PrimaryTeal
+import com.siangloh.ledger.ui.theme.SharedThemeStateHolder
 import com.siangloh.ledger.ui.theme.Slate100
 import com.siangloh.ledger.ui.theme.Slate200
 import com.siangloh.ledger.ui.theme.Slate400
@@ -126,6 +129,11 @@ private const val KEY_APP_LOCK_ENABLED = "app_lock_enabled"
 
 private val LanguageCodes = listOf("zh", "en", "ms")
 private val LanguageLabels = listOf("中文", "English", "Melayu")
+private val ThemeModeCodes = listOf(
+    SharedThemeStateHolder.MODE_SYSTEM,
+    SharedThemeStateHolder.MODE_LIGHT,
+    SharedThemeStateHolder.MODE_DARK
+)
 
 private data class ExportDialogInfo(
     val title: String,
@@ -134,6 +142,10 @@ private data class ExportDialogInfo(
 )
 
 private data class MoreExtraCopy(
+    val appearanceTitle: String,
+    val appearanceSubtitle: String,
+    val themeOptions: List<String>,
+    val themeSwitchedFmt: String,
     val savingsGoalsTitle: String,
     val savingsGoalsSubtitle: String,
     val reportTitle: String,
@@ -151,6 +163,10 @@ private data class MoreExtraCopy(
 
 private fun moreExtraCopyFor(lang: String): MoreExtraCopy = when (lang) {
     "en" -> MoreExtraCopy(
+        appearanceTitle = "Appearance",
+        appearanceSubtitle = "Choose light, dark, or match your device setting",
+        themeOptions = listOf("System", "Light", "Dark"),
+        themeSwitchedFmt = "Appearance set to %s",
         savingsGoalsTitle = "Savings Goals",
         savingsGoalsSubtitle = "Set target jars for emergency funds, travel, or milestones",
         reportTitle = "Financial Report",
@@ -166,6 +182,10 @@ private fun moreExtraCopyFor(lang: String): MoreExtraCopy = when (lang) {
         syncFailedToast = "Unable to sync right now. Please try again."
     )
     "ms" -> MoreExtraCopy(
+        appearanceTitle = "Tema",
+        appearanceSubtitle = "Pilih mod cerah, gelap atau ikut tetapan peranti",
+        themeOptions = listOf("Sistem", "Cerah", "Gelap"),
+        themeSwitchedFmt = "Tema ditukar kepada %s",
         savingsGoalsTitle = "Matlamat Simpanan",
         savingsGoalsSubtitle = "Tetapkan tabung sasaran untuk dana kecemasan atau impian",
         reportTitle = "Laporan Kewangan",
@@ -181,6 +201,10 @@ private fun moreExtraCopyFor(lang: String): MoreExtraCopy = when (lang) {
         syncFailedToast = "Gagal menyegerak buat masa ini. Sila cuba lagi."
     )
     else -> MoreExtraCopy(
+        appearanceTitle = "外观主题",
+        appearanceSubtitle = "自定义浅色、深色或跟随系统外观",
+        themeOptions = listOf("跟随系统", "浅色", "深色"),
+        themeSwitchedFmt = "已切换为%s外观",
         savingsGoalsTitle = "储蓄目标罐",
         savingsGoalsSubtitle = "为应急基金、旅行或心愿计划设定专项储蓄目标",
         reportTitle = "月度与年度财务报告",
@@ -224,6 +248,9 @@ fun SharedMoreTab(
     val s = remember(currentLang) { SharedStrings.forLanguage(currentLang) }
     val extraCopy = remember(currentLang) { moreExtraCopyFor(currentLang) }
     val selectedLangIndex = LanguageCodes.indexOf(currentLang).coerceAtLeast(0)
+    val currentThemeMode by SharedThemeStateHolder.themeMode.collectAsState()
+    val selectedThemeIndex = ThemeModeCodes.indexOf(currentThemeMode).coerceAtLeast(0)
+    val colorScheme = MaterialTheme.colorScheme
 
     var isExporting by remember { mutableStateOf(false) }
     var exportDialog by remember { mutableStateOf<ExportDialogInfo?>(null) }
@@ -265,7 +292,7 @@ fun SharedMoreTab(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Slate50)
+            .background(colorScheme.background)
             .testTag("more_root")
             .verticalScroll(scrollState)
             .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -275,15 +302,15 @@ fun SharedMoreTab(
             text = s.settingsTitle,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
-            color = Slate900
+            color = colorScheme.onBackground
         )
 
         // Privacy App Lock Card
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            border = BorderStroke(1.dp, Slate200),
+            colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+            border = BorderStroke(1.dp, colorScheme.outline),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Row(
@@ -295,20 +322,20 @@ fun SharedMoreTab(
             ) {
                 SectionIconBadge(
                     icon = Icons.Rounded.Lock,
-                    tint = PrimaryTeal,
-                    bg = Teal50
+                    tint = colorScheme.primary,
+                    bg = colorScheme.primaryContainer
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = s.appLockTitle,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate900
+                        color = colorScheme.onSurface
                     )
                     Text(
                         text = s.appLockSubtitle,
                         fontSize = 12.sp,
-                        color = Slate500
+                        color = colorScheme.onSurfaceVariant
                     )
                 }
                 Switch(
@@ -354,8 +381,8 @@ fun SharedMoreTab(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            border = BorderStroke(1.dp, Slate200),
+            colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+            border = BorderStroke(1.dp, colorScheme.outline),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Column(
@@ -370,20 +397,20 @@ fun SharedMoreTab(
                 ) {
                     SectionIconBadge(
                         icon = Icons.Rounded.Language,
-                        tint = PrimaryTeal,
-                        bg = Teal50
+                        tint = colorScheme.primary,
+                        bg = colorScheme.primaryContainer
                     )
                     Column {
                         Text(
                             text = s.languageTitle,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate900
+                            color = colorScheme.onSurface
                         )
                         Text(
                             text = s.languageSubtitle,
                             fontSize = 12.sp,
-                            color = Slate500
+                            color = colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -398,6 +425,57 @@ fun SharedMoreTab(
                         showPlatformToast(SharedStrings.format1(updatedStrings.languageSwitchedFmt, LanguageLabels[idx]))
                     },
                     itemTestTagPrefix = "more_lang"
+                )
+            }
+        }
+
+        // Appearance / Theme Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+            border = BorderStroke(1.dp, colorScheme.outline),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    SectionIconBadge(
+                        icon = Icons.Rounded.DarkMode,
+                        tint = colorScheme.primary,
+                        bg = colorScheme.primaryContainer
+                    )
+                    Column {
+                        Text(
+                            text = extraCopy.appearanceTitle,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSurface
+                        )
+                        Text(
+                            text = extraCopy.appearanceSubtitle,
+                            fontSize = 12.sp,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                SharedSegmentedTabs(
+                    options = extraCopy.themeOptions,
+                    selectedIndex = selectedThemeIndex,
+                    onSelect = { idx ->
+                        val mode = ThemeModeCodes[idx]
+                        SharedThemeStateHolder.setThemeMode(mode)
+                        showPlatformToast(SharedStrings.format1(extraCopy.themeSwitchedFmt, extraCopy.themeOptions[idx]))
+                    },
+                    itemTestTagPrefix = "more_theme"
                 )
             }
         }

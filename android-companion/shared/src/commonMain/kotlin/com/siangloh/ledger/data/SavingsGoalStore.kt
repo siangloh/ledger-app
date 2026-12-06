@@ -35,30 +35,7 @@ object SavingsGoalStore {
         val raw = readRaw(KEY_GOALS_JSON)?.trim()
         if (raw.isNullOrEmpty()) return emptyList()
         return try {
-            val arr = JSONArray(raw)
-            val result = ArrayList<SavingsGoal>(arr.length())
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                val id = obj.optString("id", "").trim()
-                val name = obj.optString("name", "").trim()
-                if (id.isBlank() || name.isBlank()) continue
-                val rawTarget = obj.optDouble("targetAmount", 0.0)
-                val rawCurrent = obj.optDouble("currentAmount", 0.0)
-                val safeTarget = if (rawTarget.isFinite() && rawTarget > 0.0) roundCents(rawTarget) else 0.0
-                val safeCurrent = if (rawCurrent.isFinite() && rawCurrent > 0.0) roundCents(rawCurrent) else 0.0
-                result.add(
-                    SavingsGoal(
-                        id = id,
-                        name = name,
-                        targetAmount = safeTarget,
-                        currentAmount = safeCurrent,
-                        emoji = obj.optString("emoji", "🎯").trim().ifBlank { "🎯" },
-                        deadline = obj.optString("deadline", "").trim(),
-                        createdAt = obj.optString("createdAt", "").trim()
-                    )
-                )
-            }
-            result
+            parseGoalsArray(JSONArray(raw), requireId = true)
         } catch (e: Exception) {
             println("SavingsGoalStore: failed to parse savings goals: ${e.message}")
             emptyList()
@@ -126,6 +103,148 @@ object SavingsGoalStore {
         writeRaw(KEY_GOALS_JSON, null)
     }
 
+    /**
+     * Idempotently merges remote savings goals into local storage by matching `id` or
+     * trimmed case-insensitive `name`, persisting and returning the merged list.
+     */
+    fun mergeRemoteGoals(remote: List<SavingsGoal>): List<SavingsGoal> {
+        val merged = getAll().toMutableList()
+        for (incoming in remote) {
+            val cleanName = incoming.name.trim()
+            if (cleanName.isBlank()) continue
+            val cleanId = incoming.id.trim()
+            val safeTarget = if (incoming.targetAmount.isFinite() && incoming.targetAmount > 0.0) {
+                roundCents(incoming.targetAmount)
+            } else {
+                0.0
+            }
+            val safeCurrent = if (incoming.currentAmount.isFinite() && incoming.currentAmount > 0.0) {
+                roundCents(incoming.currentAmount)
+            } else {
+                0.0
+            }
+            val cleanEmoji = incoming.emoji.trim().ifBlank { "🎯" }
+            val cleanDeadline = incoming.deadline.trim()
+            val cleanCreatedAt = incoming.createdAt.trim()
+            val normalizedNameKey = cleanName.lowercase()
+
+            val matchIndex = merged.indexOfFirst { existing ->
+                (cleanId.isNotBlank() && existing.id == cleanId) ||
+                    existing.name.trim().lowercase() == normalizedNameKey
+            }
+
+            if (matchIndex >= 0) {
+                val existing = merged[matchIndex]
+                merged[matchIndex] = existing.copy(
+                    targetAmount = maxOf(existing.targetAmount, safeTarget),
+                    currentAmount = maxOf(existing.currentAmount, safeCurrent),
+                    emoji = if (existing.emoji.isBlank() || existing.emoji == "🎯") cleanEmoji else existing.emoji,
+                    deadline = existing.deadline.ifBlank { cleanDeadline },
+                    createdAt = when {
+                        existing.createdAt.isBlank() -> cleanCreatedAt.ifBlank { todayDateString() }
+                        cleanCreatedAt.isBlank() -> existing.createdAt
+                        else -> minOf(existing.createdAt, cleanCreatedAt)
+                    }
+                )
+            } else {
+                val resolvedId = cleanId.ifBlank {
+                    "goal_${Clock.System.now().toEpochMilliseconds()}_${merged.size + 1}"
+                }
+                merged.add(
+                    SavingsGoal(
+                        id = resolvedId,
+                        name = cleanName,
+                        targetAmount = safeTarget,
+                        currentAmount = safeCurrent,
+                        emoji = cleanEmoji,
+                        deadline = cleanDeadline,
+                        createdAt = cleanCreatedAt.ifBlank { todayDateString() }
+                    )
+                )
+            }
+        }
+        saveAll(merged)
+        return merged
+    }
+
+    fun exportSyncJson(goals: List<SavingsGoal> = getAll()): String {
+        val root = JSONObject()
+            .put("schema_version", 1)
+            .put("savings_goals", toJsonArray(goals))
+        return root.toString()
+    }
+
+    fun parseRemoteGoalsJson(json: String): List<SavingsGoal> {
+        val trimmed = json.trim()
+        if (trimmed.isEmpty()) return emptyList()
+        return try {
+            if (trimmed.startsWith("[")) {
+                parseGoalsArray(JSONArray(trimmed), requireId = false)
+            } else {
+                val root = JSONObject(trimmed)
+                val arr = root.optJSONArray("savings_goals") ?: root.optJSONArray("goals")
+                    ?: return emptyList()
+                parseGoalsArray(arr, requireId = false)
+            }
+        } catch (e: Exception) {
+            println("SavingsGoalStore: failed to parse remote savings goals JSON: ${e.message}")
+            emptyList()
+        }
+    }
+
+    internal fun toJsonArray(goals: List<SavingsGoal>): JSONArray {
+        val arr = JSONArray()
+        for (goal in goals) {
+            val obj = JSONObject()
+                .put("id", goal.id)
+                .put("name", goal.name)
+                .put("targetAmount", if (goal.targetAmount.isFinite() && goal.targetAmount > 0.0) roundCents(goal.targetAmount) else 0.0)
+                .put("currentAmount", if (goal.currentAmount.isFinite() && goal.currentAmount > 0.0) roundCents(goal.currentAmount) else 0.0)
+                .put("emoji", goal.emoji.trim().ifBlank { "🎯" })
+                .put("deadline", goal.deadline.trim())
+                .put("createdAt", goal.createdAt.trim())
+            arr.put(obj)
+        }
+        return arr
+    }
+
+    internal fun parseGoalsArray(arr: JSONArray, requireId: Boolean = false): List<SavingsGoal> {
+        val result = ArrayList<SavingsGoal>(arr.length())
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val id = obj.optString("id", "").trim()
+            val name = obj.optString("name", "").trim()
+            if (name.isBlank() || (requireId && id.isBlank())) continue
+            val rawTarget = if (obj.has("targetAmount")) {
+                obj.optDouble("targetAmount", 0.0)
+            } else {
+                obj.optDouble("target_amount", 0.0)
+            }
+            val rawCurrent = if (obj.has("currentAmount")) {
+                obj.optDouble("currentAmount", 0.0)
+            } else {
+                obj.optDouble("current_amount", 0.0)
+            }
+            val safeTarget = if (rawTarget.isFinite() && rawTarget > 0.0) roundCents(rawTarget) else 0.0
+            val safeCurrent = if (rawCurrent.isFinite() && rawCurrent > 0.0) roundCents(rawCurrent) else 0.0
+            val createdAt = obj.optString("createdAt", "").trim().ifBlank {
+                obj.optString("created_at", "").trim()
+            }
+            result.add(
+                SavingsGoal(
+                    id = id,
+                    name = name,
+                    targetAmount = safeTarget,
+                    currentAmount = safeCurrent,
+                    emoji = obj.optString("emoji", "🎯").trim().ifBlank { "🎯" },
+                    deadline = obj.optString("deadline", "").trim(),
+                    createdAt = createdAt
+                )
+            )
+        }
+        return result
+    }
+
     fun progress(goal: SavingsGoal): SavingsGoalProgress {
         val safeTarget = if (goal.targetAmount.isFinite() && goal.targetAmount > 0.0) {
             roundCents(goal.targetAmount)
@@ -154,19 +273,7 @@ object SavingsGoalStore {
     }
 
     private fun saveAll(goals: List<SavingsGoal>) {
-        val arr = JSONArray()
-        for (goal in goals) {
-            val obj = JSONObject()
-                .put("id", goal.id)
-                .put("name", goal.name)
-                .put("targetAmount", goal.targetAmount)
-                .put("currentAmount", goal.currentAmount)
-                .put("emoji", goal.emoji)
-                .put("deadline", goal.deadline)
-                .put("createdAt", goal.createdAt)
-            arr.put(obj)
-        }
-        writeRaw(KEY_GOALS_JSON, arr.toString())
+        writeRaw(KEY_GOALS_JSON, toJsonArray(goals).toString())
     }
 
     private fun readRaw(key: String): String? {

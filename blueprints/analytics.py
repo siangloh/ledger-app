@@ -3,8 +3,10 @@ from datetime import date
 from flask import Blueprint, request, jsonify, render_template, session
 
 from core.db import get_db, get_current_user_id
+from core.extensions import csrf
 from core.utils import shift_month
 from core.i18n import t, get_current_locale
+from blueprints.auto_track import _resolve_native_user
 from services.poster_service import get_monthly_poster_data, build_yearly_report
 from services.savings_service import (
     is_tx_from_savings,
@@ -13,6 +15,7 @@ from services.savings_service import (
     update_savings_goal,
     delete_savings_goal,
     adjust_savings_goal_with_transaction,
+    sync_savings_goals,
 )
 from services.cashflow_analysis_service import (
     get_monthly_cashflow_summary, update_bill_payment, update_bill, confirm_scheduled_transaction,
@@ -483,10 +486,11 @@ def api_monthly_poster():
 
 @analytics_bp.route('/api/savings-goals', methods=['GET'], endpoint='api_savings_goals_list')
 def api_savings_goals_list():
-    user_id = session.get('user_id')
-    if not user_id:
-        return jsonify({'ok': False, 'message': 'Unauthorized'}), 401
     db = get_db()
+    user_id, err = _resolve_native_user(db)
+    if err:
+        msg, code = err
+        return jsonify({'ok': False, 'message': msg}), code
     goals = list_savings_goals(user_id=user_id, db=db)
     total_saved = round(sum(g['current_amount'] for g in goals), 2)
     total_target = round(sum(g['target_amount'] for g in goals), 2)
@@ -496,6 +500,39 @@ def api_savings_goals_list():
         'total_saved': total_saved,
         'total_target': total_target,
     })
+
+
+@analytics_bp.route('/api/savings-goals/sync', methods=['POST'], endpoint='api_savings_goals_sync')
+@csrf.exempt
+def api_savings_goals_sync():
+    db = get_db()
+    user_id, err = _resolve_native_user(db)
+    if err:
+        msg, code = err
+        return jsonify({'ok': False, 'message': msg}), code
+
+    payload = request.get_json(silent=True)
+    if payload is None:
+        incoming_goals = []
+    elif isinstance(payload, dict):
+        incoming_goals = payload.get('goals', [])
+    elif isinstance(payload, list):
+        incoming_goals = payload
+    else:
+        return jsonify({'ok': False, 'message': '请求数据格式无效'}), 400
+
+    try:
+        goals = sync_savings_goals(user_id=user_id, incoming_goals=incoming_goals, db=db)
+        total_saved = round(sum(g['current_amount'] for g in goals), 2)
+        total_target = round(sum(g['target_amount'] for g in goals), 2)
+        return jsonify({
+            'ok': True,
+            'goals': goals,
+            'total_saved': total_saved,
+            'total_target': total_target,
+        })
+    except ValueError as exc:
+        return jsonify({'ok': False, 'message': str(exc)}), 400
 
 
 @analytics_bp.route('/api/savings-goals', methods=['POST'], endpoint='api_savings_goals_create')

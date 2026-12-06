@@ -543,3 +543,161 @@ def adjust_savings_goal_with_transaction(
     goal = _serialize_savings_goal(row)
     goal["applied_delta"] = applied_delta
     return {"goal": goal, "transaction_id": tx_id}
+
+
+def _parse_optional_goal_id(raw_id: Any) -> Optional[int]:
+    if raw_id is None or raw_id == "" or isinstance(raw_id, bool):
+        return None
+    try:
+        parsed = int(raw_id)
+        return parsed if parsed > 0 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def sync_savings_goals(
+    user_id: int,
+    incoming_goals: Any,
+    db: Any,
+) -> List[Dict[str, Any]]:
+    """
+    Idempotently merge incoming savings goals for user_id by `id` or normalized `name`.
+
+    - Validates all finite amounts via `_parse_finite_float` before mutating the DB.
+    - Strictly scoped to `user_id` (foreign IDs are ignored and never mutated).
+    - Commits atomically, bumps `data_version`, and returns the authoritative list.
+    """
+    if db is None or not user_id:
+        raise ValueError("缺少数据库连接或用户信息")
+    if incoming_goals is None:
+        raw_items: List[Any] = []
+    elif isinstance(incoming_goals, (list, tuple)):
+        raw_items = list(incoming_goals)
+    else:
+        raise ValueError("储蓄目标列表格式无效")
+
+    validated_items: List[Dict[str, Any]] = []
+    for item in raw_items:
+        if not isinstance(item, dict):
+            raise ValueError("储蓄目标条目格式无效")
+
+        clean_name = str(item.get("name") or "").strip()
+        if not clean_name:
+            raise ValueError("目标名称不能为空")
+
+        target_val = round(_parse_finite_float(item.get("target_amount"), "目标金额格式无效"), 2)
+        if target_val <= 0:
+            raise ValueError("目标金额必须大于 0")
+
+        raw_current = item.get("current_amount", 0.0)
+        if raw_current in (None, ""):
+            raw_current = 0.0
+        current_val = round(max(0.0, _parse_finite_float(raw_current, "当前已存金额格式无效")), 2)
+
+        clean_emoji = (str(item.get("emoji") or "🎯").strip() or "🎯")[:8]
+        clean_deadline = str(item.get("deadline") or "").strip()[:20]
+        incoming_id = _parse_optional_goal_id(item.get("id"))
+
+        validated_items.append({
+            "id": incoming_id,
+            "name": clean_name,
+            "norm_name": clean_name.casefold(),
+            "target_amount": target_val,
+            "current_amount": current_val,
+            "emoji": clean_emoji,
+            "deadline": clean_deadline,
+        })
+
+    ensure_savings_goals_table(db)
+    existing_rows = db.execute(
+        """
+        SELECT id, user_id, name, target_amount, current_amount, emoji, deadline, created_at, updated_at
+        FROM savings_goals
+        WHERE user_id = ?
+        """,
+        (user_id,),
+    ).fetchall()
+
+    existing_by_id: Dict[int, Dict[str, Any]] = {}
+    existing_by_norm_name: Dict[str, Dict[str, Any]] = {}
+    for row in existing_rows:
+        entry = {
+            "id": int(row["id"]),
+            "norm_name": str(row["name"] or "").strip().casefold(),
+        }
+        existing_by_id[entry["id"]] = entry
+        if entry["norm_name"] and entry["norm_name"] not in existing_by_norm_name:
+            existing_by_norm_name[entry["norm_name"]] = entry
+
+    now_iso = datetime.now().isoformat()
+    mutated = False
+
+    try:
+        for item in validated_items:
+            matched = None
+            if item["id"] is not None and item["id"] in existing_by_id:
+                matched = existing_by_id[item["id"]]
+            elif item["norm_name"] in existing_by_norm_name:
+                matched = existing_by_norm_name[item["norm_name"]]
+
+            if matched is not None:
+                goal_id = matched["id"]
+                old_norm_name = matched["norm_name"]
+                db.execute(
+                    """
+                    UPDATE savings_goals
+                    SET name = ?, target_amount = ?, current_amount = ?, emoji = ?, deadline = ?, updated_at = ?
+                    WHERE id = ? AND user_id = ?
+                    """,
+                    (
+                        item["name"],
+                        item["target_amount"],
+                        item["current_amount"],
+                        item["emoji"],
+                        item["deadline"],
+                        now_iso,
+                        goal_id,
+                        user_id,
+                    ),
+                )
+                if old_norm_name != item["norm_name"]:
+                    if existing_by_norm_name.get(old_norm_name) is matched:
+                        existing_by_norm_name.pop(old_norm_name, None)
+                    matched["norm_name"] = item["norm_name"]
+                    existing_by_norm_name[item["norm_name"]] = matched
+                mutated = True
+            else:
+                cur = db.execute(
+                    """
+                    INSERT INTO savings_goals (user_id, name, target_amount, current_amount, emoji, deadline, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        user_id,
+                        item["name"],
+                        item["target_amount"],
+                        item["current_amount"],
+                        item["emoji"],
+                        item["deadline"],
+                        now_iso,
+                        now_iso,
+                    ),
+                )
+                new_id = int(cur.lastrowid)
+                new_entry = {"id": new_id, "norm_name": item["norm_name"]}
+                existing_by_id[new_id] = new_entry
+                existing_by_norm_name[item["norm_name"]] = new_entry
+                mutated = True
+
+        db.commit()
+    except Exception:
+        try:
+            db.rollback()
+        except Exception as rb_exc:
+            logger.debug("Rollback failed during sync_savings_goals: %s", rb_exc)
+        raise
+
+    if mutated:
+        _bump_savings_goal_version("savings_goals_synced", user_id, None, db)
+
+    return list_savings_goals(user_id=user_id, db=db)

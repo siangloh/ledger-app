@@ -78,8 +78,22 @@ fun SavingsGoalsScreen(
         }
     }
 
+    fun triggerBackgroundGoalSync() {
+        scope.launch {
+            val res = withContext(Dispatchers.IO) {
+                AndroidSavingsGoalStore.syncWithServer(context)
+            }
+            res.onSuccess { synced ->
+                goals = synced
+            }.onFailure { err ->
+                Log.w(SAVINGS_GOALS_TAG, "Background savings goals sync failed: ${err.message}", err)
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         reloadGoals()
+        triggerBackgroundGoalSync()
         defaultAccountId = withContext(Dispatchers.IO) {
             try {
                 NativeLedgerApi.getAccounts(context).getOrNull()?.accounts
@@ -333,6 +347,7 @@ fun SavingsGoalsScreen(
                         }
                     }
                     reloadGoals()
+                    triggerBackgroundGoalSync()
                     showAddDialog = false
                     editingGoal = null
                     Toast.makeText(
@@ -384,6 +399,7 @@ fun SavingsGoalsScreen(
                             AndroidSavingsGoalStore.adjustAmount(context, goal.id, amount)
                         }
                         reloadGoals()
+                        triggerBackgroundGoalSync()
                         depositingGoal = null
                         Toast.makeText(
                             context,
@@ -456,6 +472,7 @@ fun SavingsGoalsScreen(
                             AndroidSavingsGoalStore.adjustAmount(context, goal.id, -actualWithdraw)
                         }
                         reloadGoals()
+                        triggerBackgroundGoalSync()
                         withdrawingGoal = null
                         Toast.makeText(
                             context,
@@ -507,6 +524,7 @@ fun SavingsGoalsScreen(
                                 AndroidSavingsGoalStore.deleteGoal(context, goal.id)
                             }
                             reloadGoals()
+                            triggerBackgroundGoalSync()
                             deletingGoal = null
                             Toast.makeText(
                                 context,

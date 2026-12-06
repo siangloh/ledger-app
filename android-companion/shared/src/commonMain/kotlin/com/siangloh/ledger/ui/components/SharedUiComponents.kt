@@ -69,6 +69,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -114,20 +115,21 @@ fun SharedSegmentedTabs(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    activePillColor: Color = Color.White,
-    activeTextColor: Color = PrimaryTeal,
+    activePillColor: Color = MaterialTheme.colorScheme.surface,
+    activeTextColor: Color = MaterialTheme.colorScheme.primary,
     itemTestTagPrefix: String? = null
 ) {
     if (options.isEmpty()) return
     val safeIndex = selectedIndex.coerceIn(0, options.lastIndex)
+    val colorScheme = MaterialTheme.colorScheme
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .height(44.dp),
         shape = RoundedCornerShape(14.dp),
-        color = Slate100,
-        border = BorderStroke(1.dp, Slate200)
+        color = colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, colorScheme.outline)
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -151,7 +153,7 @@ fun SharedSegmentedTabs(
                     .fillMaxHeight(),
                 shape = RoundedCornerShape(11.dp),
                 color = activePillColor,
-                border = BorderStroke(0.5.dp, Slate200),
+                border = BorderStroke(0.5.dp, colorScheme.outline),
                 shadowElevation = 1.dp
             ) {}
 
@@ -159,7 +161,7 @@ fun SharedSegmentedTabs(
                 options.forEachIndexed { index, label ->
                     val isSelected = index == safeIndex
                     val textColor by animateColorAsState(
-                        targetValue = if (isSelected) activeTextColor else Slate600,
+                        targetValue = if (isSelected) activeTextColor else colorScheme.onSurfaceVariant,
                         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                         label = "segmented_text_color"
                     )

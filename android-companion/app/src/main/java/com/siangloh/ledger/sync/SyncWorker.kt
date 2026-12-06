@@ -170,6 +170,15 @@ class SyncWorker(
                 Log.w(TAG, "checkAndGenerateDueRecurring failed during background sync: ${e.message}", e)
             }
 
+            try {
+                val goalsRes = com.siangloh.ledger.data.AndroidSavingsGoalStore.syncWithServer(applicationContext)
+                goalsRes.onFailure { err ->
+                    Log.w(TAG, "Savings goals sync failed during background sync: ${err.message}", err)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Savings goals sync skipped/failed during background sync: ${e.message}", e)
+            }
+
             val db = AppDatabase.getInstance(applicationContext)
 
             // 0. 启动时重置上次异常中断或超时遗留的 syncing 状态通知与卡滞的待同步交易，避免永久卡死

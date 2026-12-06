@@ -518,3 +518,191 @@ def test_yearly_report_uses_annual_copy(flask_app, admin_user_id):
             lower_combined = combined.lower()
             for token in forbidden_tokens:
                 assert token.lower() not in lower_combined, f"Found '{token}' in yearly report ({lang}): {combined}"
+
+
+# ---------------------------------------------------------------------------
+# 5. Savings Goals Cloud Sync API Tests (Web Session + API Key)
+# ---------------------------------------------------------------------------
+
+def test_savings_goals_sync_session_api_key_and_idempotency(logged_in_client, flask_app, admin_user_id):
+    anon = flask_app.app.test_client()
+    api_headers = {"X-API-KEY": "test-auto-track-key", "Content-Type": "application/json"}
+
+    # Unauthenticated sync rejected
+    r_unauth = anon.post("/api/savings-goals/sync", json={"goals": []})
+    assert r_unauth.status_code == 401
+
+    created_ids = []
+    try:
+        # 1. Sync via Mobile API Key (creates two goals)
+        r_sync1 = anon.post(
+            "/api/savings-goals/sync",
+            json={
+                "goals": [
+                    {
+                        "name": "Sync Emergency Fund",
+                        "target_amount": 8000,
+                        "current_amount": 1200,
+                        "emoji": "🛡️",
+                        "deadline": "2027-12-31",
+                    },
+                    {
+                        "name": "Sync Japan Trip",
+                        "target_amount": 5000,
+                        "current_amount": 500,
+                        "emoji": "✈️",
+                        "deadline": "2027-06-01",
+                    },
+                ]
+            },
+            headers=api_headers,
+        )
+        assert r_sync1.status_code == 200
+        d1 = r_sync1.get_json()
+        assert d1["ok"] is True
+        by_name1 = {g["name"]: g for g in d1["goals"]}
+        assert "Sync Emergency Fund" in by_name1
+        assert "Sync Japan Trip" in by_name1
+        em_id = by_name1["Sync Emergency Fund"]["id"]
+        jp_id = by_name1["Sync Japan Trip"]["id"]
+        created_ids.extend([em_id, jp_id])
+
+        # GET /api/savings-goals via API Key also works
+        r_get_key = anon.get("/api/savings-goals", headers=api_headers)
+        assert r_get_key.status_code == 200
+        assert any(g["id"] == em_id for g in r_get_key.get_json()["goals"])
+
+        # 2. Idempotent re-sync via Web Session:
+        #    - match by normalized name (different casing & whitespace)
+        #    - match by explicit id (with renamed title)
+        r_sync2 = logged_in_client.post(
+            "/api/savings-goals/sync",
+            json={
+                "goals": [
+                    {
+                        "name": "  sync emergency fund  ",
+                        "target_amount": 9000,
+                        "current_amount": 2500,
+                        "emoji": "🛡️",
+                        "deadline": "2027-12-31",
+                    },
+                    {
+                        "id": jp_id,
+                        "name": "Sync Tokyo Trip",
+                        "target_amount": 5500,
+                        "current_amount": 1500,
+                        "emoji": "🗼",
+                        "deadline": "2027-07-01",
+                    },
+                ]
+            },
+        )
+        assert r_sync2.status_code == 200
+        d2 = r_sync2.get_json()
+        assert d2["ok"] is True
+        matching_em = [g for g in d2["goals"] if g["id"] == em_id or g["name"].lower() == "sync emergency fund"]
+        assert len(matching_em) == 1
+        assert matching_em[0]["id"] == em_id
+        assert matching_em[0]["target_amount"] == 9000.0
+        assert matching_em[0]["current_amount"] == 2500.0
+
+        matching_jp = [g for g in d2["goals"] if g["id"] == jp_id]
+        assert len(matching_jp) == 1
+        assert matching_jp[0]["name"] == "Sync Tokyo Trip"
+        assert matching_jp[0]["current_amount"] == 1500.0
+    finally:
+        for gid in created_ids:
+            logged_in_client.delete(f"/api/savings-goals/{gid}")
+
+
+def test_savings_goals_sync_rejects_nan_infinity_and_isolates_users(logged_in_client, flask_app, admin_user_id):
+    # Create an admin goal first
+    r_create = logged_in_client.post(
+        "/api/savings-goals",
+        json={"name": "Admin Sync Target", "target_amount": 4000, "current_amount": 800},
+    )
+    assert r_create.status_code == 201
+    admin_goal_id = r_create.get_json()["goal"]["id"]
+
+    other_user_id = "other-sync-isolation-uid"
+    now_iso = datetime.now().isoformat()
+    db = _open_db(flask_app)
+    try:
+        db.execute(
+            "INSERT OR IGNORE INTO users (id, username, password_hash, created_at) VALUES (?, ?, ?, ?)",
+            (other_user_id, "other_sync_user", "dummy-hash", now_iso),
+        )
+        db.commit()
+    finally:
+        db.close()
+
+    other_client = flask_app.app.test_client()
+    with other_client.session_transaction() as sess:
+        sess["logged_in"] = True
+        sess["user_id"] = other_user_id
+        sess["username"] = "other_sync_user"
+
+    try:
+        # 1. NaN / Infinity / -Infinity rejected atomically with 400 (valid item in same batch must NOT be persisted)
+        for bad_val in ("NaN", "Infinity", "-Infinity"):
+            r_bad_target = logged_in_client.post(
+                "/api/savings-goals/sync",
+                json={
+                    "goals": [
+                        {"name": "Should Not Persist Atomic", "target_amount": 1000, "current_amount": 100},
+                        {"name": "Bad Target", "target_amount": bad_val, "current_amount": 0},
+                    ]
+                },
+            )
+            assert r_bad_target.status_code == 400
+            assert r_bad_target.get_json()["ok"] is False
+
+            r_bad_curr = logged_in_client.post(
+                "/api/savings-goals/sync",
+                json={
+                    "goals": [
+                        {"name": "Bad Current", "target_amount": 1000, "current_amount": bad_val},
+                    ]
+                },
+            )
+            assert r_bad_curr.status_code == 400
+            assert r_bad_curr.get_json()["ok"] is False
+
+        r_check_atomic = logged_in_client.get("/api/savings-goals")
+        assert all(g["name"] != "Should Not Persist Atomic" for g in r_check_atomic.get_json()["goals"])
+
+        # 2. Cross-user isolation: other_user sending admin_goal_id must NOT mutate admin's goal
+        r_other_sync = other_client.post(
+            "/api/savings-goals/sync",
+            json={
+                "goals": [
+                    {
+                        "id": admin_goal_id,
+                        "name": "Hijacked Name",
+                        "target_amount": 99999,
+                        "current_amount": 99999,
+                    }
+                ]
+            },
+        )
+        assert r_other_sync.status_code == 200
+        other_goals = r_other_sync.get_json()["goals"]
+        assert len(other_goals) == 1
+        assert other_goals[0]["id"] != admin_goal_id
+        assert other_goals[0]["user_id"] == other_user_id
+
+        # Admin's goal remains completely untouched
+        r_admin_after = logged_in_client.get("/api/savings-goals")
+        admin_goal = next(g for g in r_admin_after.get_json()["goals"] if g["id"] == admin_goal_id)
+        assert admin_goal["name"] == "Admin Sync Target"
+        assert admin_goal["target_amount"] == 4000.0
+        assert admin_goal["current_amount"] == 800.0
+    finally:
+        logged_in_client.delete(f"/api/savings-goals/{admin_goal_id}")
+        db = _open_db(flask_app)
+        try:
+            db.execute("DELETE FROM savings_goals WHERE user_id = ?", (other_user_id,))
+            db.execute("DELETE FROM users WHERE id = ?", (other_user_id,))
+            db.commit()
+        finally:
+            db.close()

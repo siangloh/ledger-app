@@ -24,7 +24,8 @@ data class BackupPayload(
     val transactions: List<LocalTransaction>,
     val monthlyBudget: Double? = null,
     val categoryBudgets: Map<String, Double>? = null,
-    val recurringBills: List<RecurringBill>? = null
+    val recurringBills: List<RecurringBill>? = null,
+    val savingsGoals: List<SavingsGoal>? = null
 )
 
 data class BackupExportSummary(
@@ -51,6 +52,7 @@ object LedgerBackupCore {
         val monthlyBudget = BudgetStore.getMonthlyBudget()
         val categoryBudgets = BudgetStore.getCategoryBudgets()
         val recurringBills = RecurringBillStore.getAll()
+        val savingsGoals = SavingsGoalStore.getAll()
         val exportedAt = currentIsoTimestamp()
         val json = buildBackupJson(
             accounts = accounts,
@@ -59,7 +61,8 @@ object LedgerBackupCore {
             exportedAt = exportedAt,
             monthlyBudget = monthlyBudget,
             categoryBudgets = categoryBudgets,
-            recurringBills = recurringBills
+            recurringBills = recurringBills,
+            savingsGoals = savingsGoals
         )
         BackupExportSummary(
             accountCount = accounts.size,
@@ -127,6 +130,10 @@ object LedgerBackupCore {
                 RecurringBillStore.upsert(bill)
             }
         }
+        if (payload.savingsGoals != null) {
+            SavingsGoalStore.clear()
+            SavingsGoalStore.mergeRemoteGoals(payload.savingsGoals)
+        }
         SharedLedgerEngine.notifyDataChanged()
     }
 
@@ -137,7 +144,8 @@ object LedgerBackupCore {
         exportedAt: String,
         monthlyBudget: Double = 0.0,
         categoryBudgets: Map<String, Double> = emptyMap(),
-        recurringBills: List<RecurringBill> = emptyList()
+        recurringBills: List<RecurringBill> = emptyList(),
+        savingsGoals: List<SavingsGoal> = emptyList()
     ): String {
         val root = JSONObject()
         root.put("schema_version", CURRENT_SCHEMA_VERSION)
@@ -219,6 +227,7 @@ object LedgerBackupCore {
             })
         }
         root.put("recurring_bills", billArray)
+        root.put("savings_goals", SavingsGoalStore.toJsonArray(savingsGoals))
 
         return root.toString(2)
     }
@@ -346,6 +355,14 @@ object LedgerBackupCore {
             null
         }
 
+        val savingsGoals: List<SavingsGoal>? = if (root.has("savings_goals") && !root.isNull("savings_goals")) {
+            val goalArray = root.optJSONArray("savings_goals")
+                ?: throw IllegalArgumentException("Invalid savings_goals format")
+            SavingsGoalStore.parseGoalsArray(goalArray, requireId = false)
+        } else {
+            null
+        }
+
         return BackupPayload(
             schemaVersion = version,
             exportedAt = root.optString("exported_at", ""),
@@ -354,7 +371,8 @@ object LedgerBackupCore {
             transactions = transactions,
             monthlyBudget = monthlyBudget,
             categoryBudgets = categoryBudgets,
-            recurringBills = recurringBills
+            recurringBills = recurringBills,
+            savingsGoals = savingsGoals
         )
     }
 

@@ -1290,4 +1290,14 @@
     <string name="sync_status_hours_ago_fmt">Synced · %1$dh ago</string>
     <string name="sync_status_date_fmt">Synced · %1$s</string>
     <string name="sync_status_retry_needed">Tap to retry sync</string>
+
+    <!-- Battery Optimization Banner -->
+    <string name="battery_banner_warning">⚠️ To keep automatic notification tracking running reliably, please disable battery optimization and allow auto-start.</string>
+    <string name="battery_banner_action">Settings</string>
+
+    <!-- Appearance Theme -->
+    <string name="appearance_settings_title">Appearance</string>
+    <string name="appearance_mode_system">System</string>
+    <string name="appearance_mode_light">Light</string>
+    <string name="appearance_mode_dark">Dark</string>
 </resources>

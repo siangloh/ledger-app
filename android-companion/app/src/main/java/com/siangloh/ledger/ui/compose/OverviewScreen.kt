@@ -1357,15 +1357,32 @@ fun UnifiedOverviewHeroCard(
 
             if (income > 0 || expense > 0 || savings > 0) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
+                            Box(
+                                Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(HeroExpenseColor)
+                            )
+                            Text(
+                                stringResource(R.string.used_amount_fmt, String.format(Locale.getDefault(), "%,.2f", expense)),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Slate800,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                        if (savings > 0) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -1374,33 +1391,16 @@ fun UnifiedOverviewHeroCard(
                                     Modifier
                                         .size(8.dp)
                                         .clip(CircleShape)
-                                        .background(HeroExpenseColor)
+                                        .background(Color(0xFFD97706))
                                 )
                                 Text(
-                                    stringResource(R.string.used_amount_fmt, String.format(Locale.getDefault(), "%,.2f", expense)),
+                                    stringResource(R.string.savings_amount_fmt, String.format(Locale.getDefault(), "%,.2f", savings)),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Slate800
+                                    color = Color(0xFFD97706),
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
-                            }
-                            if (savings > 0) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Box(
-                                        Modifier
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(0xFFD97706))
-                                    )
-                                    Text(
-                                        stringResource(R.string.savings_amount_fmt, String.format(Locale.getDefault(), "%,.2f", savings)),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFFD97706)
-                                    )
-                                }
                             }
                         }
                         Row(
@@ -1418,7 +1418,9 @@ fun UnifiedOverviewHeroCard(
                                 else stringResource(R.string.net_deficit_fmt, String.format(Locale.getDefault(), "%,.2f", Math.abs(net))),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isPositive) HeroAvailableColor else ExpenseRed
+                                color = if (isPositive) HeroAvailableColor else ExpenseRed,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -1472,7 +1474,7 @@ fun UnifiedOverviewHeroCard(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -1489,15 +1491,28 @@ fun UnifiedOverviewHeroCard(
                                 )
                             },
                             fontSize = 11.sp,
-                            color = Slate500
+                            color = Slate500,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
+                        val rateLabel = (if (isPositive) {
+                            stringResource(R.string.overview_surplus_rate)
+                        } else {
+                            stringResource(R.string.overview_deficit_rate)
+                        }).trim()
+                        val ratePct = if (income > 0) {
+                            "${String.format(Locale.getDefault(), "%.1f", Math.abs(net / income * 100.0))}%"
+                        } else {
+                            "100.0%"
+                        }
                         Text(
-                            text = (if (isPositive) stringResource(R.string.overview_surplus_rate) else stringResource(R.string.overview_deficit_rate)) +
-                                (if (income > 0) "${String.format(Locale.getDefault(), "%.1f", Math.abs(net / income * 100.0))}%"
-                                 else "100.0%"),
+                            text = "$rateLabel $ratePct",
                             fontSize = 11.sp,
                             color = if (isPositive) HeroAvailableColor else ExpenseRed,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }

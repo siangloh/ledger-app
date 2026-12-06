@@ -1220,4 +1220,14 @@
     <string name="sync_status_hours_ago_fmt">Diselaraskan · %1$d jam lalu</string>
     <string name="sync_status_date_fmt">Diselaraskan · %1$s</string>
     <string name="sync_status_retry_needed">Ketik untuk cuba semula</string>
+
+    <!-- Sepanduk Pengoptimuman Bateri -->
+    <string name="battery_banner_warning">⚠️ Untuk memastikan penjejakan notifikasi automatik berjalan lancar, sila matikan pengoptimuman bateri dan benarkan mula automatik.</string>
+    <string name="battery_banner_action">Tetapan</string>
+
+    <!-- Tema Paparan -->
+    <string name="appearance_settings_title">Tema</string>
+    <string name="appearance_mode_system">Sistem</string>
+    <string name="appearance_mode_light">Cerah</string>
+    <string name="appearance_mode_dark">Gelap</string>
 </resources>

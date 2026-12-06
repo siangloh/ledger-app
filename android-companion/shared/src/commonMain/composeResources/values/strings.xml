@@ -1220,4 +1220,14 @@
     <string name="sync_status_hours_ago_fmt">已同步 · %1$d小时前</string>
     <string name="sync_status_date_fmt">已同步 · %1$s</string>
     <string name="sync_status_retry_needed">点击重试同步</string>
+
+    <!-- 电池优化横幅 -->
+    <string name="battery_banner_warning">⚠️ 为防止系统限制后台自动记账，请关闭电池优化并允许自启动。</string>
+    <string name="battery_banner_action">去设置</string>
+
+    <!-- 外观主题 -->
+    <string name="appearance_settings_title">外观主题</string>
+    <string name="appearance_mode_system">跟随系统</string>
+    <string name="appearance_mode_light">浅色</string>
+    <string name="appearance_mode_dark">深色</string>
 </resources>

@@ -100,12 +100,12 @@ fun MainAppScreen(
         bottomBar = {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                border = BorderStroke(1.dp, Slate200),
-                color = Color.White
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                color = MaterialTheme.colorScheme.surface
             ) {
                 NavigationBar(
-                    containerColor = Color.White,
-                    contentColor = Slate600,
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     tonalElevation = 0.dp,
                     modifier = Modifier.navigationBarsPadding()
                 ) {
@@ -138,18 +138,18 @@ fun MainAppScreen(
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = PrimaryTealSubtle,
-                                selectedIconColor = PrimaryTeal,
-                                unselectedIconColor = Slate400,
-                                selectedTextColor = PrimaryTeal,
-                                unselectedTextColor = Slate500
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         )
                     }
                 }
             }
         },
-        containerColor = Slate50
+        containerColor = MaterialTheme.colorScheme.background
     ) { paddingValues ->
         Box(
             modifier = Modifier

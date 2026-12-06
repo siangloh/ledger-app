@@ -26,7 +26,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="⚠️ 为防止小米/OPPO/vivo等系统杀掉通知自动记账服务，请关闭电池优化并允许自启动。"
+            android:text="@string/battery_banner_warning"
             android:textColor="#856404"
             android:textSize="12sp" />
 
@@ -35,7 +35,7 @@
             style="@style/Widget.MaterialComponents.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="36dp"
-            android:text="去设置"
+            android:text="@string/battery_banner_action"
             android:textColor="@color/navy_primary"
             android:textSize="12sp" />
 
@@ -45,7 +45,7 @@
             android:layout_height="32dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@android:drawable/ic_menu_close_clear_cancel"
-            android:contentDescription="关闭" />
+            android:contentDescription="@string/common_close" />
     </LinearLayout>
 
     <!-- 原生 Jetpack Compose 主界面视图 (仿 ExpenseMY，毫秒级秒开、深色卡片、手势高刷) -->

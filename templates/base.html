@@ -64,7 +64,7 @@
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icons/favicon.svg') }}">
     <link rel="icon" type="image/png" sizes="192x192" href="{{ url_for('static', filename='icons/icon-192.png') }}">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=20261007_v5">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=20261206_v2">
 </head>
 
 <body>
@@ -191,6 +191,12 @@
                         {% endfor %}
                     </div>
                 </div>
+
+                <!-- 主题外观切换 (跟随系统 / 暗色 / 浅色) -->
+                <button type="button" class="nav-theme-btn" id="themeToggleBtn" title="切换外观主题" aria-label="切换外观主题" onclick="cycleThemeMode()">
+                    <span id="themeToggleIcon">🖥️</span>
+                    <span class="theme-label" id="themeToggleLabel">自动</span>
+                </button>
 
                 <!-- 隐私模式切换 -->
                 <button type="button" class="nav-privacy-btn" id="privacyToggleBtn" title="{{ t('nav.privacy_title') }}" aria-label="{{ t('nav.privacy_toggle_aria') }}" onclick="togglePrivacyMode()">
@@ -340,6 +346,15 @@
             <!-- 模块 2: 偏好设置与系统控制 (卡片式分组列表，带开关与状态标记) -->
             <div class="sheet-section-title">{{ t('nav.sheet_sec_system', '偏好与系统控制') }}</div>
             <div class="sheet-list-group">
+                <div class="sheet-list-item" onclick="cycleThemeMode();" style="cursor: pointer;">
+                    <div class="sheet-list-icon" id="mobileSheetThemeIcon">🖥️</div>
+                    <div class="sheet-list-content">
+                        <div class="sheet-list-title">{{ t('settings.theme_mode', '主题模式') }}</div>
+                        <div class="sheet-list-desc">切换浅色、暗色或跟随系统</div>
+                    </div>
+                    <span id="mobileSheetThemeBadge" class="sheet-pill-badge badge-off">自动</span>
+                </div>
+
                 <div class="sheet-list-item" onclick="togglePrivacyMode();" style="cursor: pointer;">
                     <div class="sheet-list-icon" id="mobileSheetPrivacyIcon">👁</div>
                     <div class="sheet-list-content">
@@ -414,7 +429,7 @@
     <script src="{{ url_for('static', filename='vendor/htmx.min.js') }}"></script>
     <script src="{{ url_for('static', filename='vendor/sweetalert2.all.min.js') }}" defer></script>
     <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}" defer></script>
-    <script src="{{ url_for('static', filename='app.js') }}?v=20261206_v1"></script>
+    <script src="{{ url_for('static', filename='app.js') }}?v=20261206_v2"></script>
     <script>
         // Nav dropdown: hover (CSS) + click to pin open/close
         (function () {

@@ -31,6 +31,14 @@ img, canvas, svg, video { max-width: 100%; height: auto; }
   --warning: #B45309;
   --transfer: #475569;
 
+  /* 兼容语义别名，统一报告页/弹窗/卡片明暗主题映射 */
+  --card-bg: var(--surface);
+  --bg-subtle: var(--surface-soft);
+  --text-main: var(--ink);
+  --text-muted: var(--muted);
+  --border-color: var(--border);
+  --input-bg: var(--surface);
+
   --radius-lg: 16px;
   --radius-md: 12px;
   --radius-sm: 8px;
@@ -3624,6 +3632,12 @@ html[data-theme="dark"] {
 
   --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.4), 0 12px 28px -10px rgba(0, 0, 0, 0.5);
   --shadow-card-hover: 0 4px 14px rgba(0, 0, 0, 0.5), 0 18px 36px -10px rgba(0, 0, 0, 0.6);
+  --card-bg: var(--surface);
+  --bg-subtle: var(--surface-soft);
+  --text-main: var(--ink);
+  --text-muted: var(--muted);
+  --border-color: var(--border);
+  --input-bg: var(--surface-soft);
   color-scheme: dark;
 }
 
@@ -3635,6 +3649,7 @@ html[data-theme="dark"] {
 
 [data-theme="dark"] input[type=text],
 [data-theme="dark"] input[type=date],
+[data-theme="dark"] input[type=month],
 [data-theme="dark"] input[type=number],
 [data-theme="dark"] input[type=password],
 [data-theme="dark"] input[type=file],
@@ -4718,7 +4733,8 @@ html[data-theme="dark"] {
 /* ==========================================================================
    Privacy Masking Mode (金额隐私遮罩模式)
    ========================================================================== */
-.nav-privacy-btn {
+.nav-privacy-btn,
+.nav-theme-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -4732,10 +4748,58 @@ html[data-theme="dark"] {
   cursor: pointer;
   transition: all 0.15s ease;
 }
-.nav-privacy-btn:hover {
+.nav-privacy-btn:hover,
+.nav-theme-btn:hover {
   background: var(--surface);
   color: var(--primary, #0F766E);
   border-color: var(--primary, #0F766E);
+}
+
+/* 储蓄目标卡片与弹窗暗色模式精细适配 */
+.savings-goal-card {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.savings-goal-card:hover {
+  border-color: var(--primary, #0F766E) !important;
+}
+[data-theme="dark"] .modal-overlay {
+  background: rgba(2, 6, 23, 0.72) !important;
+}
+[data-theme="dark"] #savingsGoalModal .modal-content,
+[data-theme="dark"] #savingsGoalAdjustModal .modal-content {
+  background: var(--surface) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) {
+    --card-bg: var(--surface);
+    --bg-subtle: var(--surface-soft);
+    --text-main: var(--ink);
+    --text-muted: var(--muted);
+    --border-color: var(--border);
+    --input-bg: var(--surface-soft);
+    color-scheme: dark;
+  }
+  html:not([data-theme="light"]) input[type=text],
+  html:not([data-theme="light"]) input[type=date],
+  html:not([data-theme="light"]) input[type=month],
+  html:not([data-theme="light"]) input[type=number],
+  html:not([data-theme="light"]) input[type=password],
+  html:not([data-theme="light"]) select,
+  html:not([data-theme="light"]) textarea {
+    background-color: var(--surface-soft);
+    color: var(--ink);
+    border-color: var(--border);
+  }
+  html:not([data-theme="light"]) #savingsGoalModal .modal-content,
+  html:not([data-theme="light"]) #savingsGoalAdjustModal .modal-content {
+    background: var(--surface) !important;
+    color: var(--ink) !important;
+    border: 1px solid var(--border) !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important;
+  }
 }
 .privacy-mode .nav-privacy-btn {
   background: var(--primary-subtle, #F0FDFA);

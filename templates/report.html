@@ -92,8 +92,9 @@
     border-radius: 999px;
     font-size: 13px;
     font-weight: 600;
-    background: rgba(37, 99, 235, 0.1);
-    color: var(--primary, #2563eb);
+    background: var(--primary-subtle, rgba(15, 118, 110, 0.12));
+    color: var(--primary, #0F766E);
+    border: 1px solid var(--border-color, #e5e7eb);
   }
   .report-kpi-grid {
     display: grid;
@@ -117,8 +118,8 @@
     font-weight: 700;
     color: var(--text-main, #0f172a);
   }
-  .report-kpi-value.income { color: #059669; }
-  .report-kpi-value.expense { color: #dc2626; }
+  .report-kpi-value.income { color: var(--green, #059669); }
+  .report-kpi-value.expense { color: var(--rose, #dc2626); }
   .report-kpi-sub {
     margin-top: 4px;
     font-size: 12px;
@@ -166,11 +167,14 @@
     padding: 14px 16px;
     border-radius: 12px;
     border: 1px solid var(--border-color, #e5e7eb);
+    background: var(--bg-subtle, #f8fafc);
+    color: var(--text-main, #0f172a);
   }
   .report-table {
     width: 100%;
     border-collapse: collapse;
     font-size: 13px;
+    color: var(--text-main, #0f172a);
   }
   .report-table th,
   .report-table td {
@@ -201,6 +205,7 @@
   .report-strategy-title {
     font-weight: 600;
     font-size: 14px;
+    color: var(--text-main, #0f172a);
     margin-bottom: 6px;
   }
   .report-strategy-desc {
@@ -219,6 +224,15 @@
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 8px;
+  }
+  [data-theme="dark"] .report-paper {
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  }
+  [data-theme="dark"] .report-bar-track {
+    background: rgba(255, 255, 255, 0.1);
+  }
+  [data-theme="dark"] .report-bar-fill {
+    background: linear-gradient(90deg, #2dd4bf, #38bdf8);
   }
 
   @media print {
@@ -426,8 +440,8 @@
                 {% for row in report.monthly_breakdown %}
                   <tr>
                     <td>{{ row.month }}</td>
-                    <td style="color:#059669;">{{ curr }} {{ "%.2f"|format(row.income) }}</td>
-                    <td style="color:#dc2626;">{{ curr }} {{ "%.2f"|format(row.expense) }}</td>
+                    <td style="color:var(--green,#059669);">{{ curr }} {{ "%.2f"|format(row.income) }}</td>
+                    <td style="color:var(--rose,#dc2626);">{{ curr }} {{ "%.2f"|format(row.expense) }}</td>
                     <td>{{ curr }} {{ "%.2f"|format(row.from_savings_expense) }}</td>
                     <td>{{ curr }} {{ "%.2f"|format(row.savings) }}</td>
                     <td style="font-weight:600;">{{ curr }} {{ "%.2f"|format(row.net_balance) }}</td>
