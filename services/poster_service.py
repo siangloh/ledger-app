@@ -71,6 +71,27 @@ PERSONA_DATA: Dict[str, Dict[str, Any]] = {
     }
 }
 
+YEARLY_PERSONA_COMMENTARY: Dict[str, Dict[str, str]] = {
+    'fresh_start': {
+        'zh': '本年暂无收支记录，随时可以开始记下年度第一笔开销。',
+        'zh_TW': '本年暫無收支記錄，隨時可以開始記下年度第一筆開銷。',
+        'en': 'No transactions recorded yet this year. Ready whenever you begin!',
+        'ms': 'Tiada rekod perbelanjaan tahun ini. Bersedia bila-bila masa!',
+    },
+    'break_even': {
+        'zh': '本年收支恰好持平，没有产生额外负债。明年可以尝试挑战存下 10% 的年度目标！',
+        'zh_TW': '本年收支恰好持平，沒有產生額外負債。明年可以嘗試挑戰存下 10% 的年度目標！',
+        'en': 'Broke even this year with zero extra debt. Challenge yourself to a 10% savings goal next year!',
+        'ms': 'Imbang tahun ini tanpa beban hutang baharu. Sasarkan 10% simpanan untuk tahun depan!',
+    },
+    'explorer': {
+        'zh': '本年生活体验充实（净支出超出 {curr} {deficit}），偶有大额开销是常态，适时复盘即可回归正轨。',
+        'zh_TW': '本年生活體驗充實（淨支出超出 {curr} {deficit}），偶有大額開銷是常態，適時複盤即可回歸正軌。',
+        'en': 'Invested richly in life experiences this year (deficit {curr} {deficit}). Periodic reviews bring easy balance.',
+        'ms': 'Tahun ini penuh pengalaman bermakna (defisit {curr} {deficit}). Semakan berkala mengembalikan kestabilan.',
+    },
+}
+
 QUOTES: Dict[str, str] = {
     'zh': '理性规划每一笔收支，让未来的自己拥有更多从容与选择。',
     'zh_TW': '理性規劃每一筆收支，讓未來的自己擁有更多從容與選擇。',
@@ -195,15 +216,18 @@ def _generate_savings_strategies(
     metrics: Dict[str, Any],
     top_categories: List[Dict[str, Any]],
     currency_symbol: str,
-    lang: str
+    lang: str,
+    period_mode: str = 'month',
 ) -> List[Dict[str, Any]]:
     """基于用户收支真实数据生成定制化储蓄策略与实操方案"""
     strategies: List[Dict[str, Any]] = []
+    is_year = (period_mode == 'year')
 
     income = metrics.get('total_income', 0.0)
     expense = metrics.get('total_expense', 0.0)
     savings_rate = metrics.get('savings_rate', 0.0)
     no_spend_days = metrics.get('no_spend_days', 0)
+    active_months = metrics.get('active_months', 0)
 
     top_cat = top_categories[0] if top_categories else None
 
@@ -212,7 +236,8 @@ def _generate_savings_strategies(
         s1_title = 'The 50/30/20 Budgeting Rule'
         if savings_rate >= 20:
             s1_badge = 'Healthy Savings'
-            s1_desc = f"Your current savings rate is {savings_rate}%, beating the classic 20% benchmark! Consider investing excess funds into high-yield deposits or diversified funds."
+            period_label = 'this year' if is_year else 'this month'
+            s1_desc = f"Your savings rate reached {savings_rate}% {period_label}, beating the classic 20% benchmark! Consider investing excess funds into high-yield deposits or diversified funds."
         else:
             s1_badge = 'Opportunity to Boost'
             s1_desc = f"Current savings rate is {savings_rate}%. Aim to reserve 20% of your earnings ({currency_symbol} {round(income * 0.20, 2):,.2f}) into savings first before spending."
@@ -220,7 +245,8 @@ def _generate_savings_strategies(
         s1_title = 'Peraturan Belanjawan 50/30/20'
         if savings_rate >= 20:
             s1_badge = 'Simpanan Cemerlang'
-            s1_desc = f"Kadar simpanan anda {savings_rate}%, melepasi piawaian 20%! Pertimbangkan untuk melabur lebihan wang ke dalam simpanan tetap atau dana selamat."
+            period_label = 'tahun ini' if is_year else 'bulan ini'
+            s1_desc = f"Kadar simpanan anda {savings_rate}% {period_label}, melepasi piawaian 20%! Pertimbangkan untuk melabur lebihan wang ke dalam simpanan tetap atau dana selamat."
         else:
             s1_badge = 'Peluang Tambah Simpanan'
             s1_desc = f"Kadar simpanan semasa adalah {savings_rate}%. Sasarkan untuk mengasingkan 20% ({currency_symbol} {round(income * 0.20, 2):,.2f}) ke dalam akaun simpanan sebaik sahaja gaji masuk."
@@ -228,7 +254,8 @@ def _generate_savings_strategies(
         s1_title = '50/30/20 經典資產配置法則'
         if savings_rate >= 20:
             s1_badge = '儲蓄表現優異'
-            s1_desc = f"本月儲蓄率達 {savings_rate}%，超過了 20% 的黃金基準！可將穩健沉澱的盈餘轉入高息定存或指數定投，享受長期複利。"
+            p_zh_tw = '本年' if is_year else '本月'
+            s1_desc = f"{p_zh_tw}儲蓄率達 {savings_rate}%，超過了 20% 的黃金基準！可將穩健沉澱的盈餘轉入高息定存或指數定投，享受長期複利。"
         else:
             s1_badge = '有待優化提升'
             s1_desc = f"目前儲蓄率為 {savings_rate}%。建議將收入的 20%（約 {currency_symbol} {round(income * 0.20, 2):,.2f}）優先劃入專屬儲蓄池，守護安全墊。"
@@ -236,7 +263,8 @@ def _generate_savings_strategies(
         s1_title = '50/30/20 经典资产配置法则'
         if savings_rate >= 20:
             s1_badge = '储蓄表现优异'
-            s1_desc = f"本月储蓄率达 {savings_rate}%，超过了 20% 的黄金基准！可将稳健沉淀的盈余转入高息定存或指数定投，享受长期复利。"
+            p_zh = '本年' if is_year else '本月'
+            s1_desc = f"{p_zh}储蓄率达 {savings_rate}%，超过了 20% 的黄金基准！可将稳健沉淀的盈余转入高息定存或指数定投，享受长期复利。"
         else:
             s1_badge = '有待优化提升'
             s1_desc = f"目前储蓄率为 {savings_rate}%。建议将收入的 20%（约 {currency_symbol} {round(income * 0.20, 2):,.2f}）优先划入专属储蓄池，守护安全垫。"
@@ -260,19 +288,25 @@ def _generate_savings_strategies(
         if lang == 'en':
             s2_title = f"Optimize Top Category: {c_name}"
             s2_badge = f"{c_pct}% of Expenses"
-            s2_desc = f"'{c_name}' accounted for {currency_symbol} {c_amt:,.2f} ({c_pct}%). Cutting non-essential splurges by 20% could free up {currency_symbol} {target_save:,.2f} monthly."
+            cadence_en = 'annually' if is_year else 'monthly'
+            s2_desc = f"'{c_name}' accounted for {currency_symbol} {c_amt:,.2f} ({c_pct}%) {'this year' if is_year else 'this month'}. Cutting non-essential splurges by 20% could free up {currency_symbol} {target_save:,.2f} {cadence_en}."
         elif lang == 'ms':
             s2_title = f"Optimumkan Kategori Utama: {c_name}"
             s2_badge = f"{c_pct}% Perbelanjaan"
-            s2_desc = f"'{c_name}' mencatatkan {currency_symbol} {c_amt:,.2f} ({c_pct}%). Mengurangkan perbelanjaan tidak perlu sebanyak 20% dapat menjimatkan {currency_symbol} {target_save:,.2f} sebulan."
+            cadence_ms = 'setahun' if is_year else 'sebulan'
+            s2_desc = f"'{c_name}' mencatatkan {currency_symbol} {c_amt:,.2f} ({c_pct}%) {'tahun ini' if is_year else 'bulan ini'}. Mengurangkan perbelanjaan tidak perlu sebanyak 20% dapat menjimatkan {currency_symbol} {target_save:,.2f} {cadence_ms}."
         elif lang == 'zh_TW':
             s2_title = f"頭號開支專項節流：【{c_name}】"
             s2_badge = f"佔總支出 {c_pct}%"
-            s2_desc = f"【{c_name}】本月支出 {currency_symbol} {c_amt:,.2f}（佔比 {c_pct}%）。若實行針對性節制（如自煮或延時購買），節省 20% 即可月增 {currency_symbol} {target_save:,.2f} 儲蓄！"
+            p_zh_tw = '本年' if is_year else '本月'
+            inc_zh_tw = '年增' if is_year else '月增'
+            s2_desc = f"【{c_name}】{p_zh_tw}支出 {currency_symbol} {c_amt:,.2f}（佔比 {c_pct}%）。若實行針對性節制（如自煮或延時購買），節省 20% 即可{inc_zh_tw} {currency_symbol} {target_save:,.2f} 儲蓄！"
         else:
             s2_title = f"头号开支专项节流：【{c_name}】"
             s2_badge = f"占总支出 {c_pct}%"
-            s2_desc = f"【{c_name}】本月支出 {currency_symbol} {c_amt:,.2f}（占比 {c_pct}%）。若实行针对性节制（如自煮或延时购买），节省 20% 即可月增 {currency_symbol} {target_save:,.2f} 储蓄！"
+            p_zh = '本年' if is_year else '本月'
+            inc_zh = '年增' if is_year else '月增'
+            s2_desc = f"【{c_name}】{p_zh}支出 {currency_symbol} {c_amt:,.2f}（占比 {c_pct}%）。若实行针对性节制（如自煮或延时购买），节省 20% 即可{inc_zh} {currency_symbol} {target_save:,.2f} 储蓄！"
 
         strategies.append({
             'id': 'top_cat_optimization',
@@ -284,7 +318,14 @@ def _generate_savings_strategies(
         })
 
     # 3. 先存后花原则 (Pay Yourself First)
-    auto_transfer_amt = round(income * 0.15, 2) if income > 0 else round(expense * 0.15, 2)
+    base_for_transfer = (
+        (metrics.get('avg_monthly_income') or (income / 12.0))
+        if is_year and income > 0
+        else (metrics.get('avg_monthly_expense') or (expense / 12.0))
+        if is_year
+        else (income if income > 0 else expense)
+    )
+    auto_transfer_amt = round(base_for_transfer * 0.15, 2)
     if auto_transfer_amt < 100:
         auto_transfer_amt = 200.0
 
@@ -314,34 +355,64 @@ def _generate_savings_strategies(
         'est_saving': f"{currency_symbol} {auto_transfer_amt:,.2f}"
     })
 
-    # 4. 零支出日挑战 (No-Spend Day Streak)
-    target_no_spend = max(no_spend_days + 3, 8)
-    if lang == 'en':
-        s4_title = "No-Spend Day Streak Challenge"
-        s4_badge = f"Current: {no_spend_days} Days"
-        s4_desc = f"You achieved {no_spend_days} zero-spend days this month. Challenge yourself to {target_no_spend} days next month by batch-prepping meals and avoiding impulse convenience buys."
-    elif lang == 'ms':
-        s4_title = "Cabaran Hari Sifar Belanja"
-        s4_badge = f"Semasa: {no_spend_days} Hari"
-        s4_desc = f"Anda capai {no_spend_days} hari sifar perbelanjaan bulan ini. Cabar diri untuk capai {target_no_spend} hari bulan depan dengan menyediakan makanan sendiri lebih awal."
-    elif lang == 'zh_TW':
-        s4_title = "零消費自律日進階挑戰"
-        s4_badge = f"本月已達成: {no_spend_days} 天"
-        s4_desc = f"本月已實現 {no_spend_days} 天零支出！下月可嘗試挑戰 {target_no_spend} 天零消費日，集中採購食材、自備咖啡，能有效減少零星微額開銷。"
+    # 4. 零支出日挑战 (月度) / 年度记账坚持与季度里程碑 (年度)
+    if is_year:
+        if lang == 'en':
+            s4_title = "Quarterly Savings Milestones"
+            s4_badge = f"Tracked: {active_months} Months"
+            s4_desc = f"You tracked finances across {active_months} months this year. Review your top spending quarters and set quarterly savings milestones to stay ahead next year."
+            est_val = "4 Quarters"
+        elif lang == 'ms':
+            s4_title = "Sasaran Simpanan Suku Tahun"
+            s4_badge = f"Direkod: {active_months} Bulan"
+            s4_desc = f"Anda merekod kewangan selama {active_months} bulan tahun ini. Semak corak perbelanjaan dan tetapkan sasaran simpanan suku tahun untuk tahun hadapan."
+            est_val = "4 Suku"
+        elif lang == 'zh_TW':
+            s4_title = "年度複盤與季度儲蓄里程碑"
+            s4_badge = f"本年活躍: {active_months} 個月"
+            s4_desc = f"本年共記錄了 {active_months} 個月的收支數據。建議每季度核對一次儲蓄目標進度，將年度大目標拆解為 4 個可達成的階段性小目標。"
+            est_val = "4 個季度"
+        else:
+            s4_title = "年度复盘与季度储蓄里程碑"
+            s4_badge = f"本年活跃: {active_months} 个月"
+            s4_desc = f"本年共记录了 {active_months} 个月的收支数据。建议每季度核对一次储蓄目标进度，将年度大目标拆解为 4 个可读可查的阶段性小目标。"
+            est_val = "4 个季度"
+        strategies.append({
+            'id': 'annual_quarterly_milestones',
+            'icon': '🗓️',
+            'title': s4_title,
+            'badge': s4_badge,
+            'detail': s4_desc,
+            'est_saving': est_val
+        })
     else:
-        s4_title = "零消费自律日进阶挑战"
-        s4_badge = f"本月已达成: {no_spend_days} 天"
-        s4_desc = f"本月已实现 {no_spend_days} 天零支出！下月可尝试挑战 {target_no_spend} 天零消费日，集中采购食材、自备咖啡，能有效减少零星微额开销。"
+        target_no_spend = max(no_spend_days + 3, 8)
+        if lang == 'en':
+            s4_title = "No-Spend Day Streak Challenge"
+            s4_badge = f"Current: {no_spend_days} Days"
+            s4_desc = f"You achieved {no_spend_days} zero-spend days this month. Challenge yourself to {target_no_spend} days next month by batch-prepping meals and avoiding impulse convenience buys."
+        elif lang == 'ms':
+            s4_title = "Cabaran Hari Sifar Belanja"
+            s4_badge = f"Semasa: {no_spend_days} Hari"
+            s4_desc = f"Anda capai {no_spend_days} hari sifar perbelanjaan bulan ini. Cabar diri untuk capai {target_no_spend} hari bulan depan dengan menyediakan makanan sendiri lebih awal."
+        elif lang == 'zh_TW':
+            s4_title = "零消費自律日進階挑戰"
+            s4_badge = f"本月已達成: {no_spend_days} 天"
+            s4_desc = f"本月已實現 {no_spend_days} 天零支出！下月可嘗試挑戰 {target_no_spend} 天零消費日，集中採購食材、自備咖啡，能有效減少零星微額開銷。"
+        else:
+            s4_title = "零消费自律日进阶挑战"
+            s4_badge = f"本月已达成: {no_spend_days} 天"
+            s4_desc = f"本月已实现 {no_spend_days} 天零支出！下月可尝试挑战 {target_no_spend} 天零消费日，集中采购食材、自备咖啡，能有效减少零星微额开销。"
 
-    days_unit = 'Days' if lang == 'en' else ('Hari' if lang == 'ms' else '天')
-    strategies.append({
-        'id': 'no_spend_challenge',
-        'icon': '🗓️',
-        'title': s4_title,
-        'badge': s4_badge,
-        'detail': s4_desc,
-        'est_saving': f"{target_no_spend} {days_unit}"
-    })
+        days_unit = 'Days' if lang == 'en' else ('Hari' if lang == 'ms' else '天')
+        strategies.append({
+            'id': 'no_spend_challenge',
+            'icon': '🗓️',
+            'title': s4_title,
+            'badge': s4_badge,
+            'detail': s4_desc,
+            'est_saving': f"{target_no_spend} {days_unit}"
+        })
 
     return strategies
 
@@ -952,7 +1023,13 @@ def build_yearly_report(
 
         p_info = PERSONA_DATA[p_key]
         p_lang_dict = p_info.get(lang, p_info['zh'])
-        commentary = p_lang_dict['commentary'].format(
+        yearly_tmpl_map = YEARLY_PERSONA_COMMENTARY.get(p_key)
+        commentary_tmpl = (
+            yearly_tmpl_map.get(lang, yearly_tmpl_map['zh'])
+            if yearly_tmpl_map
+            else p_lang_dict['commentary']
+        )
+        commentary = commentary_tmpl.format(
             rate=savings_rate,
             deficit=f"{abs(cash_surplus):,.2f}",
             curr=currency_symbol,
@@ -1005,6 +1082,7 @@ def build_yearly_report(
             top_categories=top_categories,
             currency_symbol=currency_symbol,
             lang=lang,
+            period_mode='year',
         )
 
         display_title = (

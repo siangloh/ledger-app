@@ -198,8 +198,32 @@ class SavingsAndReportTest {
                 category = "工资",
                 amount = 3500.0,
                 note = "Nov salary",
+                accountId = 1,
                 createdAt = 2000L,
-                updatedAt = 2000L
+                updatedAt = 2500L
+            ),
+            // Legitimate same-day transaction with identical amount/category/empty note but different createdAt
+            LocalTransaction(
+                id = 3L,
+                date = "2026-11-12",
+                type = "expense",
+                category = "餐饮",
+                amount = 10.0,
+                note = "",
+                accountId = 1,
+                createdAt = 4000L,
+                updatedAt = 4000L
+            ),
+            LocalTransaction(
+                id = 4L,
+                date = "2026-11-12",
+                type = "expense",
+                category = "餐饮",
+                amount = 10.0,
+                note = "",
+                accountId = 1,
+                createdAt = 4500L,
+                updatedAt = 4500L
             )
         )
 
@@ -216,7 +240,7 @@ class SavingsAndReportTest {
                 createdAt = 1000L,
                 updatedAt = 5000L
             ),
-            // Duplicate of id=2 with older updatedAt -> should keep existing id=2
+            // Duplicate of id=2 (same createdAt & accountId) with older updatedAt -> should keep existing id=2
             LocalTransaction(
                 id = 102L,
                 date = "2026-11-11",
@@ -224,8 +248,9 @@ class SavingsAndReportTest {
                 category = "工资",
                 amount = 3500.0,
                 note = "Nov salary",
-                createdAt = 1500L,
-                updatedAt = 1500L
+                accountId = 1,
+                createdAt = 2000L,
+                updatedAt = 2100L
             ),
             // Brand new transaction
             LocalTransaction(
@@ -241,12 +266,14 @@ class SavingsAndReportTest {
         )
 
         val merged = SyncHardening.deduplicateTransactions(existing, incoming)
-        assertEquals(3, merged.size)
+        assertEquals(5, merged.size)
         val lunch = merged.first { it.date == "2026-11-10" }
         assertEquals(101L, lunch.id)
         assertEquals("work", lunch.tags)
         val salary = merged.first { it.date == "2026-11-11" }
         assertEquals(2L, salary.id)
+        assertTrue(merged.any { it.id == 3L })
+        assertTrue(merged.any { it.id == 4L })
         assertTrue(merged.any { it.id == 103L && it.category == "交通" })
 
         // SyncStateStore round-trip

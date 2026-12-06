@@ -258,8 +258,9 @@ object FinancialReportBuilder {
                         appendLine()
                         appendLine("支出前五分类：")
                         report.topCategories.forEachIndexed { idx, item ->
+                            val catName = SharedStrings.localizeCategory(item.category, lang)
                             val pct = formatMoney(item.ratio * 100.0, decimals = 1, grouping = false)
-                            appendLine("${idx + 1}. ${item.category} — RM ${formatMoney(item.amount)} ($pct%)")
+                            appendLine("${idx + 1}. $catName — RM ${formatMoney(item.amount)} ($pct%)")
                         }
                     }
                 }

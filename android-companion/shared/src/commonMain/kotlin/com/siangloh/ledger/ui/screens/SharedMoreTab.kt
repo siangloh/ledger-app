@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.siangloh.ledger.core.format.formatMoney
@@ -153,7 +154,7 @@ private fun moreExtraCopyFor(lang: String): MoreExtraCopy = when (lang) {
         savingsGoalsTitle = "Savings Goals",
         savingsGoalsSubtitle = "Set target jars for emergency funds, travel, or milestones",
         reportTitle = "Financial Report",
-        reportSubtitle = "Monthly & annual cashflow insights, exportable as HTML/PDF",
+        reportSubtitle = "Monthly & annual cashflow insights, exportable reports & summaries",
         syncStatusTitle = "Data Sync Status",
         syncedBadge = "Synced",
         notSyncedBadge = "Not synced",
@@ -168,7 +169,7 @@ private fun moreExtraCopyFor(lang: String): MoreExtraCopy = when (lang) {
         savingsGoalsTitle = "Matlamat Simpanan",
         savingsGoalsSubtitle = "Tetapkan tabung sasaran untuk dana kecemasan atau impian",
         reportTitle = "Laporan Kewangan",
-        reportSubtitle = "Ringkasan bulanan & tahunan, boleh dieksport ke HTML/PDF",
+        reportSubtitle = "Ringkasan bulanan & tahunan, boleh dieksport sebagai laporan",
         syncStatusTitle = "Status Penyegerakan Data",
         syncedBadge = "Disegerakkan",
         notSyncedBadge = "Belum disegerakkan",
@@ -176,7 +177,7 @@ private fun moreExtraCopyFor(lang: String): MoreExtraCopy = when (lang) {
         neverSyncedHint = "Ketik Segerak Sekarang untuk mengesahkan dan menyegar rekod anda",
         syncNowBtn = "Segerak Sekarang",
         syncingBtn = "Menyegerak...",
-        syncDoneFmt = "%d rekod telah disegerakkan",
+        syncDoneFmt = "Disemak & disegerakkan %d rekod",
         syncFailedToast = "Gagal menyegerak buat masa ini. Sila cuba lagi."
     )
     else -> MoreExtraCopy(
@@ -188,10 +189,10 @@ private fun moreExtraCopyFor(lang: String): MoreExtraCopy = when (lang) {
         syncedBadge = "已同步",
         notSyncedBadge = "未同步",
         lastSyncFmt = "最近同步：%s",
-        neverSyncedHint = "点击右侧按钮可立即核对并刷新账本数据",
+        neverSyncedHint = "点击下方按钮可立即核对并刷新账本数据",
         syncNowBtn = "立即同步",
         syncingBtn = "同步中...",
-        syncDoneFmt = "已同步 %d 笔账单记录",
+        syncDoneFmt = "已核对并同步 %d 笔记录",
         syncFailedToast = "同步失败，请稍后重试"
     )
 }
@@ -701,64 +702,78 @@ fun SharedMoreTab(
             border = BorderStroke(1.dp, Slate200),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                SectionIconBadge(
-                    icon = Icons.Rounded.Sync,
-                    tint = if (syncState.lastSyncSuccess) IncomeGreen else PrimaryTeal,
-                    bg = if (syncState.lastSyncSuccess) Emerald50 else Teal50
-                )
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = extraCopy.syncStatusTitle,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Slate900
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (syncState.lastSyncSuccess) Emerald50 else Slate100
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    SectionIconBadge(
+                        icon = Icons.Rounded.Sync,
+                        tint = if (syncState.lastSyncSuccess) IncomeGreen else PrimaryTeal,
+                        bg = if (syncState.lastSyncSuccess) Emerald50 else Teal50
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = if (syncState.lastSyncSuccess) extraCopy.syncedBadge else extraCopy.notSyncedBadge,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (syncState.lastSyncSuccess) IncomeGreen else Slate600,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                text = extraCopy.syncStatusTitle,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Slate900,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (syncState.lastSyncSuccess) Emerald50 else Slate100
+                            ) {
+                                Text(
+                                    text = if (syncState.lastSyncSuccess) extraCopy.syncedBadge else extraCopy.notSyncedBadge,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (syncState.lastSyncSuccess) IncomeGreen else Slate600,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
                         }
+                        Text(
+                            text = if (syncState.lastSyncTime.isNotBlank()) {
+                                SharedStrings.format1(extraCopy.lastSyncFmt, syncState.lastSyncTime)
+                            } else {
+                                extraCopy.neverSyncedHint
+                            },
+                            fontSize = 12.sp,
+                            color = Slate500
+                        )
                     }
-                    Text(
-                        text = if (syncState.lastSyncTime.isNotBlank()) {
-                            SharedStrings.format1(extraCopy.lastSyncFmt, syncState.lastSyncTime)
-                        } else {
-                            extraCopy.neverSyncedHint
-                        },
-                        fontSize = 12.sp,
-                        color = Slate500
-                    )
                 }
+
                 OutlinedButton(
                     onClick = {
                         if (isSyncing) return@OutlinedButton
                         isSyncing = true
                         scope.launch {
                             try {
-                                val deduplicatedCount = withContext(Dispatchers.IO) {
-                                    val all = AppDatabase.getInstance().localTransactionDao().getAll()
-                                    SyncHardening.deduplicateTransactions(all, emptyList()).size
+                                val verifiedCount = withContext(Dispatchers.IO) {
+                                    val db = AppDatabase.getInstance()
+                                    val all = db.localTransactionDao().getAll()
+                                    val verified = SyncHardening.deduplicateTransactions(all, emptyList())
+                                    verified.size
                                 }
                                 val nowStr = formatCurrentSyncTimestamp()
-                                val summary = SharedStrings.format1(extraCopy.syncDoneFmt, deduplicatedCount)
+                                val summary = SharedStrings.format1(extraCopy.syncDoneFmt, verifiedCount)
                                 SyncStateStore.recordSync(
                                     lastSyncTime = nowStr,
                                     lastSyncSummary = summary,
@@ -787,12 +802,22 @@ fun SharedMoreTab(
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, Slate200),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryTeal),
-                    modifier = Modifier.testTag("more_btn_sync_now")
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("more_btn_sync_now")
                 ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Sync,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
                     Text(
                         text = if (isSyncing) extraCopy.syncingBtn else extraCopy.syncNowBtn,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

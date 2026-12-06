@@ -40,9 +40,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import com.siangloh.ledger.R
 import com.siangloh.ledger.NetworkHelper
 import com.siangloh.ledger.data.*
+import com.siangloh.ledger.sync.SyncStatus
 import com.siangloh.ledger.sync.SyncStatusHelper
 import com.siangloh.ledger.sync.SyncWorker
 import com.siangloh.ledger.ui.AppSelectionActivity
@@ -50,6 +53,7 @@ import com.siangloh.ledger.ui.NotificationLogActivity
 import com.siangloh.ledger.ui.compose.components.MoreToolsSkeletonScreen
 import com.siangloh.ledger.ui.compose.theme.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -70,15 +74,7 @@ fun MoreToolsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var toolsSummary by remember {
-        mutableStateOf<ToolsSummary?>(
-            LocalDataStore.getTools(context)?.let {
-                try {
-                    NativeLedgerApi.parseToolsSummaryJson(JSONObject(it))
-                } catch (_: Exception) { null }
-            }
-        )
-    }
+    var toolsSummary by remember { mutableStateOf<ToolsSummary?>(null) }
     var toolsError by remember { mutableStateOf<String?>(null) }
     var localAccounts by remember { mutableStateOf<List<AccountRecord>>(emptyList()) }
     var pendingItems by remember { mutableStateOf<List<UncategorizedItem>>(emptyList()) }
@@ -89,8 +85,8 @@ fun MoreToolsScreen(
     var userCategories by remember { mutableStateOf<List<String>>(emptyList()) }
     var userIncomeCategories by remember { mutableStateOf<List<String>>(emptyList()) }
     var isSyncing by remember { mutableStateOf(false) }
-    var syncStatus by remember { mutableStateOf(SyncStatusHelper.getStatus(context)) }
-    var savingsGoalCount by remember { mutableStateOf(AndroidSavingsGoalStore.getGoals(context).size) }
+    var syncStatus by remember { mutableStateOf(SyncStatus(0L, true, "")) }
+    var savingsGoalCount by remember { mutableIntStateOf(0) }
 
     // Settings & Permissions states
     var isListeningEnabled by remember {
@@ -113,13 +109,32 @@ fun MoreToolsScreen(
 
 
     fun refreshAll() {
-        syncStatus = SyncStatusHelper.getStatus(context)
-        savingsGoalCount = AndroidSavingsGoalStore.getGoals(context).size
         if (toolsSummary == null) isLoading = true
         isPendingLoading = true
         toolsError = null
         pendingError = null
         scope.launch {
+            val localSnap = withContext(Dispatchers.IO) {
+                val cachedTools = if (toolsSummary == null) {
+                    LocalDataStore.getTools(context)?.let {
+                        try {
+                            NativeLedgerApi.parseToolsSummaryJson(JSONObject(it))
+                        } catch (e: Exception) {
+                            Log.d("MoreToolsScreen", "Failed to parse cached tools summary: ${e.message}", e)
+                            null
+                        }
+                    }
+                } else null
+                val status = SyncStatusHelper.getStatus(context)
+                val goalCount = AndroidSavingsGoalStore.getGoals(context).size
+                Triple(cachedTools, status, goalCount)
+            }
+            if (toolsSummary == null && localSnap.first != null) {
+                toolsSummary = localSnap.first
+            }
+            syncStatus = localSnap.second
+            savingsGoalCount = localSnap.third
+
             // 0. Load User Categories
             try {
                 NativeLedgerApi.getCategories(context).onSuccess { catRes ->
@@ -128,7 +143,9 @@ fun MoreToolsScreen(
                     val incNames = catRes.incomes.map { it.name }.filter { it.isNotBlank() }
                     if (incNames.isNotEmpty()) userIncomeCategories = incNames
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.d("MoreToolsScreen", "Failed to load user categories: ${e.message}", e)
+            }
 
             // 1. Load Tools (Subscriptions & Installments)
             val toolsRes = NativeLedgerApi.getToolsSummary(context)
@@ -161,7 +178,8 @@ fun MoreToolsScreen(
                         if (conn.responseCode in 200..299) {
                             conn.inputStream.bufferedReader().use { it.readText() }
                         } else null
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        Log.d("MoreToolsScreen", "Failed to fetch overview pending items: ${e.message}", e)
                         null
                     }
                 }
@@ -217,11 +235,45 @@ fun MoreToolsScreen(
         refreshAll()
     }
 
+    LaunchedEffect(isSyncing) {
+        if (!isSyncing) return@LaunchedEffect
+        val deadlineMs = System.currentTimeMillis() + 15_000L
+        delay(2_000L)
+        while (isSyncing && System.currentTimeMillis() < deadlineMs) {
+            val workFinishedOrIdle = withContext(Dispatchers.IO) {
+                try {
+                    val infos = WorkManager.getInstance(context)
+                        .getWorkInfosForUniqueWork("ledger_background_sync")
+                        .get()
+                    val hasActiveWork = infos.any {
+                        it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED
+                    }
+                    !SyncWorker.isSyncRunning.get() && !hasActiveWork
+                } catch (e: Exception) {
+                    Log.d("MoreToolsScreen", "Failed to query sync WorkManager state: ${e.message}", e)
+                    false
+                }
+            }
+            if (workFinishedOrIdle) {
+                syncStatus = withContext(Dispatchers.IO) { SyncStatusHelper.getStatus(context) }
+                isSyncing = false
+                return@LaunchedEffect
+            }
+            delay(1_500L)
+        }
+        if (isSyncing) {
+            syncStatus = withContext(Dispatchers.IO) { SyncStatusHelper.getStatus(context) }
+            isSyncing = false
+        }
+    }
+
     DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
-                syncStatus = SyncStatusHelper.getStatus(context)
                 isSyncing = false
+                scope.launch {
+                    syncStatus = withContext(Dispatchers.IO) { SyncStatusHelper.getStatus(context) }
+                }
             }
         }
         val filter = IntentFilter("com.siangloh.ledger.SYNC_COMPLETED")
@@ -3291,7 +3343,8 @@ private fun startActivitySafely(
             primaryIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(primaryIntent)
         }
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        Log.d("MoreToolsScreen", "Primary intent failed, trying fallback: ${e.message}", e)
         if (fallbackIntent != null) {
             try {
                 if (activity != null) {
@@ -3300,7 +3353,9 @@ private fun startActivitySafely(
                     fallbackIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     context.startActivity(fallbackIntent)
                 }
-            } catch (_: Exception) {}
+            } catch (fallbackErr: Exception) {
+                Log.d("MoreToolsScreen", "Fallback intent failed: ${fallbackErr.message}", fallbackErr)
+            }
         }
     }
 }

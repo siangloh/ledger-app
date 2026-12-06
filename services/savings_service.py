@@ -6,6 +6,7 @@ with '动用储蓄' (or 'from_savings', case-insensitive) are counted in expense
 subtracted from savings, and never double-penalized in net_balance.
 """
 import logging
+import math
 import re
 from datetime import date, datetime
 from typing import Any, Dict, Iterable, List, Optional
@@ -131,15 +132,55 @@ def compute_monthly_summary(
 # Savings Goals (储蓄目标罐 / 专项储蓄)
 # ---------------------------------------------------------------------------
 
+_ENSURED_SAVINGS_GOALS_TARGETS: set = set()
+
+
+def mark_savings_goals_table_ready(target_key: Any) -> None:
+    """Record that savings_goals DDL has already been initialized for target_key."""
+    if target_key is not None:
+        _ENSURED_SAVINGS_GOALS_TARGETS.add(target_key)
+
+
+def _get_db_target_key(db: Any) -> Optional[Any]:
+    """Return a cache key for known persistent DB targets, or None for ad-hoc connections."""
+    db_url = getattr(db, "url", None)
+    if db_url:
+        return ("turso", db_url)
+    try:
+        from flask import g, has_request_context
+        if has_request_context() and getattr(g, "db", None) is db:
+            from core import config as _cfg
+            if _cfg.TURSO_URL and _cfg.TURSO_AUTH_TOKEN:
+                return ("turso", _cfg.TURSO_URL)
+            return ("file", _cfg.DB_PATH)
+    except Exception as exc:
+        logger.debug("Could not resolve savings_goals DB target key: %s", exc)
+    return None
+
+
+def _parse_finite_float(value: Any, error_msg: str) -> float:
+    """Parse value as a finite float; reject NaN, +Infinity, -Infinity, and non-numbers."""
+    try:
+        num = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(error_msg) from exc
+    if not math.isfinite(num):
+        raise ValueError(error_msg)
+    return num
+
+
 def ensure_savings_goals_table(db: Any) -> None:
-    """Create the savings_goals table and user index if they do not exist."""
+    """Create the savings_goals table and user index if not already initialized for this DB."""
     if db is None:
         raise ValueError("Database connection is required")
+    target_key = _get_db_target_key(db)
+    if target_key is not None and target_key in _ENSURED_SAVINGS_GOALS_TARGETS:
+        return
     db.execute(
         """
         CREATE TABLE IF NOT EXISTS savings_goals (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
+            user_id TEXT NOT NULL,
             name TEXT NOT NULL,
             target_amount REAL NOT NULL,
             current_amount REAL NOT NULL DEFAULT 0,
@@ -156,6 +197,8 @@ def ensure_savings_goals_table(db: Any) -> None:
         )
     except Exception as exc:
         logger.debug("Could not create idx_savings_goals_user_id: %s", exc)
+    if target_key is not None:
+        _ENSURED_SAVINGS_GOALS_TARGETS.add(target_key)
 
 
 def _serialize_savings_goal(row: Any) -> Dict[str, Any]:
@@ -224,16 +267,11 @@ def create_savings_goal(
     clean_name = str(name or "").strip()
     if not clean_name:
         raise ValueError("目标名称不能为空")
-    try:
-        target_val = round(float(target_amount), 2)
-    except (TypeError, ValueError) as exc:
-        raise ValueError("目标金额格式无效") from exc
+    target_val = round(_parse_finite_float(target_amount, "目标金额格式无效"), 2)
     if target_val <= 0:
         raise ValueError("目标金额必须大于 0")
-    try:
-        current_val = round(max(0.0, float(current_amount or 0.0)), 2)
-    except (TypeError, ValueError) as exc:
-        raise ValueError("当前已存金额格式无效") from exc
+    raw_current = 0.0 if current_amount in (None, "") else current_amount
+    current_val = round(max(0.0, _parse_finite_float(raw_current, "当前已存金额格式无效")), 2)
 
     clean_emoji = (str(emoji or "🎯").strip() or "🎯")[:8]
     clean_deadline = str(deadline or "").strip()[:20]
@@ -294,20 +332,14 @@ def update_savings_goal(
     if target_amount is None:
         new_target = float(existing["target_amount"])
     else:
-        try:
-            new_target = round(float(target_amount), 2)
-        except (TypeError, ValueError) as exc:
-            raise ValueError("目标金额格式无效") from exc
+        new_target = round(_parse_finite_float(target_amount, "目标金额格式无效"), 2)
         if new_target <= 0:
             raise ValueError("目标金额必须大于 0")
 
     if current_amount is None:
         new_current = float(existing["current_amount"])
     else:
-        try:
-            new_current = round(max(0.0, float(current_amount)), 2)
-        except (TypeError, ValueError) as exc:
-            raise ValueError("当前已存金额格式无效") from exc
+        new_current = round(max(0.0, _parse_finite_float(current_amount, "当前已存金额格式无效")), 2)
 
     new_emoji = existing["emoji"] if emoji is None else ((str(emoji).strip() or "🎯")[:8])
     new_deadline = existing["deadline"] if deadline is None else str(deadline).strip()[:20]
@@ -355,10 +387,7 @@ def adjust_savings_goal(user_id: int, goal_id: int, delta: float, db: Any) -> Op
     """Deposit (delta > 0) or withdraw (delta < 0) from a savings goal, clamped >= 0."""
     if db is None or not user_id:
         raise ValueError("缺少数据库连接或用户信息")
-    try:
-        delta_val = float(delta)
-    except (TypeError, ValueError) as exc:
-        raise ValueError("调整金额格式无效") from exc
+    delta_val = _parse_finite_float(delta, "调整金额格式无效")
 
     ensure_savings_goals_table(db)
     existing = db.execute(
@@ -407,61 +436,110 @@ def adjust_savings_goal_with_transaction(
     db: Any = None,
 ) -> Optional[Dict[str, Any]]:
     """
-    Adjust a savings goal balance and optionally record a linked ledger transaction:
+    Atomically adjust a savings goal balance and optionally record a linked ledger transaction:
       - Deposit (delta > 0): creates a `savings` transaction.
       - Withdrawal (delta < 0): creates an `expense` transaction tagged with `动用储蓄` (from_savings=1).
     """
-    goal = adjust_savings_goal(user_id=user_id, goal_id=goal_id, delta=delta, db=db)
-    if goal is None:
+    if db is None or not user_id:
+        raise ValueError("缺少数据库连接或用户信息")
+    delta_val = _parse_finite_float(delta, "调整金额格式无效")
+
+    if account_id is not None:
+        acc_row = db.execute(
+            "SELECT id FROM accounts WHERE id = ? AND user_id = ? AND is_active = 1",
+            (account_id, user_id),
+        ).fetchone()
+        if not acc_row:
+            raise ValueError("所选账户不存在或无权访问")
+
+    ensure_savings_goals_table(db)
+    existing = db.execute(
+        """
+        SELECT id, user_id, name, target_amount, current_amount, emoji, deadline, created_at, updated_at
+        FROM savings_goals
+        WHERE id = ? AND user_id = ?
+        """,
+        (goal_id, user_id),
+    ).fetchone()
+    if not existing:
         return None
 
+    old_amount = float(existing["current_amount"] or 0.0)
+    new_amount = round(max(0.0, old_amount + delta_val), 2)
+    applied_delta = round(new_amount - old_amount, 2)
+    now_iso = datetime.now().isoformat()
     tx_id = None
-    applied_delta = float(goal.get("applied_delta", 0.0))
-    if record_tx and applied_delta != 0.0:
-        now_iso = datetime.now().isoformat()
-        eff_date = (str(tx_date).strip() if tx_date else "") or date.today().isoformat()
-        tx_amount = round(abs(applied_delta), 2)
-        goal_tag = f"savings_goal:{goal_id}"
 
-        if applied_delta > 0:
-            tx_type = "savings"
-            tx_category = "心愿基金"
-            tx_note = (str(note).strip() if note else "") or f"存入储蓄目标：{goal['name']}"
-            tx_tags = goal_tag
-            from_savings = 0
-            from_savings_category = None
-        else:
-            tx_type = "expense"
-            tx_category = "其他"
-            tx_note = (str(note).strip() if note else "") or f"支取储蓄目标：{goal['name']}"
-            tx_tags = toggle_from_savings_tag(goal_tag, True)
-            from_savings = 1
-            from_savings_category = goal["name"]
-
-        cur = db.execute(
-            """
-            INSERT INTO transactions (
-                user_id, date, type, group_name, category, amount, note,
-                source, created_at, tags, account_id, from_savings, from_savings_category
-            )
-            VALUES (?, ?, ?, NULL, ?, ?, ?, 'manual', ?, ?, ?, ?, ?)
-            """,
-            (
-                user_id,
-                eff_date,
-                tx_type,
-                tx_category,
-                tx_amount,
-                tx_note,
-                now_iso,
-                tx_tags,
-                account_id,
-                from_savings,
-                from_savings_category,
-            ),
+    try:
+        db.execute(
+            "UPDATE savings_goals SET current_amount = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+            (new_amount, now_iso, goal_id, user_id),
         )
-        tx_id = cur.lastrowid
-        db.commit()
-        _bump_savings_goal_version("savings_goal_tx_recorded", user_id, goal_id, db)
 
+        if record_tx and applied_delta != 0.0:
+            eff_date = (str(tx_date).strip() if tx_date else "") or date.today().isoformat()
+            tx_amount = round(abs(applied_delta), 2)
+            goal_tag = f"savings_goal:{goal_id}"
+            goal_name = existing["name"]
+
+            if applied_delta > 0:
+                tx_type = "savings"
+                tx_category = "心愿基金"
+                tx_note = (str(note).strip() if note else "") or f"存入储蓄目标：{goal_name}"
+                tx_tags = goal_tag
+                from_savings = 0
+                from_savings_category = None
+            else:
+                tx_type = "expense"
+                tx_category = "其他"
+                tx_note = (str(note).strip() if note else "") or f"支取储蓄目标：{goal_name}"
+                tx_tags = toggle_from_savings_tag(goal_tag, True)
+                from_savings = 1
+                from_savings_category = goal_name
+
+            cur = db.execute(
+                """
+                INSERT INTO transactions (
+                    user_id, date, type, group_name, category, amount, note,
+                    source, created_at, tags, account_id, from_savings, from_savings_category
+                )
+                VALUES (?, ?, ?, NULL, ?, ?, ?, 'manual', ?, ?, ?, ?, ?)
+                """,
+                (
+                    user_id,
+                    eff_date,
+                    tx_type,
+                    tx_category,
+                    tx_amount,
+                    tx_note,
+                    now_iso,
+                    tx_tags,
+                    account_id,
+                    from_savings,
+                    from_savings_category,
+                ),
+            )
+            tx_id = cur.lastrowid
+
+        db.commit()
+    except Exception:
+        try:
+            db.rollback()
+        except Exception as rb_exc:
+            logger.debug("Rollback failed during adjust_savings_goal_with_transaction: %s", rb_exc)
+        raise
+
+    event_type = "savings_goal_tx_recorded" if tx_id is not None else "savings_goal_adjusted"
+    _bump_savings_goal_version(event_type, user_id, goal_id, db)
+
+    row = db.execute(
+        """
+        SELECT id, user_id, name, target_amount, current_amount, emoji, deadline, created_at, updated_at
+        FROM savings_goals
+        WHERE id = ? AND user_id = ?
+        """,
+        (goal_id, user_id),
+    ).fetchone()
+    goal = _serialize_savings_goal(row)
+    goal["applied_delta"] = applied_delta
     return {"goal": goal, "transaction_id": tx_id}

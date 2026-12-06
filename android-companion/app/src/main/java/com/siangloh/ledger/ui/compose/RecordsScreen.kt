@@ -78,20 +78,9 @@ fun RecordsScreen(
     var currentPage by remember { mutableStateOf(1) }
     var hasMore by remember { mutableStateOf(false) }
     var isLoadingMore by remember { mutableStateOf(false) }
-    var transactions by remember {
-        mutableStateOf<List<TransactionRecord>>(
-            LocalDataStore.getRecords(context, selectedMonth, selectedType, searchQuery, 1)?.let {
-                try {
-                    NativeLedgerApi.parseTransactionsPageJson(JSONObject(it)).items
-                } catch (_: Exception) { emptyList() }
-            } ?: emptyList()
-        )
-    }
-    var hasLoadedOnce by remember {
-        mutableStateOf(
-            LocalDataStore.getRecords(context, selectedMonth, selectedType, searchQuery, 1) != null
-        )
-    }
+    var transactions by remember { mutableStateOf<List<TransactionRecord>>(emptyList()) }
+    var hasLoadedOnce by remember { mutableStateOf(false) }
+    var undoRestoreVersion by remember { mutableIntStateOf(0) }
     var monthSlideDir by remember { mutableIntStateOf(1) }
     var pendingTransactions by remember { mutableStateOf<List<PendingTransaction>>(emptyList()) }
     var isSyncingPending by remember { mutableStateOf(false) }
@@ -185,7 +174,9 @@ fun RecordsScreen(
                     db.pendingTransactionDao().getAllLocalTransactions()
                 }
                 pendingTransactions = list
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.d("RecordsScreen", "Failed to load pending transactions: ${e.message}", e)
+            }
         }
     }
 
@@ -207,7 +198,9 @@ fun RecordsScreen(
                         )
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.d("RecordsScreen", "Prefetch adjacent months failed: ${e.message}", e)
+            }
         }
     }
 
@@ -229,33 +222,7 @@ fun RecordsScreen(
         }
 
         if (resetPage) {
-            val isSimpleMonthQuery = targetPage == 1 && effMonth != null && filterCategory == null && filterAccountId == null && filterMinAmount == null && filterMaxAmount == null && filterSource == null && filterChannel == null
-            val cachedJson = if (isSimpleMonthQuery) {
-                LocalDataStore.getRecords(context, effMonth, selectedType, debouncedSearchQuery, 1)
-            } else null
-
-            if (!cachedJson.isNullOrBlank()) {
-                try {
-                    val pageObj = NativeLedgerApi.parseTransactionsPageJson(JSONObject(cachedJson))
-                    transactions = pageObj.items
-                    totalCount = pageObj.totalCount
-                    hasMore = pageObj.hasMore
-                    hasLoadedOnce = true
-                    isLoading = false
-                    loadPending()
-                    // 核心：若非强制刷新，只要本地有快照（或在 5 分钟新鲜期内），直接消费本地存储，严禁发起网络请求！
-                    if (!forceRefresh) {
-                        return
-                    }
-                } catch (e: Exception) {
-                    Log.w("RecordsScreen", "Failed to parse cached records snapshot", e)
-                    if (!hasLoadedOnce) {
-                        transactions = emptyList()
-                        isLoading = true
-                    }
-                }
-            } else if (!hasLoadedOnce) {
-                transactions = emptyList()
+            if (!hasLoadedOnce) {
                 isLoading = true
             }
             loadPending()
@@ -264,6 +231,37 @@ fun RecordsScreen(
         }
         loadJob?.cancel()
         loadJob = scope.launch {
+            if (resetPage) {
+                val isSimpleMonthQuery = targetPage == 1 && effMonth != null && filterCategory == null && filterAccountId == null && filterMinAmount == null && filterMaxAmount == null && filterSource == null && filterChannel == null
+                val cachedPage = if (isSimpleMonthQuery) {
+                    withContext(Dispatchers.IO) {
+                        val cachedJson = LocalDataStore.getRecords(context, effMonth, selectedType, debouncedSearchQuery, 1)
+                        if (!cachedJson.isNullOrBlank()) {
+                            try {
+                                NativeLedgerApi.parseTransactionsPageJson(JSONObject(cachedJson))
+                            } catch (e: Exception) {
+                                Log.w("RecordsScreen", "Failed to parse cached records snapshot", e)
+                                null
+                            }
+                        } else null
+                    }
+                } else null
+
+                if (cachedPage != null) {
+                    transactions = cachedPage.items
+                    totalCount = cachedPage.totalCount
+                    hasMore = cachedPage.hasMore
+                    hasLoadedOnce = true
+                    isLoading = false
+                    // 核心：若非强制刷新，只要本地有快照（或在 5 分钟新鲜期内），直接消费本地存储，严禁发起网络请求！
+                    if (!forceRefresh) {
+                        return@launch
+                    }
+                } else if (!hasLoadedOnce) {
+                    transactions = emptyList()
+                    isLoading = true
+                }
+            }
             val res = NativeLedgerApi.getTransactions(
                 context = context,
                 type = selectedType,
@@ -327,7 +325,11 @@ fun RecordsScreen(
             context.registerReceiver(receiver, filter)
         }
         onDispose {
-            try { context.unregisterReceiver(receiver) } catch (_: Exception) {}
+            try {
+                context.unregisterReceiver(receiver)
+            } catch (e: Exception) {
+                Log.d("RecordsScreen", "Sync receiver already unregistered: ${e.message}", e)
+            }
         }
     }
 
@@ -393,7 +395,9 @@ fun RecordsScreen(
                     filterEndDate = null
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.d("RecordsScreen", "Failed to apply saved filter criteria: ${e.message}", e)
+        }
     }
 
     LaunchedEffect(selectedType, selectedMonth, debouncedSearchQuery, filterCategory, filterAccountId, filterMinAmount, filterMaxAmount, filterStartDate, filterEndDate, filterSource, filterChannel) {
@@ -402,9 +406,17 @@ fun RecordsScreen(
     }
 
 
-    fun performSingleDelete(toDelete: TransactionRecord, onFailure: () -> Unit = {}) {
+    fun performSingleDelete(
+        toDelete: TransactionRecord,
+        onComplete: () -> Unit = {},
+        onFailure: () -> Unit = {}
+    ) {
         scope.launch {
-            val res = NativeLedgerApi.deleteTransaction(context, toDelete.id)
+            val res = try {
+                NativeLedgerApi.deleteTransaction(context, toDelete.id)
+            } finally {
+                onComplete()
+            }
             res.onSuccess {
                 loadFilterOptions()
                 loadData()
@@ -419,6 +431,7 @@ fun RecordsScreen(
                 if (snackResult == SnackbarResult.ActionPerformed) {
                     val restoreRes = NativeLedgerApi.restoreTransaction(context, toDelete)
                     if (restoreRes.isSuccess) {
+                        undoRestoreVersion++
                         Toast.makeText(context, context.getString(R.string.records_tx_restored), Toast.LENGTH_SHORT).show()
                         loadFilterOptions()
                         loadData()
@@ -735,7 +748,7 @@ fun RecordsScreen(
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                     )
 
                     Box {
@@ -1357,71 +1370,77 @@ fun RecordsScreen(
                     items(transactions, key = { it.id }) { tx ->
                         val isSelected = tx.id in selectedTxIds
                         if (!isSelectionMode) {
-                            val dismissState = rememberSwipeToDismissBoxState(
-                                confirmValueChange = { value ->
-                                    if (value == SwipeToDismissBoxValue.EndToStart) {
-                                        performSingleDelete(tx) {
-                                            scope.launch {
-                                                // If delete failed, list reload restores card state
-                                                loadData(resetPage = true, forceRefresh = true)
-                                            }
+                            key(tx.id, undoRestoreVersion) {
+                                val currentTx by rememberUpdatedState(tx)
+                                var isDeleting by remember { mutableStateOf(false) }
+                                val dismissState = rememberSwipeToDismissBoxState(
+                                    confirmValueChange = { value ->
+                                        if (value == SwipeToDismissBoxValue.EndToStart && !isDeleting) {
+                                            isDeleting = true
+                                            performSingleDelete(
+                                                toDelete = currentTx,
+                                                onComplete = { isDeleting = false },
+                                                onFailure = {
+                                                    scope.launch {
+                                                        loadData(resetPage = true, forceRefresh = true)
+                                                    }
+                                                }
+                                            )
                                         }
-                                        true
-                                    } else {
                                         false
                                     }
-                                }
-                            )
-                            SwipeToDismissBox(
-                                state = dismissState,
-                                enableDismissFromStartToEnd = false,
-                                enableDismissFromEndToStart = true,
-                                backgroundContent = {
-                                    val bgColor by animateColorAsState(
-                                        targetValue = if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) {
-                                            Rose500
-                                        } else {
-                                            Rose500.copy(alpha = 0.85f)
-                                        },
-                                        label = "swipeDeleteBg"
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(bgColor)
-                                            .padding(horizontal = 20.dp),
-                                        contentAlignment = Alignment.CenterEnd
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                )
+                                SwipeToDismissBox(
+                                    state = dismissState,
+                                    enableDismissFromStartToEnd = false,
+                                    enableDismissFromEndToStart = !isDeleting,
+                                    backgroundContent = {
+                                        val bgColor by animateColorAsState(
+                                            targetValue = if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) {
+                                                Rose500
+                                            } else {
+                                                Rose500.copy(alpha = 0.85f)
+                                            },
+                                            label = "swipeDeleteBg"
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(bgColor)
+                                                .padding(horizontal = 20.dp),
+                                            contentAlignment = Alignment.CenterEnd
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Delete,
-                                                contentDescription = stringResource(R.string.delete_tx_btn),
-                                                tint = Color.White,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            Text(
-                                                text = stringResource(R.string.records_batch_delete),
-                                                color = Color.White,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Delete,
+                                                    contentDescription = stringResource(R.string.delete_tx_btn),
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                                Text(
+                                                    text = stringResource(R.string.records_batch_delete),
+                                                    color = Color.White,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            }
                                         }
+                                    },
+                                    content = {
+                                        TransactionCard(
+                                            tx = currentTx,
+                                            isSelectionMode = false,
+                                            isSelected = false,
+                                            onClick = { editingTx = currentTx },
+                                            onLongClick = { selectedTxIds = selectedTxIds + currentTx.id }
+                                        )
                                     }
-                                },
-                                content = {
-                                    TransactionCard(
-                                        tx = tx,
-                                        isSelectionMode = false,
-                                        isSelected = false,
-                                        onClick = { editingTx = tx },
-                                        onLongClick = { selectedTxIds = selectedTxIds + tx.id }
-                                    )
-                                }
-                            )
+                                )
+                            }
                         } else {
                             TransactionCard(
                                 tx = tx,
@@ -1802,6 +1821,7 @@ fun RecordsScreen(
                                     if (snackResult == SnackbarResult.ActionPerformed && snapshotRecords.isNotEmpty()) {
                                         val restoreRes = NativeLedgerApi.batchRestoreTransactions(context, snapshotRecords)
                                         restoreRes.onSuccess { restored ->
+                                            undoRestoreVersion++
                                             loadFilterOptions()
                                             loadData(resetPage = true, forceRefresh = true)
                                             Toast.makeText(
@@ -2619,7 +2639,9 @@ fun EditTransactionBottomSheet(
         try {
             val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).parse(dateStr)
             if (parsed != null) cal.time = parsed
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.d("RecordsScreen", "Failed to parse dateStr '$dateStr' for DatePicker: ${e.message}", e)
+        }
 
         DatePickerDialog(
             context,
@@ -3455,7 +3477,8 @@ fun shiftMonthString(monthStr: String, delta: Int): String {
             y -= 1
         }
         String.format(Locale.US, "%04d-%02d", y, m)
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        Log.d("RecordsScreen", "Failed to shift month '$monthStr': ${e.message}", e)
         monthStr
     }
 }
@@ -3472,7 +3495,8 @@ fun formatDisplayMonth(monthStr: String, context: Context? = null): String {
         }
         val lang = if (context != null) com.siangloh.ledger.util.AppLanguageManager.getLanguage(context) else "zh"
         com.siangloh.ledger.util.AppLanguageManager.formatMonth(cal, lang)
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        Log.d("RecordsScreen", "Failed to format display month '$monthStr': ${e.message}", e)
         monthStr
     }
 }

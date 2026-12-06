@@ -1048,7 +1048,26 @@ def init_db(app_logger=None):
     init_cashflow_schema(db)
     from services.notification_dedup_service import init_notification_receipts
     init_notification_receipts(db)
+    db.execute('''
+    CREATE TABLE IF NOT EXISTS savings_goals (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        target_amount REAL NOT NULL,
+        current_amount REAL NOT NULL DEFAULT 0,
+        emoji TEXT DEFAULT '🎯',
+        deadline TEXT DEFAULT '',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )''')
+    db.execute('CREATE INDEX IF NOT EXISTS idx_savings_goals_user_id ON savings_goals(user_id)')
     db.commit()
+    try:
+        from services.savings_service import mark_savings_goals_table_ready
+        target_key = ("turso", TURSO_URL) if (TURSO_URL and TURSO_AUTH_TOKEN) else ("file", DB_PATH)
+        mark_savings_goals_table_ready(target_key)
+    except Exception as e:
+        logger.debug("Could not mark savings_goals table ready: %s", e)
 
     # 确保 admin 用户具备默认分类
     init_user_default_categories(db, admin_id)

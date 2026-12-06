@@ -6484,6 +6484,9 @@ if (window.matchMedia) {
       window.closeModal('savingsGoalAdjustModal');
       showNotice(direction === 'withdraw' ? '已从储蓄目标支取' : '已存入储蓄目标', false);
       await window.loadSavingsGoals();
+      if (payload.record_tx && typeof refreshDashboardPartials === 'function') {
+        refreshDashboardPartials();
+      }
     } catch (err) {
       console.error('Failed to adjust savings goal:', err);
       showNotice('网络异常，请稍后重试', true);
@@ -6520,8 +6523,10 @@ if (window.matchMedia) {
     document.addEventListener('DOMContentLoaded', function () {
       window.loadSavingsGoals();
     });
-    document.addEventListener('htmx:afterSwap', function () {
-      window.loadSavingsGoals();
+    document.addEventListener('htmx:afterSwap', function (evt) {
+      if (evt.detail && evt.detail.target && evt.detail.target.id === 'mainContainer') {
+        window.loadSavingsGoals();
+      }
     });
   }
 })();

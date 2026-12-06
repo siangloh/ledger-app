@@ -1,6 +1,8 @@
 package com.siangloh.ledger.ui.compose
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.print.PrintAttributes
 import android.print.PrintManager
@@ -45,6 +47,12 @@ import java.util.Locale
 import kotlin.math.abs
 
 private const val REPORT_TAG = "FinancialReportScreen"
+
+private tailrec fun Context.findReportActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findReportActivity()
+    else -> null
+}
 
 private enum class ReportMode { MONTH, YEAR }
 
@@ -100,6 +108,7 @@ private fun computeFinancialReport(
     var totalIncome = 0.0
     var totalExpense = 0.0
     var totalSavings = 0.0
+    var fromSavingsExpense = 0.0
     val catAmountMap = mutableMapOf<String, Double>()
     val catCountMap = mutableMapOf<String, Int>()
 
@@ -109,6 +118,7 @@ private fun computeFinancialReport(
                 totalExpense += tx.amount
                 if (LocalLedgerRepository.isFromSavings(tx.tags)) {
                     totalSavings -= tx.amount
+                    fromSavingsExpense += tx.amount
                 }
                 val cleanCat = CategoryUiHelper.cleanCategoryName(tx.category)
                 catAmountMap[cleanCat] = (catAmountMap[cleanCat] ?: 0.0) + tx.amount
@@ -129,8 +139,9 @@ private fun computeFinancialReport(
     }
 
     val netBalance = totalIncome - totalExpense - totalSavings
+    val effectiveExpense = (totalExpense - fromSavingsExpense).coerceAtLeast(0.0)
     val savingsRate = if (totalIncome > 0.0) {
-        ((totalIncome - totalExpense) / totalIncome) * 100.0
+        ((totalIncome - effectiveExpense) / totalIncome) * 100.0
     } else {
         0.0
     }
@@ -212,6 +223,16 @@ fun FinancialReportScreen(
     var allTransactions by remember { mutableStateOf<List<LocalTransaction>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var activePrintWebView by remember { mutableStateOf<WebView?>(null) }
+    var isScreenDisposed by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            isScreenDisposed = true
+            activePrintWebView?.stopLoading()
+            activePrintWebView?.destroy()
+            activePrintWebView = null
+        }
+    }
 
     BackHandler { onBack() }
 
@@ -249,6 +270,10 @@ fun FinancialReportScreen(
 
     fun printReportPdf() {
         try {
+            val hostActivity = context.findReportActivity()
+            if (isScreenDisposed || hostActivity == null || hostActivity.isFinishing || hostActivity.isDestroyed) {
+                return
+            }
             val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager
             if (printManager == null) {
                 Toast.makeText(
@@ -258,30 +283,46 @@ fun FinancialReportScreen(
                 ).show()
                 return
             }
+            // Clean up any previous print WebView before creating a new one
+            activePrintWebView?.stopLoading()
+            activePrintWebView?.destroy()
+            activePrintWebView = null
+
             val html = buildReportHtml(context, report, mode)
             val jobName = "Ledger_Report_${report.periodLabel}"
             val webView = WebView(context)
             activePrintWebView = webView
             webView.webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
+                    val currentActivity = context.findReportActivity()
+                    if (isScreenDisposed || currentActivity == null || currentActivity.isFinishing || currentActivity.isDestroyed) {
+                        view?.stopLoading()
+                        view?.destroy()
+                        if (activePrintWebView === view) activePrintWebView = null
+                        return
+                    }
                     try {
                         val adapter = view?.createPrintDocumentAdapter(jobName) ?: return
                         printManager.print(jobName, adapter, PrintAttributes.Builder().build())
                     } catch (e: Exception) {
                         Log.w(REPORT_TAG, "PrintManager failed: ${e.message}", e)
+                        view?.stopLoading()
+                        view?.destroy()
+                        if (activePrintWebView === view) activePrintWebView = null
                         Toast.makeText(
                             context,
                             context.getString(R.string.report_print_failed),
                             Toast.LENGTH_SHORT
                         ).show()
-                    } finally {
-                        activePrintWebView = null
                     }
                 }
             }
             webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
         } catch (e: Exception) {
             Log.w(REPORT_TAG, "Failed to initialize PDF print: ${e.message}", e)
+            activePrintWebView?.stopLoading()
+            activePrintWebView?.destroy()
+            activePrintWebView = null
             Toast.makeText(
                 context,
                 context.getString(R.string.report_print_failed),

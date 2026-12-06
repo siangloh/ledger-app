@@ -358,3 +358,163 @@ def test_mobile_push_and_batch_sync_client_tx_id_idempotency(flask_app, admin_us
         db.execute("DELETE FROM transactions WHERE id IN (?, ?, ?)", (tx_id_1, tx_id_10, first_server_id))
         db.commit()
         db.close()
+
+
+# ---------------------------------------------------------------------------
+# 4. Security, Validation (NaN/Infinity), Cross-User Isolation & Annual Copy
+# ---------------------------------------------------------------------------
+
+def test_savings_goals_rejects_nan_and_infinity(logged_in_client):
+    # Create with NaN / Infinity / -Infinity must return 400 (never 500 or storing inf)
+    for bad_target in ("NaN", "Infinity", "-Infinity"):
+        r = logged_in_client.post(
+            "/api/savings-goals",
+            json={"name": "非法目标", "target_amount": bad_target, "current_amount": 0},
+        )
+        assert r.status_code == 400
+        assert r.get_json()["ok"] is False
+
+    for bad_current in ("NaN", "Infinity", "-Infinity"):
+        r = logged_in_client.post(
+            "/api/savings-goals",
+            json={"name": "非法已存", "target_amount": 1000, "current_amount": bad_current},
+        )
+        assert r.status_code == 400
+        assert r.get_json()["ok"] is False
+
+    # Create a valid goal with initial balance 500
+    r_ok = logged_in_client.post(
+        "/api/savings-goals",
+        json={"name": "稳健储备", "target_amount": 2000, "current_amount": 500},
+    )
+    assert r_ok.status_code == 201
+    goal_id = r_ok.get_json()["goal"]["id"]
+
+    try:
+        # Update with NaN / Infinity must return 400
+        for bad_val in ("NaN", "Infinity", "-Infinity"):
+            r_u1 = logged_in_client.put(
+                f"/api/savings-goals/{goal_id}",
+                json={"target_amount": bad_val},
+            )
+            assert r_u1.status_code == 400
+
+            r_u2 = logged_in_client.put(
+                f"/api/savings-goals/{goal_id}",
+                json={"current_amount": bad_val},
+            )
+            assert r_u2.status_code == 400
+
+        # Adjust with NaN / Infinity / -Infinity must return 400 and NOT wipe balance
+        for bad_delta in ("NaN", "Infinity", "-Infinity"):
+            r_adj = logged_in_client.post(
+                f"/api/savings-goals/{goal_id}/adjust",
+                json={"delta": bad_delta, "record_tx": True},
+            )
+            assert r_adj.status_code == 400
+            assert r_adj.get_json()["ok"] is False
+
+        # Verify balance is untouched (still 500.0)
+        r_list = logged_in_client.get("/api/savings-goals")
+        goals = r_list.get_json()["goals"]
+        found = next(g for g in goals if g["id"] == goal_id)
+        assert found["current_amount"] == 500.0
+    finally:
+        logged_in_client.delete(f"/api/savings-goals/{goal_id}")
+
+
+def test_savings_goals_cross_user_isolation_and_foreign_account_rejection(logged_in_client, flask_app, admin_user_id):
+    # Create a goal owned by admin
+    r_create = logged_in_client.post(
+        "/api/savings-goals",
+        json={"name": "Admin私密目标", "target_amount": 3000, "current_amount": 400},
+    )
+    assert r_create.status_code == 201
+    goal_id = r_create.get_json()["goal"]["id"]
+
+    # Create a second user ("other_user") and an account owned by other_user
+    other_user_id = "other-user-isolation-test-uid"
+    now_iso = datetime.now().isoformat()
+    db = _open_db(flask_app)
+    other_account_id = None
+    try:
+        db.execute(
+            "INSERT OR IGNORE INTO users (id, username, password_hash, created_at) VALUES (?, ?, ?, ?)",
+            (other_user_id, "other_isolation_user", "dummy-hash", now_iso),
+        )
+        cur = db.execute(
+            """
+            INSERT INTO accounts (user_id, name, type, currency, is_active, created_at)
+            VALUES (?, ?, 'bank', 'MYR', 1, ?)
+            """,
+            (other_user_id, "Other User Bank", now_iso),
+        )
+        other_account_id = cur.lastrowid
+        db.commit()
+    finally:
+        db.close()
+
+    # Client logged in as other_user must NOT see or mutate admin's goal
+    other_client = flask_app.app.test_client()
+    with other_client.session_transaction() as sess:
+        sess["logged_in"] = True
+        sess["user_id"] = other_user_id
+        sess["username"] = "other_isolation_user"
+
+    try:
+        r_other_list = other_client.get("/api/savings-goals")
+        assert r_other_list.status_code == 200
+        assert all(g["id"] != goal_id for g in r_other_list.get_json()["goals"])
+
+        assert other_client.put(
+            f"/api/savings-goals/{goal_id}",
+            json={"name": "篡改名称"},
+        ).status_code == 404
+
+        assert other_client.post(
+            f"/api/savings-goals/{goal_id}/adjust",
+            json={"delta": 100.0},
+        ).status_code == 404
+
+        assert other_client.delete(f"/api/savings-goals/{goal_id}").status_code == 404
+
+        # Admin attempting to inject other_user's account_id into adjust must fail with 400
+        # and atomically leave the goal balance untouched
+        r_inject = logged_in_client.post(
+            f"/api/savings-goals/{goal_id}/adjust",
+            json={"delta": 250.0, "record_tx": True, "account_id": other_account_id},
+        )
+        assert r_inject.status_code == 400
+        assert r_inject.get_json()["ok"] is False
+
+        r_check = logged_in_client.get("/api/savings-goals")
+        goal_after = next(g for g in r_check.get_json()["goals"] if g["id"] == goal_id)
+        assert goal_after["current_amount"] == 400.0
+    finally:
+        logged_in_client.delete(f"/api/savings-goals/{goal_id}")
+        db = _open_db(flask_app)
+        try:
+            if other_account_id is not None:
+                db.execute("DELETE FROM accounts WHERE id = ?", (other_account_id,))
+            db.execute("DELETE FROM users WHERE id = ?", (other_user_id,))
+            db.commit()
+        finally:
+            db.close()
+
+
+def test_yearly_report_uses_annual_copy(flask_app, admin_user_id):
+    with flask_app.app.app_context():
+        db = get_db()
+        for lang, forbidden_tokens in [
+            ("zh", ("本月", "下月")),
+            ("en", ("this month", "next month", "monthly")),
+            ("ms", ("bulan ini", "bulan depan", "sebulan")),
+        ]:
+            report = build_yearly_report(user_id=admin_user_id, year=2031, db=db, lang=lang)
+            assert report["ok"] is True
+            combined = report["persona"]["commentary"] + " " + " ".join(
+                f"{s.get('badge', '')} {s.get('detail', '')}" for s in report["savings_strategies"]
+            )
+            lower_combined = combined.lower()
+            for token in forbidden_tokens:
+                assert token.lower() not in lower_combined, f"Found '{token}' in yearly report ({lang}): {combined}"

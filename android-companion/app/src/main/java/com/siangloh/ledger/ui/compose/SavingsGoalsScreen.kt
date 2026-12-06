@@ -42,7 +42,9 @@ import com.siangloh.ledger.data.AndroidSavingsGoalStore
 import com.siangloh.ledger.data.LocalLedgerRepository
 import com.siangloh.ledger.data.NativeLedgerApi
 import com.siangloh.ledger.ui.compose.theme.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -59,7 +61,8 @@ fun SavingsGoalsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var goals by remember { mutableStateOf(AndroidSavingsGoalStore.getGoals(context)) }
+    var goals by remember { mutableStateOf<List<AndroidSavingsGoal>>(emptyList()) }
+    var defaultAccountId by remember { mutableStateOf<Int?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
     var editingGoal by remember { mutableStateOf<AndroidSavingsGoal?>(null) }
     var depositingGoal by remember { mutableStateOf<AndroidSavingsGoal?>(null) }
@@ -69,14 +72,35 @@ fun SavingsGoalsScreen(
 
     BackHandler { onBack() }
 
-    fun reloadGoals() {
-        goals = AndroidSavingsGoalStore.getGoals(context)
+    suspend fun reloadGoals() {
+        goals = withContext(Dispatchers.IO) {
+            AndroidSavingsGoalStore.getGoals(context)
+        }
     }
 
-    val totalSaved = goals.sumOf { it.currentAmount }
-    val totalTarget = goals.sumOf { it.targetAmount }
-    val overallProgress = if (totalTarget > 0.0) (totalSaved / totalTarget).toFloat().coerceIn(0f, 1f) else 0f
-    val completedCount = goals.count { it.isCompleted }
+    LaunchedEffect(Unit) {
+        reloadGoals()
+        defaultAccountId = withContext(Dispatchers.IO) {
+            try {
+                NativeLedgerApi.getAccounts(context).getOrNull()?.accounts
+                    ?.firstOrNull { it.type != "credit_card" }?.id
+            } catch (e: Exception) {
+                Log.w(SAVINGS_GOALS_TAG, "Failed to load default account for savings goals: ${e.message}", e)
+                null
+            }
+        }
+    }
+
+    val (totalSaved, totalTarget, completedCount) = remember(goals) {
+        Triple(
+            goals.sumOf { it.currentAmount },
+            goals.sumOf { it.targetAmount },
+            goals.count { it.isCompleted }
+        )
+    }
+    val overallProgress = remember(totalSaved, totalTarget) {
+        if (totalTarget > 0.0) (totalSaved / totalTarget).toFloat().coerceIn(0f, 1f) else 0f
+    }
 
     Scaffold(
         topBar = {
@@ -284,35 +308,39 @@ fun SavingsGoalsScreen(
             },
             onSave = { name, targetAmount, currentAmount, emoji, deadline ->
                 val target = editingGoal
-                if (target == null) {
-                    AndroidSavingsGoalStore.addGoal(
-                        context = context,
-                        name = name,
-                        targetAmount = targetAmount,
-                        currentAmount = currentAmount,
-                        emoji = emoji,
-                        deadline = deadline
-                    )
-                } else {
-                    AndroidSavingsGoalStore.updateGoal(
-                        context = context,
-                        goal = target.copy(
-                            name = name,
-                            targetAmount = targetAmount,
-                            currentAmount = currentAmount,
-                            emoji = emoji,
-                            deadline = deadline
-                        )
-                    )
+                scope.launch {
+                    withContext(Dispatchers.IO) {
+                        if (target == null) {
+                            AndroidSavingsGoalStore.addGoal(
+                                context = context,
+                                name = name,
+                                targetAmount = targetAmount,
+                                currentAmount = currentAmount,
+                                emoji = emoji,
+                                deadline = deadline
+                            )
+                        } else {
+                            AndroidSavingsGoalStore.updateGoal(
+                                context = context,
+                                goal = target.copy(
+                                    name = name,
+                                    targetAmount = targetAmount,
+                                    currentAmount = currentAmount,
+                                    emoji = emoji,
+                                    deadline = deadline
+                                )
+                            )
+                        }
+                    }
+                    reloadGoals()
+                    showAddDialog = false
+                    editingGoal = null
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.savings_goals_saved_toast),
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
-                reloadGoals()
-                showAddDialog = false
-                editingGoal = null
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.savings_goals_saved_toast),
-                    Toast.LENGTH_SHORT
-                ).show()
             }
         )
     }
@@ -328,7 +356,6 @@ fun SavingsGoalsScreen(
                 isSubmitting = true
                 scope.launch {
                     try {
-                        AndroidSavingsGoalStore.adjustAmount(context, goal.id, amount)
                         if (recordTransaction) {
                             val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
                             val txNote = note.ifBlank { "${goal.name} · ${context.getString(R.string.savings_goals_deposit_btn)}" }
@@ -339,11 +366,22 @@ fun SavingsGoalsScreen(
                                 category = "储蓄",
                                 date = today,
                                 note = txNote,
-                                tags = "储蓄目标"
+                                tags = "储蓄目标",
+                                accountId = defaultAccountId
                             )
-                            txRes.onFailure { err ->
-                                Log.w(SAVINGS_GOALS_TAG, "Failed to record savings deposit transaction: ${err.message}", err)
+                            if (txRes.isFailure) {
+                                val err = txRes.exceptionOrNull()
+                                Log.w(SAVINGS_GOALS_TAG, "Failed to record savings deposit transaction: ${err?.message}", err)
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.common_failed),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                return@launch
                             }
+                        }
+                        withContext(Dispatchers.IO) {
+                            AndroidSavingsGoalStore.adjustAmount(context, goal.id, amount)
                         }
                         reloadGoals()
                         depositingGoal = null
@@ -378,25 +416,44 @@ fun SavingsGoalsScreen(
             isSubmitting = isSubmitting,
             onDismiss = { if (!isSubmitting) withdrawingGoal = null },
             onConfirm = { amount, note, recordTransaction ->
+                val actualWithdraw = amount.coerceAtMost(goal.currentAmount)
+                if (actualWithdraw <= 0.0) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.savings_goals_withdraw_exceeds),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return@SavingsGoalAdjustDialog
+                }
                 isSubmitting = true
                 scope.launch {
                     try {
-                        AndroidSavingsGoalStore.adjustAmount(context, goal.id, -amount)
                         if (recordTransaction) {
                             val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
                             val txNote = note.ifBlank { "${goal.name} · ${context.getString(R.string.savings_goals_withdraw_btn)}" }
                             val txRes = NativeLedgerApi.addTransaction(
                                 context = context,
                                 type = "expense",
-                                amount = amount,
+                                amount = actualWithdraw,
                                 category = "其他",
                                 date = today,
                                 note = txNote,
-                                tags = LocalLedgerRepository.TAG_FROM_SAVINGS
+                                tags = LocalLedgerRepository.TAG_FROM_SAVINGS,
+                                accountId = defaultAccountId
                             )
-                            txRes.onFailure { err ->
-                                Log.w(SAVINGS_GOALS_TAG, "Failed to record savings withdraw transaction: ${err.message}", err)
+                            if (txRes.isFailure) {
+                                val err = txRes.exceptionOrNull()
+                                Log.w(SAVINGS_GOALS_TAG, "Failed to record savings withdraw transaction: ${err?.message}", err)
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.common_failed),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                return@launch
                             }
+                        }
+                        withContext(Dispatchers.IO) {
+                            AndroidSavingsGoalStore.adjustAmount(context, goal.id, -actualWithdraw)
                         }
                         reloadGoals()
                         withdrawingGoal = null
@@ -404,7 +461,7 @@ fun SavingsGoalsScreen(
                             context,
                             context.getString(
                                 R.string.savings_goals_withdraw_success_fmt,
-                                String.format(Locale.US, "%.2f", amount)
+                                String.format(Locale.US, "%.2f", actualWithdraw)
                             ),
                             Toast.LENGTH_SHORT
                         ).show()
@@ -445,14 +502,18 @@ fun SavingsGoalsScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        AndroidSavingsGoalStore.deleteGoal(context, goal.id)
-                        reloadGoals()
-                        deletingGoal = null
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.savings_goals_deleted_toast),
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                AndroidSavingsGoalStore.deleteGoal(context, goal.id)
+                            }
+                            reloadGoals()
+                            deletingGoal = null
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.savings_goals_deleted_toast),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = ExpenseRed)
                 ) {
@@ -768,6 +829,7 @@ private fun SavingsGoalEditorDialog(
                     val cleanName = name.trim()
                     val parsedTarget = targetText.trim().toDoubleOrNull() ?: 0.0
                     val parsedCurrent = (currentText.trim().toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+                    val cleanDeadline = deadline.trim()
                     if (cleanName.isEmpty() || parsedTarget <= 0.0) {
                         Toast.makeText(
                             context,
@@ -776,7 +838,27 @@ private fun SavingsGoalEditorDialog(
                         ).show()
                         return@Button
                     }
-                    onSave(cleanName, parsedTarget, parsedCurrent, emoji, deadline.trim())
+                    if (cleanDeadline.isNotEmpty()) {
+                        val validDeadline = try {
+                            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+                                isLenient = false
+                            }
+                            val parsedDate = sdf.parse(cleanDeadline)
+                            parsedDate != null && sdf.format(parsedDate) == cleanDeadline
+                        } catch (e: Exception) {
+                            Log.d(SAVINGS_GOALS_TAG, "Invalid deadline '$cleanDeadline': ${e.message}")
+                            false
+                        }
+                        if (!validDeadline) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.savings_goals_invalid_input),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            return@Button
+                        }
+                    }
+                    onSave(cleanName, parsedTarget, parsedCurrent, emoji, cleanDeadline)
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal)
             ) {

@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.siangloh.ledger.core.format.formatMoney
 import com.siangloh.ledger.core.format.todayDateString
+import com.siangloh.ledger.data.AppDatabase
 import com.siangloh.ledger.data.SavingsGoal
 import com.siangloh.ledger.data.SavingsGoalStore
 import com.siangloh.ledger.data.SharedLedgerEngine
@@ -90,10 +91,13 @@ import com.siangloh.ledger.ui.theme.Slate700
 import com.siangloh.ledger.ui.theme.Slate900
 import com.siangloh.ledger.ui.theme.Teal50
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 
 private val GoalEmojiOptions = listOf("🎯", "🏠", "✈️", "🚗", "💍", "📱", "🎓", "🛡️", "🏦", "🎁")
-private val DeadlineRegex = Regex("""^\d{4}-\d{2}-\d{2}$""")
 
 private data class SavingsGoalsCopy(
     val pageTitle: String,
@@ -269,7 +273,8 @@ fun SharedSavingsGoalsScreen(
     val copy = remember(currentLang) { savingsGoalsCopyFor(currentLang) }
 
     var reloadTick by remember { mutableIntStateOf(0) }
-    var goals by remember { mutableStateOf(SavingsGoalStore.getAll()) }
+    var goals by remember { mutableStateOf<List<SavingsGoal>>(emptyList()) }
+    var defaultAccountId by remember { mutableStateOf<Int?>(null) }
 
     var showEditorDialog by remember { mutableStateOf(false) }
     var editingGoal by remember { mutableStateOf<SavingsGoal?>(null) }
@@ -278,13 +283,31 @@ fun SharedSavingsGoalsScreen(
     var deleteTarget by remember { mutableStateOf<SavingsGoal?>(null) }
 
     LaunchedEffect(dataRevision, reloadTick) {
-        goals = SavingsGoalStore.getAll()
+        try {
+            val (loadedGoals, resolvedAccId) = withContext(Dispatchers.IO) {
+                val g = SavingsGoalStore.getAll()
+                val allAccounts = AppDatabase.getInstance().localAccountDao().getAll()
+                val accId = allAccounts.firstOrNull { it.type != "credit_card" }?.id
+                    ?: allAccounts.firstOrNull()?.id
+                g to accId
+            }
+            goals = loadedGoals
+            defaultAccountId = resolvedAccId
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("SharedSavingsGoalsScreen load error: ${e.message}")
+        }
     }
 
-    val totalSaved = goals.sumOf { it.currentAmount }
-    val totalTarget = goals.sumOf { it.targetAmount }
-    val overallRatio = if (totalTarget > 0.0) (totalSaved / totalTarget).coerceIn(0.0, 1.0) else 0.0
-    val overallPct = formatMoney(overallRatio * 100.0, decimals = 0, grouping = false)
+    val totalSaved = remember(goals) { goals.sumOf { it.currentAmount } }
+    val totalTarget = remember(goals) { goals.sumOf { it.targetAmount } }
+    val overallRatio = remember(totalSaved, totalTarget) {
+        if (totalTarget > 0.0) (totalSaved / totalTarget).coerceIn(0.0, 1.0) else 0.0
+    }
+    val overallPct = remember(overallRatio) {
+        formatMoney(overallRatio * 100.0, decimals = 0, grouping = false)
+    }
 
     Column(
         modifier = Modifier
@@ -555,7 +578,9 @@ fun SharedSavingsGoalsScreen(
                                         Text(
                                             text = SharedStrings.format1(copy.deadlineFmt, goal.deadline),
                                             fontSize = 11.sp,
-                                            color = Slate500
+                                            color = Slate500,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -664,6 +689,7 @@ fun SharedSavingsGoalsScreen(
 
                                 OutlinedButton(
                                     onClick = { withdrawTarget = goal },
+                                    enabled = goal.currentAmount > 0.0,
                                     shape = RoundedCornerShape(12.dp),
                                     border = BorderStroke(1.dp, Slate200),
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Slate700),
@@ -722,8 +748,6 @@ fun SharedSavingsGoalsScreen(
             onDismiss = { depositTarget = null },
             onConfirm = { amount, note, recordInLedger ->
                 depositTarget = null
-                SavingsGoalStore.adjustAmount(activeDeposit.id, amount)
-                reloadTick++
                 if (recordInLedger) {
                     scope.launch {
                         try {
@@ -733,9 +757,15 @@ fun SharedSavingsGoalsScreen(
                                 category = activeDeposit.name,
                                 amount = amount,
                                 note = note.ifBlank { "${copy.depositNotePrefix}${activeDeposit.name}" },
+                                accountId = defaultAccountId,
                                 source = "savings_goal"
                             )
+                            SavingsGoalStore.adjustAmount(activeDeposit.id, amount)
+                            reloadTick++
                             onDataChanged()
+                            showPlatformToast(
+                                SharedStrings.format1(copy.depositSuccessFmt, formatMoney(amount))
+                            )
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
@@ -744,9 +774,13 @@ fun SharedSavingsGoalsScreen(
                         }
                     }
                 } else {
+                    SavingsGoalStore.adjustAmount(activeDeposit.id, amount)
+                    reloadTick++
                     onDataChanged()
+                    showPlatformToast(
+                        SharedStrings.format1(copy.depositSuccessFmt, formatMoney(amount))
+                    )
                 }
-                showPlatformToast(SharedStrings.format1(copy.depositSuccessFmt, formatMoney(amount)))
             }
         )
     }
@@ -764,33 +798,44 @@ fun SharedSavingsGoalsScreen(
             invalidAmountMsg = s.enterAmountGtZero,
             onDismiss = { withdrawTarget = null },
             onConfirm = { amount, note, recordInLedger ->
+                val actualWithdraw = amount.coerceAtMost(activeWithdraw.currentAmount)
                 withdrawTarget = null
-                SavingsGoalStore.adjustAmount(activeWithdraw.id, -amount)
-                reloadTick++
-                if (recordInLedger) {
-                    scope.launch {
-                        try {
-                            SharedLedgerEngine.recordTransaction(
-                                date = todayDateString(),
-                                type = "expense",
-                                category = activeWithdraw.name,
-                                amount = amount,
-                                tags = SharedLedgerEngine.SAVINGS_DEDUCT_TAG,
-                                note = note.ifBlank { "${copy.withdrawNotePrefix}${activeWithdraw.name}" },
-                                source = "savings_goal"
-                            )
-                            onDataChanged()
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            println("SavingsGoal withdraw ledger record failed: ${e.message}")
-                            showPlatformToast(s.saveFailed)
+                if (actualWithdraw > 0.0) {
+                    if (recordInLedger) {
+                        scope.launch {
+                            try {
+                                SharedLedgerEngine.recordTransaction(
+                                    date = todayDateString(),
+                                    type = "expense",
+                                    category = activeWithdraw.name,
+                                    amount = actualWithdraw,
+                                    tags = SharedLedgerEngine.SAVINGS_DEDUCT_TAG,
+                                    note = note.ifBlank { "${copy.withdrawNotePrefix}${activeWithdraw.name}" },
+                                    accountId = defaultAccountId,
+                                    source = "savings_goal"
+                                )
+                                SavingsGoalStore.adjustAmount(activeWithdraw.id, -actualWithdraw)
+                                reloadTick++
+                                onDataChanged()
+                                showPlatformToast(
+                                    SharedStrings.format1(copy.withdrawSuccessFmt, formatMoney(actualWithdraw))
+                                )
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                println("SavingsGoal withdraw ledger record failed: ${e.message}")
+                                showPlatformToast(s.saveFailed)
+                            }
                         }
+                    } else {
+                        SavingsGoalStore.adjustAmount(activeWithdraw.id, -actualWithdraw)
+                        reloadTick++
+                        onDataChanged()
+                        showPlatformToast(
+                            SharedStrings.format1(copy.withdrawSuccessFmt, formatMoney(actualWithdraw))
+                        )
                     }
-                } else {
-                    onDataChanged()
                 }
-                showPlatformToast(SharedStrings.format1(copy.withdrawSuccessFmt, formatMoney(amount)))
             }
         )
     }
@@ -990,9 +1035,17 @@ private fun GoalEditorDialog(
                     }
                     val current = currentInput.trim().toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
                     val cleanDeadline = deadline.trim()
-                    if (cleanDeadline.isNotEmpty() && !DeadlineRegex.matches(cleanDeadline)) {
-                        showPlatformToast(copy.invalidDeadline)
-                        return@Button
+                    if (cleanDeadline.isNotEmpty()) {
+                        val parsedDate = try {
+                            LocalDate.parse(cleanDeadline)
+                        } catch (e: Exception) {
+                            println("SavingsGoal invalid deadline '$cleanDeadline': ${e.message}")
+                            null
+                        }
+                        if (parsedDate == null) {
+                            showPlatformToast(copy.invalidDeadline)
+                            return@Button
+                        }
                     }
                     onSave(
                         SavingsGoal(

@@ -124,9 +124,20 @@ class SyncWorker(
         }
     }
 
+    private fun sendSyncCompletedBroadcast() {
+        try {
+            val intent = Intent("com.siangloh.ledger.SYNC_COMPLETED")
+            intent.setPackage(applicationContext.packageName)
+            applicationContext.sendBroadcast(intent)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to broadcast SYNC_COMPLETED: ${e.message}", e)
+        }
+    }
+
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         if (!NetworkHelper.canSyncNow(applicationContext)) {
             Log.i(TAG, "Cannot sync now (waiting for WiFi or network condition). Retrying later.")
+            sendSyncCompletedBroadcast()
             return@withContext Result.retry()
         }
 
@@ -329,14 +340,6 @@ class SyncWorker(
                 message = if (overallSuccess) "ok" else statusNote.ifBlank { "retry" }
             )
 
-            try {
-                val intent = Intent("com.siangloh.ledger.SYNC_COMPLETED")
-                intent.setPackage(applicationContext.packageName)
-                applicationContext.sendBroadcast(intent)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to broadcast SYNC_COMPLETED: ${e.message}", e)
-            }
-
             Log.i(TAG, "Background sync finished (overallSuccess=$overallSuccess).")
             if (overallSuccess) Result.success() else Result.retry()
         } catch (e: Exception) {
@@ -349,6 +352,7 @@ class SyncWorker(
             Result.retry()
         } finally {
             isSyncRunning.set(false)
+            sendSyncCompletedBroadcast()
         }
     }
 }

@@ -513,7 +513,7 @@ fun SharedAddTab(
                         color = Slate500
                     )
 
-                    val rows = categories.chunked(4)
+                    val rows = remember(categories) { categories.chunked(4) }
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         rows.forEach { rowItems ->
                             Row(

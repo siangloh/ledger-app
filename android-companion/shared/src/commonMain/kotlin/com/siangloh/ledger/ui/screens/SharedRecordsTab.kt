@@ -65,10 +65,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -162,6 +164,8 @@ fun SharedRecordsTab(
     var isBatchRunning by remember { mutableStateOf(false) }
     var undoSnapshot by remember { mutableStateOf<List<LocalTransaction>>(emptyList()) }
     var undoToken by remember { mutableIntStateOf(0) }
+    var undoRestoreVersion by remember { mutableIntStateOf(0) }
+    val accountsById = remember(accounts) { accounts.associateBy { it.id } }
     val isSelectionMode = selectedIds.isNotEmpty()
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
@@ -240,7 +244,9 @@ fun SharedRecordsTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (isSelectionMode) {
-            val allVisibleIds = filteredTransactions.map { it.id }.toSet()
+            val allVisibleIds = remember(filteredTransactions) {
+                filteredTransactions.map { it.id }.toSet()
+            }
             val isAllSelected = allVisibleIds.isNotEmpty() && selectedIds.containsAll(allVisibleIds)
             val selectedTotal = remember(filteredTransactions, selectedIds) {
                 filteredTransactions.filter { it.id in selectedIds }.sumOf { it.amount }
@@ -513,7 +519,7 @@ fun SharedRecordsTab(
                     items = filteredTransactions,
                     key = { it.id }
                 ) { tx ->
-                    val accName = accounts.firstOrNull { it.id == tx.accountId }?.name
+                    val accName = accountsById[tx.accountId]?.name
                     val isSelected = tx.id in selectedIds
                     val onCardClick = {
                         if (isSelectionMode) {
@@ -534,75 +540,85 @@ fun SharedRecordsTab(
                     }
 
                     if (!isSelectionMode) {
-                        val dismissState = rememberSwipeToDismissBoxState(
-                            confirmValueChange = { value ->
-                                if (value == SwipeToDismissBoxValue.EndToStart) {
-                                    val snapshot = listOf(tx)
-                                    scope.launch {
-                                        try {
-                                            val deleted = SharedLedgerEngine.deleteTransaction(tx.id)
-                                            if (deleted) {
-                                                undoSnapshot = snapshot
-                                                undoToken++
-                                                onDataChanged()
+                        key(tx.id, undoRestoreVersion) {
+                            val currentTx by rememberUpdatedState(tx)
+                            val currentSaveFailed by rememberUpdatedState(s.saveFailed)
+                            var isDeleting by remember { mutableStateOf(false) }
+                            val dismissState = rememberSwipeToDismissBoxState(
+                                confirmValueChange = { value ->
+                                    if (value == SwipeToDismissBoxValue.EndToStart && !isDeleting) {
+                                        isDeleting = true
+                                        val snapshot = listOf(currentTx)
+                                        scope.launch {
+                                            try {
+                                                val deleted = SharedLedgerEngine.deleteTransaction(currentTx.id)
+                                                if (deleted) {
+                                                    undoSnapshot = snapshot
+                                                    undoToken++
+                                                    onDataChanged()
+                                                } else {
+                                                    isDeleting = false
+                                                }
+                                            } catch (e: CancellationException) {
+                                                isDeleting = false
+                                                throw e
+                                            } catch (e: Exception) {
+                                                isDeleting = false
+                                                println("Swipe delete transaction failed: ${e.message}")
+                                                showPlatformToast(currentSaveFailed)
                                             }
-                                        } catch (e: CancellationException) {
-                                            throw e
-                                        } catch (e: Exception) {
-                                            println("Swipe delete transaction failed: ${e.message}")
-                                            showPlatformToast(s.saveFailed)
                                         }
                                     }
-                                    true
-                                } else {
+                                    // Never settle in EndToStart synchronously; DB deletion removes the row
+                                    // cleanly, while failures or Undo restores always stay in Settled state.
                                     false
                                 }
-                            }
-                        )
-                        SwipeToDismissBox(
-                            state = dismissState,
-                            enableDismissFromStartToEnd = false,
-                            enableDismissFromEndToStart = true,
-                            backgroundContent = {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(ExpenseRed)
-                                        .padding(horizontal = 20.dp),
-                                    contentAlignment = Alignment.CenterEnd
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            )
+                            SwipeToDismissBox(
+                                state = dismissState,
+                                enableDismissFromStartToEnd = false,
+                                enableDismissFromEndToStart = true,
+                                backgroundContent = {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(ExpenseRed)
+                                            .padding(horizontal = 20.dp),
+                                        contentAlignment = Alignment.CenterEnd
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.DeleteOutline,
-                                            contentDescription = s.delete,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Text(
-                                            text = s.delete,
-                                            color = Color.White,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.DeleteOutline,
+                                                contentDescription = s.delete,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Text(
+                                                text = s.delete,
+                                                color = Color.White,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
                                     }
                                 }
+                            ) {
+                                RecordTransactionCard(
+                                    tx = tx,
+                                    accountName = accName,
+                                    lang = currentLang,
+                                    deleteLabel = s.deleteTransactionTitle,
+                                    isSelectionMode = false,
+                                    isSelected = false,
+                                    onClick = onCardClick,
+                                    onLongClick = onCardLongClick,
+                                    onRequestDelete = { pendingDeleteTx = tx }
+                                )
                             }
-                        ) {
-                            RecordTransactionCard(
-                                tx = tx,
-                                accountName = accName,
-                                lang = currentLang,
-                                deleteLabel = s.deleteTransactionTitle,
-                                isSelectionMode = false,
-                                isSelected = false,
-                                onClick = onCardClick,
-                                onLongClick = onCardLongClick,
-                                onRequestDelete = { pendingDeleteTx = tx }
-                            )
                         }
                     } else {
                         RecordTransactionCard(
@@ -774,6 +790,7 @@ fun SharedRecordsTab(
                             try {
                                 val restored = SharedLedgerEngine.batchRestoreTransactions(toRestore)
                                 if (restored > 0) {
+                                    undoRestoreVersion++
                                     onDataChanged()
                                     val restoredMsg = when (currentLang) {
                                         "en" -> "Restored $restored transaction(s)"
@@ -1665,7 +1682,7 @@ private fun BatchActionButton(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 6.dp),
+            .padding(horizontal = 2.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {

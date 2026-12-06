@@ -71,17 +71,22 @@ object SyncStateStore {
 object SyncHardening {
 
     /**
-     * Normalized content fingerprint `(date, type, roundedAmount, category, note)`
-     * used to detect duplicate transactions across devices.
+     * Normalized content fingerprint
+     * `(date, time, type, roundedAmount, category, note, accountId, toAccountId, createdAt)`
+     * used to detect duplicate transactions across devices without collapsing distinct
+     * same-day records of the same amount and category.
      */
     fun fingerprint(tx: LocalTransaction): String {
         val cleanDate = tx.date.trim()
+        val cleanTime = tx.time.trim()
         val cleanType = tx.type.trim().lowercase()
         val safeAmount = if (tx.amount.isFinite()) tx.amount else 0.0
         val roundedAmount = formatMoney(safeAmount, decimals = 2, grouping = false)
         val cleanCategory = SharedLedgerEngine.cleanCategoryName(tx.category).trim().lowercase()
         val cleanNote = tx.note.trim().lowercase()
-        return "$cleanDate|$cleanType|$roundedAmount|$cleanCategory|$cleanNote"
+        val accId = tx.accountId?.toString() ?: ""
+        val toAccId = tx.toAccountId?.toString() ?: ""
+        return "$cleanDate|$cleanTime|$cleanType|$roundedAmount|$cleanCategory|$cleanNote|$accId|$toAccId|${tx.createdAt}"
     }
 
     /**
