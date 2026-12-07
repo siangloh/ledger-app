@@ -479,94 +479,56 @@ fun SharedAppLockOverlay(onUnlocked: () -> Unit) {
     }
 
     Surface(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable { triggerUnlock() },
         color = colorScheme.background
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+                .padding(horizontal = 32.dp, vertical = 48.dp)
         ) {
+            // 极简居中品牌 Logo（类似 TNG 生物识别解锁页）
             Surface(
-                shape = CircleShape,
-                color = colorScheme.primaryContainer,
-                border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.25f)),
-                modifier = Modifier.size(84.dp)
+                shape = RoundedCornerShape(26.dp),
+                color = extraColors.heroTealContainer,
+                shadowElevation = 10.dp,
+                modifier = Modifier
+                    .size(92.dp)
+                    .align(Alignment.Center)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Rounded.VerifiedUser,
-                        contentDescription = null,
-                        tint = colorScheme.primary,
-                        modifier = Modifier.size(42.dp)
+                        imageVector = Icons.Rounded.AccountBalanceWallet,
+                        contentDescription = s.unlockWithBiometrics,
+                        tint = extraColors.onHeroTeal,
+                        modifier = Modifier.size(46.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(22.dp))
-
-            Text(
-                text = s.privacyLockActive,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = colorScheme.onSurface,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = s.privacyLockDesc,
-                fontSize = 14.sp,
-                color = extraColors.subtleText,
-                textAlign = TextAlign.Center
-            )
-
-            if (!statusMessage.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(14.dp))
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = extraColors.expenseContainer,
-                    border = BorderStroke(1.dp, extraColors.expense.copy(alpha = 0.25f))
-                ) {
-                    Text(
-                        text = statusMessage ?: "",
-                        fontSize = 13.sp,
-                        color = extraColors.expense,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            Button(
+            // 底部轻量指纹/面容触发图标（取消弹窗后点击任意处或此图标重新唤起验证）
+            Surface(
                 onClick = { triggerUnlock() },
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = extraColors.heroTealContainer,
-                    contentColor = extraColors.onHeroTeal
-                ),
+                shape = CircleShape,
+                color = colorScheme.surface,
+                border = BorderStroke(1.dp, colorScheme.outline),
+                shadowElevation = 2.dp,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
+                    .size(56.dp)
+                    .align(Alignment.BottomCenter)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Fingerprint,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = s.unlockWithBiometrics,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Fingerprint,
+                        contentDescription = s.unlockWithBiometrics,
+                        tint = colorScheme.primary,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
             }
         }
     }

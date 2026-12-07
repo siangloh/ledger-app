@@ -83,77 +83,60 @@ fun AppLockOverlay(
         triggerAuth()
     }
 
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
+
     Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = Slate50
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable { triggerAuth() },
+        color = colorScheme.background
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+                .padding(horizontal = 32.dp, vertical = 48.dp)
         ) {
+            // 极简居中品牌 Logo（类似 TNG 生物识别解锁页）
             Surface(
-                shape = CircleShape,
-                color = Teal50,
-                border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.25f)),
-                modifier = Modifier.size(84.dp)
+                shape = RoundedCornerShape(26.dp),
+                color = ledgerColors.brandSolid,
+                shadowElevation = 10.dp,
+                modifier = Modifier
+                    .size(92.dp)
+                    .align(Alignment.Center)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Rounded.VerifiedUser,
-                        contentDescription = null,
-                        tint = PrimaryTeal,
-                        modifier = Modifier.size(42.dp)
+                        imageVector = Icons.Rounded.AccountBalanceWallet,
+                        contentDescription = stringResource(R.string.security_app_lock_unlock_btn),
+                        tint = Color.White,
+                        modifier = Modifier.size(46.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(22.dp))
-
-            Text(
-                text = stringResource(R.string.security_app_lock_overlay_title),
-                fontSize = 22.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = Slate900
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = stringResource(R.string.security_app_lock_overlay_subtitle),
-                fontSize = 13.5.sp,
-                color = Slate500,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            Button(
+            // 底部轻量指纹触发图标（取消弹窗后点击任意处或此图标重新唤起验证）
+            Surface(
                 onClick = { triggerAuth() },
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = PrimaryTeal,
-                    contentColor = Color.White
-                ),
+                shape = CircleShape,
+                color = colorScheme.surface,
+                border = BorderStroke(1.dp, colorScheme.outline),
+                shadowElevation = 2.dp,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
+                    .size(56.dp)
+                    .align(Alignment.BottomCenter)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Fingerprint,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.security_app_lock_unlock_btn),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Fingerprint,
+                        contentDescription = stringResource(R.string.security_app_lock_unlock_btn),
+                        tint = colorScheme.primary,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
             }
         }
     }
@@ -276,10 +259,13 @@ fun SecurityAndBackupCard() {
         }
     }
 
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
+
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Slate200),
+        color = colorScheme.surface,
+        border = BorderStroke(1.dp, colorScheme.outline),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -291,13 +277,13 @@ fun SecurityAndBackupCard() {
                     modifier = Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(Teal50),
+                        .background(colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Security,
                         contentDescription = null,
-                        tint = PrimaryTeal,
+                        tint = colorScheme.primary,
                         modifier = Modifier.size(19.dp)
                     )
                 }
@@ -306,14 +292,14 @@ fun SecurityAndBackupCard() {
                     text = stringResource(R.string.security_section_title),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900,
+                    color = colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
                 if (isBusy) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp,
-                        color = PrimaryTeal
+                        color = colorScheme.primary
                     )
                 }
             }
@@ -330,13 +316,13 @@ fun SecurityAndBackupCard() {
                         text = stringResource(R.string.security_app_lock_title),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Slate900
+                        color = colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = stringResource(R.string.security_app_lock_subtitle),
                         fontSize = 11.5.sp,
-                        color = Slate500,
+                        color = ledgerColors.textMuted,
                         lineHeight = 16.sp
                     )
                 }
@@ -386,13 +372,13 @@ fun SecurityAndBackupCard() {
                     },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
-                        checkedTrackColor = PrimaryTeal
+                        checkedTrackColor = ledgerColors.brandSolid
                     )
                 )
             }
 
             HorizontalDivider(
-                color = Slate100,
+                color = colorScheme.outlineVariant,
                 modifier = Modifier.padding(vertical = 12.dp)
             )
 
@@ -400,8 +386,8 @@ fun SecurityAndBackupCard() {
             val dateStamp = remember { SimpleDateFormat("yyyyMMdd", Locale.US).format(Date()) }
             SecurityActionRow(
                 icon = Icons.Rounded.CloudDownload,
-                iconTint = PrimaryTeal,
-                iconBg = Teal50,
+                iconTint = colorScheme.primary,
+                iconBg = colorScheme.primaryContainer,
                 title = stringResource(R.string.security_backup_export_title),
                 subtitle = stringResource(R.string.security_backup_export_desc),
                 enabled = !isBusy,
@@ -413,8 +399,8 @@ fun SecurityAndBackupCard() {
             // 3. 从备份恢复
             SecurityActionRow(
                 icon = Icons.Rounded.Restore,
-                iconTint = Color(0xFFD97706),
-                iconBg = Color(0xFFFEF3C7),
+                iconTint = ledgerColors.warning,
+                iconBg = ledgerColors.warningBg,
                 title = stringResource(R.string.security_backup_restore_title),
                 subtitle = stringResource(R.string.security_backup_restore_desc),
                 enabled = !isBusy,
@@ -426,8 +412,8 @@ fun SecurityAndBackupCard() {
             // 4. 导出 Excel 账单表格 (CSV)
             SecurityActionRow(
                 icon = Icons.Rounded.TableChart,
-                iconTint = IncomeGreen,
-                iconBg = Emerald50,
+                iconTint = ledgerColors.income,
+                iconBg = ledgerColors.incomeBg,
                 title = stringResource(R.string.security_csv_export_title),
                 subtitle = stringResource(R.string.security_csv_export_desc),
                 enabled = !isBusy,
@@ -440,12 +426,12 @@ fun SecurityAndBackupCard() {
     pendingRestorePayload?.let { payload ->
         AlertDialog(
             onDismissRequest = { if (!isBusy) pendingRestorePayload = null },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
             title = {
                 Text(
                     text = stringResource(R.string.security_restore_confirm_title),
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
@@ -456,7 +442,7 @@ fun SecurityAndBackupCard() {
                         payload.categories.size,
                         payload.transactions.size
                     ),
-                    color = Slate600,
+                    color = colorScheme.onSurfaceVariant,
                     fontSize = 13.5.sp,
                     lineHeight = 20.sp
                 )
@@ -490,7 +476,10 @@ fun SecurityAndBackupCard() {
                         }
                     },
                     enabled = !isBusy,
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ledgerColors.brandSolid,
+                        contentColor = Color.White
+                    )
                 ) {
                     Text(stringResource(R.string.security_restore_confirm_btn))
                 }
@@ -500,7 +489,7 @@ fun SecurityAndBackupCard() {
                     onClick = { pendingRestorePayload = null },
                     enabled = !isBusy
                 ) {
-                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                    Text(stringResource(R.string.common_cancel), color = colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -517,10 +506,13 @@ private fun SecurityActionRow(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
+
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = Slate50,
-        border = BorderStroke(1.dp, Slate100),
+        color = colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
@@ -552,20 +544,20 @@ private fun SecurityActionRow(
                     text = title,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
                     fontSize = 11.sp,
-                    color = Slate500,
+                    color = ledgerColors.textMuted,
                     lineHeight = 15.sp
                 )
             }
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = null,
-                tint = Slate400,
+                tint = ledgerColors.textSubtle,
                 modifier = Modifier.size(20.dp)
             )
         }

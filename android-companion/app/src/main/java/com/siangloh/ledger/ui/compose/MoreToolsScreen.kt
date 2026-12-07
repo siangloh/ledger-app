@@ -484,8 +484,8 @@ fun MoreToolsScreen(
                 item { Spacer(modifier = Modifier.height(4.dp)) }
 
 
-            // 1. 待整理收件箱 (仅在有待确认项目或报错时显示，平时保持页面极简)
-            if (pendingItems.isNotEmpty() || pendingError != null) {
+            // 1. 待整理收件箱 (仅在确实有待确认项目时显示，避免无本地服务时展示干扰报错框)
+            if (pendingItems.isNotEmpty()) {
                 item {
                     PendingInboxCard(
                         pendingCount = pendingItems.size,
