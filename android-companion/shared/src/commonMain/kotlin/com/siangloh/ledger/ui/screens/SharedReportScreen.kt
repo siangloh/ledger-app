@@ -30,6 +30,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,18 +65,7 @@ import com.siangloh.ledger.platform.sharePlatformTextFile
 import com.siangloh.ledger.platform.showPlatformToast
 import com.siangloh.ledger.ui.components.SharedSegmentedTabs
 import com.siangloh.ledger.ui.i18n.SharedStrings
-import com.siangloh.ledger.ui.theme.Emerald50
-import com.siangloh.ledger.ui.theme.ExpenseRed
-import com.siangloh.ledger.ui.theme.IncomeGreen
-import com.siangloh.ledger.ui.theme.PrimaryTeal
-import com.siangloh.ledger.ui.theme.Rose50
-import com.siangloh.ledger.ui.theme.Slate100
-import com.siangloh.ledger.ui.theme.Slate200
-import com.siangloh.ledger.ui.theme.Slate50
-import com.siangloh.ledger.ui.theme.Slate500
-import com.siangloh.ledger.ui.theme.Slate600
-import com.siangloh.ledger.ui.theme.Slate700
-import com.siangloh.ledger.ui.theme.Slate900
+import com.siangloh.ledger.ui.theme.LocalLedgerExtraColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -209,14 +199,17 @@ fun SharedReportScreen(
         FinancialReportBuilder.personaLabel(report.personaKey, currentLang)
     }
 
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Slate50)
+            .background(colorScheme.background)
             .testTag("financial_report_screen")
     ) {
         // Top App Bar
-        Surface(color = Color.White, shadowElevation = 0.dp) {
+        Surface(color = colorScheme.surface, shadowElevation = 0.dp) {
             Column {
                 Row(
                     modifier = Modifier
@@ -231,7 +224,7 @@ fun SharedReportScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = "Back",
-                            tint = Slate900
+                            tint = colorScheme.onSurface
                         )
                     }
                     Spacer(Modifier.width(4.dp))
@@ -239,12 +232,12 @@ fun SharedReportScreen(
                         text = copy.pageTitle,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate900,
+                        color = colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                HorizontalDivider(color = Slate200)
+                HorizontalDivider(color = colorScheme.outlineVariant)
             }
         }
 
@@ -268,8 +261,8 @@ fun SharedReportScreen(
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, Slate200)
+                        color = colorScheme.surface,
+                        border = BorderStroke(1.dp, colorScheme.outline)
                     ) {
                         Row(
                             modifier = Modifier
@@ -290,7 +283,7 @@ fun SharedReportScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.ChevronLeft,
                                     contentDescription = "Previous period",
-                                    tint = Slate700
+                                    tint = colorScheme.onSurfaceVariant
                                 )
                             }
 
@@ -301,14 +294,14 @@ fun SharedReportScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.CalendarMonth,
                                     contentDescription = null,
-                                    tint = PrimaryTeal,
+                                    tint = colorScheme.primary,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
                                     text = report.periodLabel,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Slate900
+                                    color = colorScheme.onSurface
                                 )
                             }
 
@@ -324,7 +317,7 @@ fun SharedReportScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.ChevronRight,
                                     contentDescription = "Next period",
-                                    tint = Slate700
+                                    tint = colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -337,7 +330,7 @@ fun SharedReportScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = PrimaryTeal),
+                    colors = CardDefaults.cardColors(containerColor = extraColors.heroTealContainer),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
@@ -353,13 +346,13 @@ fun SharedReportScreen(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = Color.White.copy(alpha = 0.18f)
+                                color = extraColors.onHeroTeal.copy(alpha = 0.18f)
                             ) {
                                 Text(
                                     text = personaLabel,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White,
+                                    color = extraColors.onHeroTeal,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
@@ -368,8 +361,8 @@ fun SharedReportScreen(
                             if (delta != null) {
                                 val sign = if (delta > 0.0) "+" else if (delta < 0.0) "-" else ""
                                 val prefix = if (mode == "year") copy.yoyPrefix else copy.momPrefix
-                                val badgeBg = if (delta > 0.0) Rose50 else Emerald50
-                                val badgeFg = if (delta > 0.0) ExpenseRed else IncomeGreen
+                                val badgeBg = if (delta > 0.0) extraColors.expenseContainer else extraColors.incomeContainer
+                                val badgeFg = if (delta > 0.0) extraColors.expense else extraColors.income
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
                                     color = badgeBg
@@ -389,13 +382,13 @@ fun SharedReportScreen(
                             Text(
                                 text = copy.netBalance,
                                 fontSize = 12.sp,
-                                color = Color.White.copy(alpha = 0.85f)
+                                color = extraColors.onHeroTeal.copy(alpha = 0.85f)
                             )
                             Text(
                                 text = "RM ${formatMoney(report.netBalance)}",
                                 fontSize = 28.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color.White
+                                color = extraColors.onHeroTeal
                             )
                         }
 
@@ -427,7 +420,7 @@ fun SharedReportScreen(
                                     formatMoney(report.fromSavingsExpense)
                                 ),
                                 fontSize = 11.sp,
-                                color = Color.White.copy(alpha = 0.85f)
+                                color = extraColors.onHeroTeal.copy(alpha = 0.85f)
                             )
                         }
                     }
@@ -443,19 +436,19 @@ fun SharedReportScreen(
                     ReportKpiCard(
                         label = copy.savingsRate,
                         value = "${formatMoney(report.savingsRate, decimals = 1, grouping = false)}%",
-                        accent = if (report.savingsRate >= 20.0) IncomeGreen else Slate900,
+                        accent = if (report.savingsRate >= 20.0) extraColors.income else colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
                     )
                     ReportKpiCard(
                         label = copy.dailyAvgExpense,
                         value = "RM ${formatMoney(report.dailyAvgExpense)}",
-                        accent = Slate900,
+                        accent = colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
                     )
                     ReportKpiCard(
                         label = copy.txCountLabel,
                         value = report.txCount.toString(),
-                        accent = PrimaryTeal,
+                        accent = colorScheme.primary,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -466,8 +459,8 @@ fun SharedReportScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    border = BorderStroke(1.dp, Slate200),
+                    colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+                    border = BorderStroke(1.dp, colorScheme.outline),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
@@ -480,14 +473,14 @@ fun SharedReportScreen(
                             text = copy.topCategoriesTitle,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate900
+                            color = colorScheme.onSurface
                         )
 
                         if (report.topCategories.isEmpty()) {
                             Text(
                                 text = copy.noExpenseData,
                                 fontSize = 13.sp,
-                                color = Slate500
+                                color = extraColors.subtleText
                             )
                         } else {
                             report.topCategories.forEach { item ->
@@ -496,23 +489,24 @@ fun SharedReportScreen(
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
                                             text = localizedName,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = Slate900,
+                                            color = colorScheme.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
                                         )
                                         Text(
-                                            text = "RM ${formatMoney(item.amount)}  ($pctStr%)",
+                                            text = "RM ${formatMoney(item.amount)} ($pctStr%)",
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = Slate600
+                                            color = colorScheme.onSurfaceVariant,
+                                            maxLines = 1
                                         )
                                     }
                                     LinearProgressIndicator(
@@ -521,8 +515,8 @@ fun SharedReportScreen(
                                             .fillMaxWidth()
                                             .height(7.dp)
                                             .clip(RoundedCornerShape(999.dp)),
-                                        color = PrimaryTeal,
-                                        trackColor = Slate100,
+                                        color = colorScheme.primary,
+                                        trackColor = extraColors.pillSurface,
                                         strokeCap = StrokeCap.Round
                                     )
                                 }
@@ -552,8 +546,8 @@ fun SharedReportScreen(
                         },
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = PrimaryTeal,
-                            contentColor = Color.White
+                            containerColor = extraColors.heroTealContainer,
+                            contentColor = extraColors.onHeroTeal
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -589,10 +583,10 @@ fun SharedReportScreen(
                             }
                         },
                         shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, Slate200),
+                        border = BorderStroke(1.dp, colorScheme.outline),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = Color.White,
-                            contentColor = Slate700
+                            containerColor = colorScheme.surface,
+                            contentColor = colorScheme.onSurfaceVariant
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -602,7 +596,7 @@ fun SharedReportScreen(
                         Icon(
                             imageVector = Icons.Rounded.Share,
                             contentDescription = null,
-                            tint = PrimaryTeal,
+                            tint = colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(8.dp))
@@ -626,10 +620,11 @@ private fun HeroMetricPill(
     value: String,
     modifier: Modifier = Modifier
 ) {
+    val onHero = LocalLedgerExtraColors.current.onHeroTeal
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
-        color = Color.White.copy(alpha = 0.14f)
+        color = onHero.copy(alpha = 0.14f)
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -638,7 +633,7 @@ private fun HeroMetricPill(
             Text(
                 text = label,
                 fontSize = 11.sp,
-                color = Color.White.copy(alpha = 0.85f),
+                color = onHero.copy(alpha = 0.85f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -646,7 +641,7 @@ private fun HeroMetricPill(
                 text = value,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = onHero,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -661,11 +656,13 @@ private fun ReportKpiCard(
     accent: Color,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Slate200)
+        color = colorScheme.surface,
+        border = BorderStroke(1.dp, colorScheme.outline)
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
@@ -674,7 +671,7 @@ private fun ReportKpiCard(
             Text(
                 text = label,
                 fontSize = 11.sp,
-                color = Slate500,
+                color = extraColors.subtleText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

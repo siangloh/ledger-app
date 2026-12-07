@@ -50,6 +50,8 @@ fun LoginScreen(
     val focusManager = LocalFocusManager.current
     val coroutineScope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
 
     val lastUsername = remember { AuthManager.getLastUsername(context) }
     var username by remember {
@@ -135,9 +137,9 @@ fun LoginScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Teal50,
-                        Color(0xFFF8FAFC),
-                        Color.White
+                        colorScheme.primaryContainer,
+                        colorScheme.background,
+                        colorScheme.surface
                     )
                 )
             )
@@ -158,7 +160,7 @@ fun LoginScreen(
             // Logo & Brand Header
             Surface(
                 shape = CircleShape,
-                color = PrimaryTeal,
+                color = ledgerColors.brandSolid,
                 shadowElevation = 8.dp,
                 modifier = Modifier.size(76.dp)
             ) {
@@ -178,7 +180,7 @@ fun LoginScreen(
                 text = stringResource(R.string.login_welcome_title),
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
-                color = Slate900
+                color = colorScheme.onBackground
             )
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -186,7 +188,7 @@ fun LoginScreen(
             Text(
                 text = stringResource(R.string.login_welcome_sub),
                 fontSize = 13.sp,
-                color = Slate600
+                color = colorScheme.onSurfaceVariant
             )
 
             Spacer(modifier = Modifier.height(28.dp))
@@ -194,9 +196,9 @@ fun LoginScreen(
             // Main Login Card
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = Color.White,
+                color = colorScheme.surface,
                 shadowElevation = 3.dp,
-                border = androidx.compose.foundation.BorderStroke(1.dp, Slate200),
+                border = androidx.compose.foundation.BorderStroke(1.dp, colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -209,7 +211,7 @@ fun LoginScreen(
                         text = stringResource(R.string.login_username_label),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Slate700
+                        color = colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     OutlinedTextField(
@@ -218,12 +220,12 @@ fun LoginScreen(
                             username = it
                             errorMessage = null
                         },
-                        placeholder = { Text(stringResource(R.string.login_username_placeholder), color = Slate400, fontSize = 14.sp) },
+                        placeholder = { Text(stringResource(R.string.login_username_placeholder), color = ledgerColors.textSubtle, fontSize = 14.sp) },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Default.Person,
                                 contentDescription = stringResource(R.string.login_username_label),
-                                tint = if (username.isNotBlank()) PrimaryTeal else Slate400
+                                tint = if (username.isNotBlank()) colorScheme.primary else ledgerColors.textSubtle
                             )
                         },
                         trailingIcon = {
@@ -232,7 +234,7 @@ fun LoginScreen(
                                     Icon(
                                         imageVector = Icons.Default.Clear,
                                         contentDescription = stringResource(R.string.common_cancel),
-                                        tint = Slate400,
+                                        tint = ledgerColors.textSubtle,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -243,12 +245,7 @@ fun LoginScreen(
                             keyboardType = KeyboardType.Text,
                             imeAction = ImeAction.Next
                         ),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryTeal,
-                            unfocusedBorderColor = Slate200,
-                            focusedContainerColor = Color.White,
-                            unfocusedContainerColor = Slate50
-                        ),
+                        colors = ledgerInputColors(containerColor = colorScheme.surfaceContainerLow),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -260,7 +257,7 @@ fun LoginScreen(
                         text = stringResource(R.string.login_password_label),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Slate700
+                        color = colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     OutlinedTextField(
@@ -269,12 +266,12 @@ fun LoginScreen(
                             password = it
                             errorMessage = null
                         },
-                        placeholder = { Text(stringResource(R.string.login_password_placeholder), color = Slate400, fontSize = 14.sp) },
+                        placeholder = { Text(stringResource(R.string.login_password_placeholder), color = ledgerColors.textSubtle, fontSize = 14.sp) },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Default.Lock,
                                 contentDescription = stringResource(R.string.login_password_label),
-                                tint = if (password.isNotBlank()) PrimaryTeal else Slate400
+                                tint = if (password.isNotBlank()) colorScheme.primary else ledgerColors.textSubtle
                             )
                         },
                         trailingIcon = {
@@ -282,7 +279,7 @@ fun LoginScreen(
                                 Icon(
                                     imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
                                     contentDescription = null,
-                                    tint = Slate400
+                                    tint = ledgerColors.textSubtle
                                 )
                             }
                         },
@@ -295,12 +292,7 @@ fun LoginScreen(
                         keyboardActions = KeyboardActions(
                             onDone = { handleLogin() }
                         ),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryTeal,
-                            unfocusedBorderColor = Slate200,
-                            focusedContainerColor = Color.White,
-                            unfocusedContainerColor = Slate50
-                        ),
+                        colors = ledgerInputColors(containerColor = colorScheme.surfaceContainerLow),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -310,8 +302,8 @@ fun LoginScreen(
                     AnimatedVisibility(visible = errorMessage != null) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFFFEF2F2),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFECACA)),
+                            color = ledgerColors.expenseBg,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, ledgerColors.expenseBorder),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 16.dp)
@@ -323,13 +315,13 @@ fun LoginScreen(
                                 Icon(
                                     imageVector = Icons.Default.ErrorOutline,
                                     contentDescription = null,
-                                    tint = ExpenseRed,
+                                    tint = ledgerColors.expense,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = errorMessage ?: "",
-                                    color = ExpenseRed,
+                                    color = ledgerColors.expense,
                                     fontSize = 12.sp,
                                     lineHeight = 16.sp
                                 )
@@ -348,8 +340,8 @@ fun LoginScreen(
                             onClick = { handleLogin() },
                             enabled = !isLoading,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = PrimaryTeal,
-                                disabledContainerColor = Slate300
+                                containerColor = ledgerColors.brandSolid,
+                                disabledContainerColor = colorScheme.surfaceVariant
                             ),
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
@@ -393,10 +385,10 @@ fun LoginScreen(
                                 modifier = Modifier
                                     .size(50.dp)
                                     .clip(RoundedCornerShape(14.dp))
-                                    .border(1.dp, PrimaryTealSubtle, RoundedCornerShape(14.dp)),
+                                    .border(1.dp, colorScheme.primary.copy(alpha = 0.25f), RoundedCornerShape(14.dp)),
                                 colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = Teal50,
-                                    contentColor = PrimaryTeal
+                                    containerColor = colorScheme.primaryContainer,
+                                    contentColor = colorScheme.primary
                                 )
                             ) {
                                 Icon(
@@ -421,14 +413,14 @@ fun LoginScreen(
                             Icon(
                                 imageVector = Icons.Default.Settings,
                                 contentDescription = null,
-                                tint = Slate500,
+                                tint = ledgerColors.textMuted,
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = stringResource(R.string.login_server_settings),
                                 fontSize = 12.sp,
-                                color = Slate500
+                                color = ledgerColors.textMuted
                             )
                         }
                     }
@@ -438,15 +430,15 @@ fun LoginScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 4.dp)
-                                .background(Slate50, RoundedCornerShape(12.dp))
-                                .border(1.dp, Slate200, RoundedCornerShape(12.dp))
+                                .background(colorScheme.surfaceContainerLow, RoundedCornerShape(12.dp))
+                                .border(1.dp, colorScheme.outline, RoundedCornerShape(12.dp))
                                 .padding(12.dp)
                         ) {
                             Text(
                                 text = stringResource(R.string.login_server_url_label),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Slate700
+                                color = colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             OutlinedTextField(
@@ -458,18 +450,13 @@ fun LoginScreen(
                                 placeholder = {
                                     Text(
                                         stringResource(R.string.login_server_url_hint),
-                                        color = Slate400,
+                                        color = ledgerColors.textSubtle,
                                         fontSize = 12.sp
                                     )
                                 },
                                 singleLine = true,
-                                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = PrimaryTeal,
-                                    unfocusedBorderColor = Slate300,
-                                    focusedContainerColor = Color.White,
-                                    unfocusedContainerColor = Color.White
-                                ),
+                                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, color = colorScheme.onSurface),
+                                colors = ledgerInputColors(),
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier.fillMaxWidth()
                             )

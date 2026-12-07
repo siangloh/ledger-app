@@ -32,6 +32,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -74,17 +75,7 @@ import com.siangloh.ledger.ui.i18n.SharedStrings
 import kotlinx.coroutines.CancellationException
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import com.siangloh.ledger.ui.theme.ExpenseRed
-import com.siangloh.ledger.ui.theme.IncomeGreen
-import com.siangloh.ledger.ui.theme.PrimaryTeal
-import com.siangloh.ledger.ui.theme.Slate100
-import com.siangloh.ledger.ui.theme.Slate200
-import com.siangloh.ledger.ui.theme.Slate400
-import com.siangloh.ledger.ui.theme.Slate50
-import com.siangloh.ledger.ui.theme.Slate500
-import com.siangloh.ledger.ui.theme.Slate600
-import com.siangloh.ledger.ui.theme.Slate900
-import com.siangloh.ledger.ui.theme.Teal50
+import com.siangloh.ledger.ui.theme.LocalLedgerExtraColors
 
 @Composable
 fun SharedOverviewTab(
@@ -140,10 +131,13 @@ fun SharedOverviewTab(
         }
     }
 
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(Slate50)
+            .background(colorScheme.background)
             .testTag("overview_root"),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -152,19 +146,22 @@ fun SharedOverviewTab(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start)
             ) {
                 Text(
                     text = s.overviewTitle,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Slate900
+                    color = colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
 
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Slate200)
+                    color = colorScheme.surface,
+                    border = BorderStroke(1.dp, colorScheme.outline)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -174,14 +171,14 @@ fun SharedOverviewTab(
                         Icon(
                             imageVector = Icons.Rounded.AccountBalanceWallet,
                             contentDescription = null,
-                            tint = PrimaryTeal,
+                            tint = colorScheme.primary,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = "${s.netWorth} ${formatSignedRm(accountsSummary.netWorth)}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Slate900,
+                            color = colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -237,7 +234,7 @@ fun SharedOverviewTab(
                     text = s.recentTransactions,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onBackground
                 )
 
                 Row(
@@ -249,14 +246,14 @@ fun SharedOverviewTab(
                             text = s.viewAll,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = PrimaryTeal
+                            color = colorScheme.primary
                         )
                     }
 
                     Surface(
                         onClick = onNavigateToAdd,
                         shape = CircleShape,
-                        color = PrimaryTeal,
+                        color = extraColors.heroTealContainer,
                         modifier = Modifier
                             .size(34.dp)
                             .testTag("overview_btn_add")
@@ -265,7 +262,7 @@ fun SharedOverviewTab(
                             Icon(
                                 imageVector = Icons.Rounded.Add,
                                 contentDescription = s.addTransaction,
-                                tint = Color.White,
+                                tint = extraColors.onHeroTeal,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -279,8 +276,8 @@ fun SharedOverviewTab(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Slate200)
+                    color = colorScheme.surface,
+                    border = BorderStroke(1.dp, colorScheme.outline)
                 ) {
                     Column(
                         modifier = Modifier
@@ -290,14 +287,14 @@ fun SharedOverviewTab(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = Teal50,
+                            color = colorScheme.primaryContainer,
                             modifier = Modifier.size(54.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.ReceiptLong,
                                     contentDescription = null,
-                                    tint = PrimaryTeal,
+                                    tint = colorScheme.primary,
                                     modifier = Modifier.size(26.dp)
                                 )
                             }
@@ -307,21 +304,21 @@ fun SharedOverviewTab(
                             text = s.noTransactionsYet,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Slate900
+                            color = colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = SharedStrings.format1(s.recordFirstEntryFmt, selectedMonth),
                             fontSize = 13.sp,
-                            color = Slate500
+                            color = extraColors.subtleText
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Button(
                             onClick = onNavigateToAdd,
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = PrimaryTeal,
-                                contentColor = Color.White
+                                containerColor = extraColors.heroTealContainer,
+                                contentColor = extraColors.onHeroTeal
                             )
                         ) {
                             Icon(
@@ -357,13 +354,15 @@ fun SharedOverviewTab(
     if (showBudgetDialog) {
         AlertDialog(
             onDismissRequest = { showBudgetDialog = false },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
+            titleContentColor = colorScheme.onSurface,
+            textContentColor = colorScheme.onSurfaceVariant,
             title = {
                 Text(
                     text = s.editBudgetTitle,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
@@ -376,9 +375,12 @@ fun SharedOverviewTab(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryTeal,
-                            unfocusedBorderColor = Slate200,
-                            focusedLabelColor = PrimaryTeal
+                            focusedBorderColor = colorScheme.primary,
+                            unfocusedBorderColor = colorScheme.outline,
+                            focusedLabelColor = colorScheme.primary,
+                            unfocusedLabelColor = extraColors.subtleText,
+                            focusedTextColor = colorScheme.onSurface,
+                            unfocusedTextColor = colorScheme.onSurface
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -394,7 +396,7 @@ fun SharedOverviewTab(
                         ) {
                             Text(
                                 text = s.clearBudget,
-                                color = ExpenseRed,
+                                color = extraColors.expense,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -417,8 +419,8 @@ fun SharedOverviewTab(
                         showPlatformToast(s.budgetUpdated)
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = PrimaryTeal,
-                        contentColor = Color.White
+                        containerColor = extraColors.heroTealContainer,
+                        contentColor = extraColors.onHeroTeal
                     ),
                     shape = RoundedCornerShape(10.dp)
                 ) {
@@ -427,14 +429,12 @@ fun SharedOverviewTab(
             },
             dismissButton = {
                 TextButton(onClick = { showBudgetDialog = false }) {
-                    Text(s.cancel, color = Slate600)
+                    Text(s.cancel, color = colorScheme.onSurfaceVariant)
                 }
             }
         )
     }
 }
-
-private val BudgetAmber = Color(0xFFF59E0B)
 
 private fun formatSignedRm(amount: Double): String =
     if (amount < 0.0) "-RM ${formatMoney(abs(amount))}" else "RM ${formatMoney(amount)}"
@@ -446,6 +446,8 @@ private fun OverviewMonthlyBudgetCard(
     s: LedgerUiStrings,
     onEditClick: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -453,8 +455,8 @@ private fun OverviewMonthlyBudgetCard(
             .clickable(onClick = onEditClick)
             .testTag("overview_budget_card"),
         shape = RoundedCornerShape(18.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Slate200)
+        color = colorScheme.surface,
+        border = BorderStroke(1.dp, colorScheme.outline)
     ) {
         if (monthlyBudget <= 0.0) {
             Row(
@@ -462,9 +464,10 @@ private fun OverviewMonthlyBudgetCard(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -472,13 +475,13 @@ private fun OverviewMonthlyBudgetCard(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(Teal50),
+                            .background(colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Savings,
                             contentDescription = null,
-                            tint = PrimaryTeal,
+                            tint = colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -486,19 +489,22 @@ private fun OverviewMonthlyBudgetCard(
                         text = s.monthlyBudgetTitle,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Slate900
+                        color = colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = Teal50,
-                    border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.25f))
+                    color = colorScheme.primaryContainer,
+                    border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.25f))
                 ) {
                     Text(
                         text = s.setMonthlyBudgetBtn,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = PrimaryTeal,
+                        color = colorScheme.primary,
+                        maxLines = 1,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
@@ -508,9 +514,9 @@ private fun OverviewMonthlyBudgetCard(
                 BudgetStore.evaluateBudget(monthExpense, monthlyBudget)
             }
             val barColor = when (progress.level) {
-                BudgetLevel.EXCEEDED -> ExpenseRed
-                BudgetLevel.WARNING -> BudgetAmber
-                BudgetLevel.OK -> PrimaryTeal
+                BudgetLevel.EXCEEDED -> extraColors.expense
+                BudgetLevel.WARNING -> extraColors.warning
+                BudgetLevel.OK -> colorScheme.primary
             }
             val statusText = if (progress.remaining >= 0.0) {
                 SharedStrings.format1(s.budgetRemainingFmt, formatMoney(progress.remaining))
@@ -538,12 +544,12 @@ private fun OverviewMonthlyBudgetCard(
                             text = s.monthlyBudgetTitle,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate900
+                            color = colorScheme.onSurface
                         )
                         Icon(
                             imageVector = Icons.Rounded.Edit,
                             contentDescription = null,
-                            tint = Slate400,
+                            tint = extraColors.subtleText,
                             modifier = Modifier.size(14.dp)
                         )
                     }
@@ -560,7 +566,7 @@ private fun OverviewMonthlyBudgetCard(
                         .fillMaxWidth()
                         .height(8.dp)
                         .clip(RoundedCornerShape(999.dp))
-                        .background(Slate100)
+                        .background(extraColors.pillSurface)
                 ) {
                     Box(
                         modifier = Modifier
@@ -583,7 +589,7 @@ private fun OverviewMonthlyBudgetCard(
                             formatMoney(progress.limit)
                         ),
                         fontSize = 12.sp,
-                        color = Slate500
+                        color = extraColors.subtleText
                     )
                     Text(
                         text = "$pct%",
@@ -603,6 +609,8 @@ private fun OverviewHeroCard(
     lang: String,
     s: LedgerUiStrings
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
     val income = stats.income.coerceAtLeast(0.0)
     val expense = stats.expense.coerceAtLeast(0.0)
     val savings = stats.savings.coerceAtLeast(0.0)
@@ -624,8 +632,8 @@ private fun OverviewHeroCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Slate200)
+        color = colorScheme.surface,
+        border = BorderStroke(1.dp, colorScheme.outline)
     ) {
         Column(
             modifier = Modifier
@@ -636,20 +644,20 @@ private fun OverviewHeroCard(
                 text = s.netBalance,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
-                color = Slate500
+                color = extraColors.subtleText
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = formatSignedRm(stats.netBalance),
                 fontSize = 30.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = if (stats.netBalance < 0.0) ExpenseRed else Slate900,
+                color = if (stats.netBalance < 0.0) extraColors.expense else colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
 
             Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider(color = Slate100, thickness = 1.dp)
+            HorizontalDivider(color = colorScheme.outlineVariant, thickness = 1.dp)
             Spacer(modifier = Modifier.height(14.dp))
 
             Row(
@@ -659,19 +667,19 @@ private fun OverviewHeroCard(
                 HeroMetricItem(
                     label = s.income,
                     amount = stats.income,
-                    valueColor = IncomeGreen,
+                    valueColor = extraColors.income,
                     modifier = Modifier.weight(1f)
                 )
                 HeroMetricItem(
                     label = s.expense,
                     amount = stats.expense,
-                    valueColor = ExpenseRed,
+                    valueColor = extraColors.expense,
                     modifier = Modifier.weight(1f)
                 )
                 HeroMetricItem(
                     label = s.savings,
                     amount = stats.savings,
-                    valueColor = PrimaryTeal,
+                    valueColor = colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -692,13 +700,13 @@ private fun OverviewHeroCard(
                         modifier = Modifier
                             .size(7.dp)
                             .clip(CircleShape)
-                            .background(ExpenseRed)
+                            .background(extraColors.expense)
                     )
                     Text(
                         text = spentLabel,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Slate600
+                        color = colorScheme.onSurfaceVariant
                     )
                 }
                 Row(
@@ -709,13 +717,13 @@ private fun OverviewHeroCard(
                         modifier = Modifier
                             .size(7.dp)
                             .clip(CircleShape)
-                            .background(if (isPositive) IncomeGreen else ExpenseRed)
+                            .background(if (isPositive) extraColors.income else extraColors.expense)
                     )
                     Text(
                         text = statusLabel,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isPositive) IncomeGreen else ExpenseRed
+                        color = if (isPositive) extraColors.income else extraColors.expense
                     )
                 }
             }
@@ -727,7 +735,7 @@ private fun OverviewHeroCard(
                     .fillMaxWidth()
                     .height(10.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Slate100)
+                    .background(extraColors.pillSurface)
             ) {
                 Row(modifier = Modifier.fillMaxSize()) {
                     if (income > 0.0) {
@@ -741,7 +749,7 @@ private fun OverviewHeroCard(
                                     modifier = Modifier
                                         .weight(expW)
                                         .fillMaxHeight()
-                                        .background(ExpenseRed)
+                                        .background(extraColors.expense)
                                 )
                             }
                             if (savW > 0f) {
@@ -749,7 +757,7 @@ private fun OverviewHeroCard(
                                     modifier = Modifier
                                         .weight(savW)
                                         .fillMaxHeight()
-                                        .background(Color(0xFFD97706))
+                                        .background(extraColors.warning)
                                 )
                             }
                             if (availW > 0f) {
@@ -757,7 +765,7 @@ private fun OverviewHeroCard(
                                     modifier = Modifier
                                         .weight(availW)
                                         .fillMaxHeight()
-                                        .background(IncomeGreen)
+                                        .background(extraColors.income)
                                 )
                             }
                         }
@@ -770,7 +778,7 @@ private fun OverviewHeroCard(
                                 modifier = Modifier
                                     .weight(expW)
                                     .fillMaxHeight()
-                                    .background(ExpenseRed)
+                                    .background(extraColors.expense)
                             )
                         }
                         if (savW > 0f) {
@@ -778,7 +786,7 @@ private fun OverviewHeroCard(
                                 modifier = Modifier
                                     .weight(savW)
                                     .fillMaxHeight()
-                                    .background(Color(0xFFD97706))
+                                    .background(extraColors.warning)
                             )
                         }
                     }
@@ -795,12 +803,13 @@ private fun HeroMetricItem(
     valueColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val extraColors = LocalLedgerExtraColors.current
     Column(modifier = modifier) {
         Text(
             text = label,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
-            color = Slate500,
+            color = extraColors.subtleText,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -822,6 +831,8 @@ private fun OverviewTransactionRow(
     accountName: String?,
     lang: String
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
     val cleanCategory = remember(tx.category) { SharedLedgerEngine.cleanCategoryName(tx.category) }
     val displayCategory = remember(cleanCategory, lang) { SharedStrings.localizeCategory(cleanCategory, lang) }
     val amountPrefix = when (tx.type) {
@@ -830,10 +841,10 @@ private fun OverviewTransactionRow(
         else -> ""
     }
     val amountColor = when (tx.type) {
-        "income" -> IncomeGreen
-        "expense" -> ExpenseRed
-        "savings" -> PrimaryTeal
-        else -> Slate600
+        "income" -> extraColors.income
+        "expense" -> extraColors.expense
+        "savings" -> colorScheme.primary
+        else -> colorScheme.onSurfaceVariant
     }
     val subtitle = buildString {
         if (tx.note.isNotBlank()) {
@@ -846,8 +857,8 @@ private fun OverviewTransactionRow(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Slate200)
+        color = colorScheme.surface,
+        border = BorderStroke(1.dp, colorScheme.outline)
     ) {
         Row(
             modifier = Modifier
@@ -872,7 +883,7 @@ private fun OverviewTransactionRow(
                         text = displayCategory,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Slate900,
+                        color = colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -889,7 +900,7 @@ private fun OverviewTransactionRow(
                 Text(
                     text = subtitle,
                     fontSize = 12.sp,
-                    color = Slate400,
+                    color = extraColors.subtleText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

@@ -47,6 +47,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -94,21 +95,11 @@ import com.siangloh.ledger.ui.components.SharedBrandLogoOrNull
 import com.siangloh.ledger.ui.components.SharedCategoryBadge
 import com.siangloh.ledger.ui.components.SharedSegmentedTabs
 import com.siangloh.ledger.ui.i18n.SharedStrings
-import com.siangloh.ledger.ui.theme.Emerald50
 import com.siangloh.ledger.ui.theme.ExpenseRed
 import com.siangloh.ledger.ui.theme.IncomeGreen
-import com.siangloh.ledger.ui.theme.PrimaryTeal
-import com.siangloh.ledger.ui.theme.Rose50
-import com.siangloh.ledger.ui.theme.Slate100
-import com.siangloh.ledger.ui.theme.Slate200
-import com.siangloh.ledger.ui.theme.Slate400
-import com.siangloh.ledger.ui.theme.Slate50
-import com.siangloh.ledger.ui.theme.Slate500
+import com.siangloh.ledger.ui.theme.LocalLedgerExtraColors
 import com.siangloh.ledger.ui.theme.Slate600
-import com.siangloh.ledger.ui.theme.Slate700
 import com.siangloh.ledger.ui.theme.Slate800
-import com.siangloh.ledger.ui.theme.Slate900
-import com.siangloh.ledger.ui.theme.Teal50
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -265,22 +256,35 @@ fun SharedAddTab(
         }
     }
 
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
+
     val accentColor by animateColorAsState(
         targetValue = when (txType) {
-            "expense" -> ExpenseRed
-            "income" -> IncomeGreen
-            "savings" -> PrimaryTeal
-            else -> Slate800
+            "expense" -> extraColors.expense
+            "income" -> extraColors.income
+            "savings" -> colorScheme.primary
+            else -> colorScheme.onSurface
         },
         animationSpec = tween(220),
         label = "addAccentColor"
     )
+    val accentSolidColor by animateColorAsState(
+        targetValue = when (txType) {
+            "expense" -> ExpenseRed
+            "income" -> IncomeGreen
+            "savings" -> extraColors.heroTealContainer
+            else -> if (extraColors.isDark) Slate600 else Slate800
+        },
+        animationSpec = tween(220),
+        label = "addAccentSolidColor"
+    )
     val accentSoftBg by animateColorAsState(
         targetValue = when (txType) {
-            "expense" -> Rose50
-            "income" -> Emerald50
-            "savings" -> Teal50
-            else -> Slate100
+            "expense" -> extraColors.expenseContainer
+            "income" -> extraColors.incomeContainer
+            "savings" -> colorScheme.primaryContainer
+            else -> extraColors.pillSurface
         },
         animationSpec = tween(220),
         label = "addAccentSoftBg"
@@ -289,7 +293,7 @@ fun SharedAddTab(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Slate50)
+            .background(colorScheme.background)
             .testTag("add_root")
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { focusManager.clearFocus() })
@@ -313,12 +317,12 @@ fun SharedAddTab(
                 text = s.newTransactionTitle,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
-                color = Slate900
+                color = colorScheme.onBackground
             )
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = Teal50,
-                border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.25f)),
+                color = colorScheme.primaryContainer,
+                border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.25f)),
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
                     .testTag("add_btn_smart_paste")
@@ -332,14 +336,14 @@ fun SharedAddTab(
                     Icon(
                         imageVector = Icons.Rounded.ContentPaste,
                         contentDescription = null,
-                        tint = PrimaryTeal,
+                        tint = colorScheme.primary,
                         modifier = Modifier.size(15.dp)
                     )
                     Text(
                         text = s.smartPasteButton,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = PrimaryTeal
+                        color = colorScheme.primary
                     )
                 }
             }
@@ -350,7 +354,7 @@ fun SharedAddTab(
             options = typeLabels,
             selectedIndex = selectedTypeIndex,
             onSelect = { selectedTypeIndex = it },
-            activePillColor = accentColor,
+            activePillColor = accentSolidColor,
             activeTextColor = Color.White,
             itemTestTagPrefix = "add_type"
         )
@@ -359,8 +363,8 @@ fun SharedAddTab(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            border = BorderStroke(1.dp, Slate200),
+            colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+            border = BorderStroke(1.dp, colorScheme.outline),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Column(
@@ -373,7 +377,7 @@ fun SharedAddTab(
                     text = s.amountLabel,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Slate500
+                    color = extraColors.subtleText
                 )
 
                 Row(
@@ -393,7 +397,7 @@ fun SharedAddTab(
                                 text = "0.00",
                                 fontSize = 34.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Slate400,
+                                color = extraColors.subtleText,
                                 style = TextStyle(fontFeatureSettings = "tnum")
                             )
                         }
@@ -415,7 +419,7 @@ fun SharedAddTab(
                             textStyle = TextStyle(
                                 fontSize = 34.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Slate900,
+                                color = colorScheme.onSurface,
                                 fontFeatureSettings = "tnum"
                             ),
                             modifier = Modifier
@@ -431,7 +435,7 @@ fun SharedAddTab(
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = "Clear amount",
-                                tint = Slate400,
+                                tint = extraColors.subtleText,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -448,7 +452,7 @@ fun SharedAddTab(
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = accentSoftBg,
-                            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.22f)),
+                            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.25f)),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .testTag("add_quick_$increment")
@@ -472,8 +476,8 @@ fun SharedAddTab(
                         Spacer(Modifier.weight(1f))
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = Slate100,
-                            border = BorderStroke(1.dp, Slate200),
+                            color = extraColors.pillSurface,
+                            border = BorderStroke(1.dp, colorScheme.outline),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable { focusManager.clearFocus() }
@@ -482,7 +486,7 @@ fun SharedAddTab(
                                 text = s.done,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Slate700,
+                                color = colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                             )
                         }
@@ -496,8 +500,8 @@ fun SharedAddTab(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, Slate200),
+                colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+                border = BorderStroke(1.dp, colorScheme.outline),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(
@@ -510,7 +514,7 @@ fun SharedAddTab(
                         text = s.categoryLabel,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Slate500
+                        color = extraColors.subtleText
                     )
 
                     val rows = remember(categories) { categories.chunked(4) }
@@ -526,10 +530,10 @@ fun SharedAddTab(
                                         modifier = Modifier
                                             .weight(1f)
                                             .clip(RoundedCornerShape(14.dp))
-                                            .background(if (isSelected) accentSoftBg else Slate50)
+                                            .background(if (isSelected) accentSoftBg else colorScheme.surfaceContainerLow)
                                             .border(
                                                 width = if (isSelected) 1.5.dp else 1.dp,
-                                                color = if (isSelected) accentColor else Slate200,
+                                                color = if (isSelected) accentColor else colorScheme.outline,
                                                 shape = RoundedCornerShape(14.dp)
                                             )
                                             .clickable { selectedCategory = cat.name }
@@ -546,7 +550,7 @@ fun SharedAddTab(
                                             text = SharedStrings.localizeCategory(cat.name, currentLang),
                                             fontSize = 11.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) accentColor else Slate700,
+                                            color = if (isSelected) accentColor else colorScheme.onSurfaceVariant,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             textAlign = TextAlign.Center
@@ -565,8 +569,8 @@ fun SharedAddTab(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, Slate200),
+                colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+                border = BorderStroke(1.dp, colorScheme.outline),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Row(
@@ -580,13 +584,13 @@ fun SharedAddTab(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(Slate100),
+                            .background(extraColors.pillSurface),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.SwapHoriz,
                             contentDescription = null,
-                            tint = Slate700,
+                            tint = colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -595,12 +599,12 @@ fun SharedAddTab(
                             text = s.internalTransferTitle,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Slate900
+                            color = colorScheme.onSurface
                         )
                         Text(
                             text = s.internalTransferDesc,
                             fontSize = 12.sp,
-                            color = Slate500
+                            color = extraColors.subtleText
                         )
                     }
                 }
@@ -611,8 +615,8 @@ fun SharedAddTab(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            border = BorderStroke(1.dp, Slate200),
+            colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+            border = BorderStroke(1.dp, colorScheme.outline),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Column(
@@ -630,7 +634,7 @@ fun SharedAddTab(
                     text = primaryAccountLabel,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Slate500,
+                    color = extraColors.subtleText,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
                 AccountChipRow(
@@ -647,7 +651,7 @@ fun SharedAddTab(
                         text = if (txType == "transfer") s.toAccountLabel else s.destinationAccountOptional,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Slate500,
+                        color = extraColors.subtleText,
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                     AccountChipRow(
@@ -679,10 +683,10 @@ fun SharedAddTab(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = if (payFromSavings) Teal50 else Color.White),
+                colors = CardDefaults.cardColors(containerColor = if (payFromSavings) colorScheme.primaryContainer else colorScheme.surface),
                 border = BorderStroke(
                     width = if (payFromSavings) 1.5.dp else 1.dp,
-                    color = if (payFromSavings) PrimaryTeal.copy(alpha = 0.4f) else Slate200
+                    color = if (payFromSavings) colorScheme.primary.copy(alpha = 0.45f) else colorScheme.outline
                 ),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
@@ -698,13 +702,13 @@ fun SharedAddTab(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(if (payFromSavings) PrimaryTeal.copy(alpha = 0.14f) else Slate100),
+                            .background(if (payFromSavings) colorScheme.primary.copy(alpha = 0.16f) else extraColors.pillSurface),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Savings,
                             contentDescription = null,
-                            tint = if (payFromSavings) PrimaryTeal else Slate500,
+                            tint = if (payFromSavings) colorScheme.primary else extraColors.subtleText,
                             modifier = Modifier.size(19.dp)
                         )
                     }
@@ -713,12 +717,12 @@ fun SharedAddTab(
                             text = fromSavingsTitle,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Slate900
+                            color = colorScheme.onSurface
                         )
                         Text(
                             text = fromSavingsSubtitle,
                             fontSize = 11.sp,
-                            color = Slate500
+                            color = extraColors.subtleText
                         )
                     }
                     Switch(
@@ -726,11 +730,11 @@ fun SharedAddTab(
                         onCheckedChange = { payFromSavings = it },
                         modifier = Modifier.testTag("add_switch_from_savings"),
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = PrimaryTeal,
-                            uncheckedThumbColor = Color.White,
-                            uncheckedTrackColor = Slate200,
-                            uncheckedBorderColor = Slate200
+                            checkedThumbColor = colorScheme.onPrimary,
+                            checkedTrackColor = colorScheme.primary,
+                            uncheckedThumbColor = colorScheme.surface,
+                            uncheckedTrackColor = colorScheme.surfaceVariant,
+                            uncheckedBorderColor = colorScheme.outline
                         )
                     )
                 }
@@ -741,8 +745,8 @@ fun SharedAddTab(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            border = BorderStroke(1.dp, Slate200),
+            colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+            border = BorderStroke(1.dp, colorScheme.outline),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Column(
@@ -765,7 +769,7 @@ fun SharedAddTab(
                             Icon(
                                 imageVector = Icons.Rounded.CalendarToday,
                                 contentDescription = null,
-                                tint = Slate500,
+                                tint = extraColors.subtleText,
                                 modifier = Modifier.size(18.dp)
                             )
                         },
@@ -775,15 +779,18 @@ fun SharedAddTab(
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = accentColor,
-                            unfocusedBorderColor = Slate200,
-                            focusedLabelColor = accentColor
+                            unfocusedBorderColor = colorScheme.outline,
+                            focusedLabelColor = accentColor,
+                            unfocusedLabelColor = extraColors.subtleText,
+                            focusedTextColor = colorScheme.onSurface,
+                            unfocusedTextColor = colorScheme.onSurface
                         ),
                         modifier = Modifier.weight(1f)
                     )
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Slate100,
-                        border = BorderStroke(1.dp, Slate200),
+                        color = extraColors.pillSurface,
+                        border = BorderStroke(1.dp, colorScheme.outline),
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
                             .clickable { dateText = todayDateString() }
@@ -792,7 +799,7 @@ fun SharedAddTab(
                             text = s.todayLabel,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Slate700,
+                            color = colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
                         )
                     }
@@ -807,7 +814,7 @@ fun SharedAddTab(
                         Icon(
                             imageVector = Icons.Rounded.Edit,
                             contentDescription = null,
-                            tint = Slate500,
+                            tint = extraColors.subtleText,
                             modifier = Modifier.size(18.dp)
                         )
                     },
@@ -817,8 +824,11 @@ fun SharedAddTab(
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = accentColor,
-                        unfocusedBorderColor = Slate200,
-                        focusedLabelColor = accentColor
+                        unfocusedBorderColor = colorScheme.outline,
+                        focusedLabelColor = accentColor,
+                        unfocusedLabelColor = extraColors.subtleText,
+                        focusedTextColor = colorScheme.onSurface,
+                        unfocusedTextColor = colorScheme.onSurface
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -830,8 +840,8 @@ fun SharedAddTab(
 
         // Sticky Save button bar (always visible & hittable without scrolling)
         Surface(
-            color = Color.White,
-            border = BorderStroke(1.dp, Slate200),
+            color = colorScheme.surface,
+            border = BorderStroke(1.dp, colorScheme.outline),
             modifier = Modifier.fillMaxWidth()
         ) {
             Button(
@@ -900,10 +910,10 @@ fun SharedAddTab(
                 enabled = !isSaving,
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = accentColor,
+                    containerColor = accentSolidColor,
                     contentColor = Color.White,
-                    disabledContainerColor = Slate200,
-                    disabledContentColor = Slate500
+                    disabledContainerColor = colorScheme.surfaceVariant,
+                    disabledContentColor = extraColors.subtleText
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -944,6 +954,8 @@ private fun AccountChipRow(
     accentSoftBg: Color,
     onSelect: (Int) -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
     LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -952,10 +964,10 @@ private fun AccountChipRow(
             val isSelected = acc.id == selectedId
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = if (isSelected) accentSoftBg else Slate50,
+                color = if (isSelected) accentSoftBg else colorScheme.surfaceContainerLow,
                 border = BorderStroke(
                     width = if (isSelected) 1.5.dp else 1.dp,
-                    color = if (isSelected) accentColor else Slate200
+                    color = if (isSelected) accentColor else colorScheme.outline
                 ),
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
@@ -970,7 +982,7 @@ private fun AccountChipRow(
                         Icon(
                             imageVector = accountTypeIcon(acc.type),
                             contentDescription = null,
-                            tint = if (isSelected) accentColor else Slate500,
+                            tint = if (isSelected) accentColor else extraColors.subtleText,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -978,7 +990,7 @@ private fun AccountChipRow(
                         text = SharedStrings.localizeAccountName(acc.name, lang),
                         fontSize = 13.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) accentColor else Slate700,
+                        color = if (isSelected) accentColor else colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
                 }

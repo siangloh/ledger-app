@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +22,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.siangloh.ledger.R
+import com.siangloh.ledger.ui.compose.theme.LocalLedgerColors
+import com.siangloh.ledger.ui.compose.theme.Slate300
+import com.siangloh.ledger.ui.compose.theme.Slate700
 
 /**
  * 渠道品牌与来源徽标辅助工具与组件。
@@ -79,6 +83,23 @@ object SourceBrandBadgeHelper {
         return if (c == "generic" || c == "notification") "generic" else null
     }
 
+    private fun tonalBadge(
+        label: String,
+        emoji: String,
+        lightBg: Color,
+        lightFg: Color,
+        lightBorder: Color,
+        darkFg: Color,
+        isDark: Boolean,
+        @DrawableRes iconRes: Int? = null,
+        darkBg: Color = darkFg.copy(alpha = 0.16f),
+        darkBorder: Color = darkFg.copy(alpha = 0.35f)
+    ): BrandBadgeConfig = if (isDark) {
+        BrandBadgeConfig(label, emoji, darkBg, darkFg, darkBorder, iconRes)
+    } else {
+        BrandBadgeConfig(label, emoji, lightBg, lightFg, lightBorder, iconRes)
+    }
+
     @Composable
     fun getBadgeConfig(
         source: String,
@@ -90,87 +111,110 @@ object SourceBrandBadgeHelper {
     ): BrandBadgeConfig {
         val normChannel = normalizeChannel(channel, note)
         val normSource = source.trim().lowercase()
+        val colorScheme = MaterialTheme.colorScheme
+        val ledgerColors = LocalLedgerColors.current
+        val isDark = ledgerColors.isDark
 
         // 1. 若为明确的金融/电子钱包渠道，优先呈现高辨识度专属官方真实品牌 Logo 照片
         when (normChannel) {
-            "maybank" -> return BrandBadgeConfig(
+            "maybank" -> return tonalBadge(
                 label = "Maybank",
                 emoji = "🟡",
-                containerColor = Color(0xFFFEF9C3), // Yellow 100
-                contentColor = Color(0xFF854D0E),   // Yellow 800
-                borderColor = Color(0xFFFDE047),    // Yellow 300
+                lightBg = Color(0xFFFEF9C3),
+                lightFg = Color(0xFF854D0E),
+                lightBorder = Color(0xFFFDE047),
+                darkFg = Color(0xFFFDE047),
+                isDark = isDark,
                 iconRes = R.drawable.logo_maybank
             )
-            "tng" -> return BrandBadgeConfig(
+            "tng" -> return tonalBadge(
                 label = "TNG",
                 emoji = "🔵",
-                containerColor = Color(0xFFE0F2FE), // Sky 100
-                contentColor = Color(0xFF0369A1),   // Sky 700
-                borderColor = Color(0xFFBAE6FD),    // Sky 200
+                lightBg = Color(0xFFE0F2FE),
+                lightFg = Color(0xFF0369A1),
+                lightBorder = Color(0xFFBAE6FD),
+                darkFg = Color(0xFF7DD3FC),
+                isDark = isDark,
                 iconRes = R.drawable.logo_tng
             )
-            "public_bank" -> return BrandBadgeConfig(
+            "public_bank" -> return tonalBadge(
                 label = "PB",
                 emoji = "🔴",
-                containerColor = Color(0xFFFEE2E2), // Red 100
-                contentColor = Color(0xFFB91C1C),   // Red 700
-                borderColor = Color(0xFFFECACA),    // Red 200
+                lightBg = Color(0xFFFEE2E2),
+                lightFg = Color(0xFFB91C1C),
+                lightBorder = Color(0xFFFECACA),
+                darkFg = Color(0xFFFCA5A5),
+                isDark = isDark,
                 iconRes = R.drawable.logo_public_bank
             )
-            "grab" -> return BrandBadgeConfig(
+            "grab" -> return tonalBadge(
                 label = "Grab",
                 emoji = "🟢",
-                containerColor = Color(0xFFDCFCE7), // Green 100
-                contentColor = Color(0xFF15803D),   // Green 700
-                borderColor = Color(0xFFBBF7D0),    // Green 200
+                lightBg = Color(0xFFDCFCE7),
+                lightFg = Color(0xFF15803D),
+                lightBorder = Color(0xFFBBF7D0),
+                darkFg = Color(0xFF86EFAC),
+                isDark = isDark,
                 iconRes = R.drawable.logo_grab
             )
-            "shopee" -> return BrandBadgeConfig(
+            "shopee" -> return tonalBadge(
                 label = "Shopee",
                 emoji = "🟠",
-                containerColor = Color(0xFFFFEDD5), // Orange 100
-                contentColor = Color(0xFFC2410C),   // Orange 700
-                borderColor = Color(0xFFFED7AA),    // Orange 200
+                lightBg = Color(0xFFFFEDD5),
+                lightFg = Color(0xFFC2410C),
+                lightBorder = Color(0xFFFED7AA),
+                darkFg = Color(0xFFFDBA74),
+                isDark = isDark,
                 iconRes = R.drawable.logo_shopee
             )
-            "cimb" -> return BrandBadgeConfig(
+            "cimb" -> return tonalBadge(
                 label = "CIMB",
                 emoji = "🔴",
-                containerColor = Color(0xFFFFE4E6), // Rose 100
-                contentColor = Color(0xFFBE123C),   // Rose 700
-                borderColor = Color(0xFFFECDD3),    // Rose 200
+                lightBg = Color(0xFFFFE4E6),
+                lightFg = Color(0xFFBE123C),
+                lightBorder = Color(0xFFFECDD3),
+                darkFg = Color(0xFFFDA4AF),
+                isDark = isDark,
                 iconRes = R.drawable.logo_cimb
             )
-            "duitnow" -> return BrandBadgeConfig(
+            "duitnow" -> return tonalBadge(
                 label = "DuitNow",
                 emoji = "🌸",
-                containerColor = Color(0xFFFCE7F3), // Pink 100
-                contentColor = Color(0xFFBE185D),   // Pink 700
-                borderColor = Color(0xFFFBCFE8),    // Pink 200
+                lightBg = Color(0xFFFCE7F3),
+                lightFg = Color(0xFFBE185D),
+                lightBorder = Color(0xFFFBCFE8),
+                darkFg = Color(0xFFF9A8D4),
+                isDark = isDark,
                 iconRes = R.drawable.logo_duitnow
             )
-            "rhb" -> return BrandBadgeConfig(
+            "rhb" -> return tonalBadge(
                 label = "RHB",
                 emoji = "🔵",
-                containerColor = Color(0xFFEFF6FF), // Blue 50
-                contentColor = Color(0xFF1D4ED8),   // Blue 700
-                borderColor = Color(0xFFBFDBFE),    // Blue 200
+                lightBg = Color(0xFFEFF6FF),
+                lightFg = Color(0xFF1D4ED8),
+                lightBorder = Color(0xFFBFDBFE),
+                darkFg = Color(0xFF93C5FD),
+                isDark = isDark,
                 iconRes = R.drawable.logo_rhb
             )
-            "hlb" -> return BrandBadgeConfig(
+            "hlb" -> return tonalBadge(
                 label = "HLB",
                 emoji = "🔴",
-                containerColor = Color(0xFFFEF2F2), // Red 50
-                contentColor = Color(0xFFB91C1C),   // Red 700
-                borderColor = Color(0xFFFECACA),    // Red 200
+                lightBg = Color(0xFFFEF2F2),
+                lightFg = Color(0xFFB91C1C),
+                lightBorder = Color(0xFFFECACA),
+                darkFg = Color(0xFFFCA5A5),
+                isDark = isDark,
                 iconRes = R.drawable.logo_hlb
             )
-            "bank_card" -> return BrandBadgeConfig(
+            "bank_card" -> return tonalBadge(
                 label = stringResource(R.string.source_label_notification),
                 emoji = "💳",
-                containerColor = Color(0xFFEEF2FF), // Indigo 50
-                contentColor = Color(0xFF4338CA),   // Indigo 700
-                borderColor = Color(0xFFE0E7FF),    // Indigo 100
+                lightBg = Color(0xFFEEF2FF),
+                lightFg = Color(0xFF4338CA),
+                lightBorder = Color(0xFFE0E7FF),
+                darkFg = Color(0xFFA5B4FC),
+                isDark = isDark,
                 iconRes = R.drawable.ic_brand_card
             )
         }
@@ -180,58 +224,64 @@ object SourceBrandBadgeHelper {
             "notification", "auto_track", "auto_track_confirmed", "auto_notification", "auto" -> BrandBadgeConfig(
                 label = stringResource(R.string.source_label_notification),
                 emoji = "📱",
-                containerColor = com.siangloh.ledger.ui.compose.theme.PrimaryTealSubtle,
-                contentColor = com.siangloh.ledger.ui.compose.theme.PrimaryTeal,
-                borderColor = com.siangloh.ledger.ui.compose.theme.Teal100
+                containerColor = colorScheme.primaryContainer,
+                contentColor = colorScheme.primary,
+                borderColor = ledgerColors.savingsBorder
             )
             "manual" -> BrandBadgeConfig(
                 label = stringResource(R.string.source_label_manual),
                 emoji = "✍️",
-                containerColor = Color(0xFFF1F5F9), // Slate 100
-                contentColor = Color(0xFF475569),   // Slate 600
-                borderColor = Color(0xFFE2E8F0)    // Slate 200
+                containerColor = colorScheme.surfaceVariant,
+                contentColor = colorScheme.onSurfaceVariant,
+                borderColor = colorScheme.outline
             )
             "import" -> BrandBadgeConfig(
                 label = stringResource(R.string.source_label_import),
                 emoji = "📁",
-                containerColor = Color(0xFFFEF3C7), // Amber 100
-                contentColor = Color(0xFFB45309),   // Amber 700
-                borderColor = Color(0xFFFDE68A)    // Amber 200
+                containerColor = ledgerColors.warningBg,
+                contentColor = ledgerColors.warning,
+                borderColor = ledgerColors.warningBorder
             )
-            "api" -> BrandBadgeConfig(
+            "api" -> tonalBadge(
                 label = stringResource(R.string.source_label_api),
                 emoji = "⚙️",
-                containerColor = Color(0xFFEEF2FF), // Indigo 50
-                contentColor = Color(0xFF4F46E5),   // Indigo 600
-                borderColor = Color(0xFFE0E7FF)    // Indigo 100
+                lightBg = Color(0xFFEEF2FF),
+                lightFg = Color(0xFF4F46E5),
+                lightBorder = Color(0xFFE0E7FF),
+                darkFg = Color(0xFFA5B4FC),
+                isDark = isDark
             )
-            "nlp" -> BrandBadgeConfig(
+            "nlp" -> tonalBadge(
                 label = stringResource(R.string.source_label_nlp),
                 emoji = "🤖",
-                containerColor = Color(0xFFF5F3FF), // Purple 50
-                contentColor = Color(0xFF7C3AED),   // Purple 600
-                borderColor = Color(0xFFEDE9FE)    // Purple 100
+                lightBg = Color(0xFFF5F3FF),
+                lightFg = Color(0xFF7C3AED),
+                lightBorder = Color(0xFFEDE9FE),
+                darkFg = Color(0xFFC4B5FD),
+                isDark = isDark
             )
             "recurring" -> BrandBadgeConfig(
                 label = stringResource(R.string.source_label_recurring),
                 emoji = "🔁",
-                containerColor = Color(0xFFE0F2FE), // Sky 100
-                contentColor = Color(0xFF0284C7),   // Sky 600
-                borderColor = Color(0xFFBAE6FD)    // Sky 200
+                containerColor = ledgerColors.infoBg,
+                contentColor = ledgerColors.info,
+                borderColor = ledgerColors.infoBorder
             )
-            "split_bill" -> BrandBadgeConfig(
+            "split_bill" -> tonalBadge(
                 label = stringResource(R.string.source_label_split_bill),
                 emoji = "👥",
-                containerColor = Color(0xFFFDF2F8), // Pink 50
-                contentColor = Color(0xFFDB2777),   // Pink 600
-                borderColor = Color(0xFFFCE7F3)    // Pink 100
+                lightBg = Color(0xFFFDF2F8),
+                lightFg = Color(0xFFDB2777),
+                lightBorder = Color(0xFFFCE7F3),
+                darkFg = Color(0xFFF9A8D4),
+                isDark = isDark
             )
             "reconciliation" -> BrandBadgeConfig(
                 label = stringResource(R.string.source_label_reconciliation),
                 emoji = "⚖️",
-                containerColor = Color(0xFFECFDF5), // Emerald 50
-                contentColor = Color(0xFF059669),   // Emerald 600
-                borderColor = Color(0xFFD1FAE5)    // Emerald 100
+                containerColor = ledgerColors.incomeBg,
+                contentColor = ledgerColors.income,
+                borderColor = ledgerColors.incomeBorder
             )
             else -> {
                 val label = when {
@@ -245,9 +295,9 @@ object SourceBrandBadgeHelper {
                 BrandBadgeConfig(
                     label = label,
                     emoji = emoji,
-                    containerColor = Color(0xFFF8FAFC),
-                    contentColor = Color(0xFF64748B),
-                    borderColor = Color(0xFFE2E8F0)
+                    containerColor = colorScheme.surfaceContainerLow,
+                    contentColor = ledgerColors.textMuted,
+                    borderColor = colorScheme.outline
                 )
             }
         }
@@ -257,9 +307,15 @@ object SourceBrandBadgeHelper {
      * 针对账户名称与渠道进行智能合并与品牌化识别，
      * 避免因同时显示渠道徽标与账户名称而导致诸如 "TNG" 与 "Touch 'n Go" 重复展示的问题。
      */
-    fun getAccountBrandConfig(accountName: String, channel: String?, note: String = ""): BrandBadgeConfig {
+    fun getAccountBrandConfig(
+        accountName: String,
+        channel: String?,
+        note: String = "",
+        isDark: Boolean = false
+    ): BrandBadgeConfig {
         val normCh = normalizeChannel(channel, note)
         val accLower = accountName.trim().lowercase()
+        val darkNeutralBg = Color(0xFF263348)
 
         val matchedBrand = when {
             accLower.contains("tng") || accLower.contains("touch") || normCh == "tng" -> "tng"
@@ -277,100 +333,128 @@ object SourceBrandBadgeHelper {
         }
 
         return when (matchedBrand) {
-            "tng" -> BrandBadgeConfig(
+            "tng" -> tonalBadge(
                 label = accountName.ifBlank { "TNG" },
                 emoji = "🔵",
-                containerColor = Color(0xFFF0F9FF), // Sky 50
-                contentColor = Color(0xFF0369A1),   // Sky 700
-                borderColor = Color(0xFFBAE6FD),    // Sky 200
+                lightBg = Color(0xFFF0F9FF),
+                lightFg = Color(0xFF0369A1),
+                lightBorder = Color(0xFFBAE6FD),
+                darkFg = Color(0xFF7DD3FC),
+                isDark = isDark,
                 iconRes = R.drawable.logo_tng
             )
-            "maybank" -> BrandBadgeConfig(
+            "maybank" -> tonalBadge(
                 label = accountName.ifBlank { "Maybank" },
                 emoji = "🟡",
-                containerColor = Color(0xFFFEFCE8), // Yellow 50
-                contentColor = Color(0xFF854D0E),   // Yellow 800
-                borderColor = Color(0xFFFEF08A),    // Yellow 200
+                lightBg = Color(0xFFFEFCE8),
+                lightFg = Color(0xFF854D0E),
+                lightBorder = Color(0xFFFEF08A),
+                darkFg = Color(0xFFFDE047),
+                isDark = isDark,
                 iconRes = if (accLower.contains("mae") && !accLower.contains("maybank")) R.drawable.logo_mae else R.drawable.logo_maybank
             )
-            "public_bank" -> BrandBadgeConfig(
+            "public_bank" -> tonalBadge(
                 label = accountName.ifBlank { "PB" },
                 emoji = "🔴",
-                containerColor = Color(0xFFFEF2F2), // Red 50
-                contentColor = Color(0xFFB91C1C),   // Red 700
-                borderColor = Color(0xFFFECACA),    // Red 200
+                lightBg = Color(0xFFFEF2F2),
+                lightFg = Color(0xFFB91C1C),
+                lightBorder = Color(0xFFFECACA),
+                darkFg = Color(0xFFFCA5A5),
+                isDark = isDark,
                 iconRes = R.drawable.logo_public_bank
             )
-            "grab" -> BrandBadgeConfig(
+            "grab" -> tonalBadge(
                 label = accountName.ifBlank { "Grab" },
                 emoji = "🟢",
-                containerColor = Color(0xFFF0FDF4), // Green 50
-                contentColor = Color(0xFF15803D),   // Green 700
-                borderColor = Color(0xFFBBF7D0),    // Green 200
+                lightBg = Color(0xFFF0FDF4),
+                lightFg = Color(0xFF15803D),
+                lightBorder = Color(0xFFBBF7D0),
+                darkFg = Color(0xFF86EFAC),
+                isDark = isDark,
                 iconRes = R.drawable.logo_grab
             )
-            "shopee" -> BrandBadgeConfig(
+            "shopee" -> tonalBadge(
                 label = accountName.ifBlank { "Shopee" },
                 emoji = "🟠",
-                containerColor = Color(0xFFFFF7ED), // Orange 50
-                contentColor = Color(0xFFC2410C),   // Orange 700
-                borderColor = Color(0xFFFED7AA),    // Orange 200
+                lightBg = Color(0xFFFFF7ED),
+                lightFg = Color(0xFFC2410C),
+                lightBorder = Color(0xFFFED7AA),
+                darkFg = Color(0xFFFDBA74),
+                isDark = isDark,
                 iconRes = R.drawable.logo_shopee
             )
-            "cimb" -> BrandBadgeConfig(
+            "cimb" -> tonalBadge(
                 label = accountName.ifBlank { "CIMB" },
                 emoji = "🔴",
-                containerColor = Color(0xFFFFF1F2), // Rose 50
-                contentColor = Color(0xFFBE123C),   // Rose 700
-                borderColor = Color(0xFFFECDD3),    // Rose 200
+                lightBg = Color(0xFFFFF1F2),
+                lightFg = Color(0xFFBE123C),
+                lightBorder = Color(0xFFFECDD3),
+                darkFg = Color(0xFFFDA4AF),
+                isDark = isDark,
                 iconRes = R.drawable.logo_cimb
             )
-            "duitnow" -> BrandBadgeConfig(
+            "duitnow" -> tonalBadge(
                 label = accountName.ifBlank { "DuitNow" },
                 emoji = "🌸",
-                containerColor = Color(0xFFFCE7F3), // Pink 50
-                contentColor = Color(0xFFBE185D),   // Pink 700
-                borderColor = Color(0xFFFBCFE8),    // Pink 200
+                lightBg = Color(0xFFFCE7F3),
+                lightFg = Color(0xFFBE185D),
+                lightBorder = Color(0xFFFBCFE8),
+                darkFg = Color(0xFFF9A8D4),
+                isDark = isDark,
                 iconRes = R.drawable.logo_duitnow
             )
-            "rhb" -> BrandBadgeConfig(
+            "rhb" -> tonalBadge(
                 label = accountName.ifBlank { "RHB" },
                 emoji = "🔵",
-                containerColor = Color(0xFFEFF6FF), // Blue 50
-                contentColor = Color(0xFF1D4ED8),   // Blue 700
-                borderColor = Color(0xFFBFDBFE),    // Blue 200
+                lightBg = Color(0xFFEFF6FF),
+                lightFg = Color(0xFF1D4ED8),
+                lightBorder = Color(0xFFBFDBFE),
+                darkFg = Color(0xFF93C5FD),
+                isDark = isDark,
                 iconRes = R.drawable.logo_rhb
             )
-            "hlb" -> BrandBadgeConfig(
+            "hlb" -> tonalBadge(
                 label = accountName.ifBlank { "HLB" },
                 emoji = "🔴",
-                containerColor = Color(0xFFFEF2F2), // Red 50
-                contentColor = Color(0xFFB91C1C),   // Red 700
-                borderColor = Color(0xFFFECACA),    // Red 200
+                lightBg = Color(0xFFFEF2F2),
+                lightFg = Color(0xFFB91C1C),
+                lightBorder = Color(0xFFFECACA),
+                darkFg = Color(0xFFFCA5A5),
+                isDark = isDark,
                 iconRes = R.drawable.logo_hlb
             )
-            "cash" -> BrandBadgeConfig(
+            "cash" -> tonalBadge(
                 label = accountName.ifBlank { "现金" },
                 emoji = "💵",
-                containerColor = Color(0xFFECFDF5), // Emerald 50
-                contentColor = Color(0xFF047857),   // Emerald 700
-                borderColor = Color(0xFFA7F3D0),    // Emerald 200
+                lightBg = Color(0xFFECFDF5),
+                lightFg = Color(0xFF047857),
+                lightBorder = Color(0xFFA7F3D0),
+                darkFg = Color(0xFF34D399),
+                isDark = isDark,
                 iconRes = R.drawable.ic_brand_cash
             )
-            "card" -> BrandBadgeConfig(
+            "card" -> tonalBadge(
                 label = accountName.ifBlank { "银行卡" },
                 emoji = "💳",
-                containerColor = Color(0xFFF1F5F9), // Slate 100
-                contentColor = Color(0xFF334155),   // Slate 700
-                borderColor = Color(0xFFCBD5E1),    // Slate 300
-                iconRes = R.drawable.ic_brand_card
+                lightBg = Color(0xFFF1F5F9),
+                lightFg = Color(0xFF334155),
+                lightBorder = Color(0xFFCBD5E1),
+                darkFg = Slate300,
+                isDark = isDark,
+                iconRes = R.drawable.ic_brand_card,
+                darkBg = darkNeutralBg,
+                darkBorder = Slate700
             )
-            else -> BrandBadgeConfig(
+            else -> tonalBadge(
                 label = accountName,
                 emoji = "",
-                containerColor = Color(0xFFF1F5F9), // Slate 100
-                contentColor = Color(0xFF475569),   // Slate 600
-                borderColor = Color.Transparent
+                lightBg = Color(0xFFF1F5F9),
+                lightFg = Color(0xFF475569),
+                lightBorder = Color.Transparent,
+                darkFg = Slate300,
+                isDark = isDark,
+                darkBg = darkNeutralBg,
+                darkBorder = Color.Transparent
             )
         }
     }

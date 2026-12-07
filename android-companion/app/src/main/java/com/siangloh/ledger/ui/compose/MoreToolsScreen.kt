@@ -388,17 +388,20 @@ fun MoreToolsScreen(
                 )
             }
             else -> {
+                val ledgerColors = LocalLedgerColors.current
                 Scaffold(
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     topBar = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.White)
+                    .background(MaterialTheme.colorScheme.surface)
                     .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 14.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -407,12 +410,12 @@ fun MoreToolsScreen(
                             text = stringResource(R.string.tools_title),
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate800
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = stringResource(R.string.tools_subtitle),
                             fontSize = 12.sp,
-                            color = Slate500
+                            color = ledgerColors.textMuted
                         )
                     }
 
@@ -421,12 +424,13 @@ fun MoreToolsScreen(
                     } else {
                         SyncStatusHelper.formatStatusLabel(context, syncStatus)
                     }
+                    val syncFailed = !syncStatus.lastSyncSuccess && syncStatus.lastSyncTimestamp > 0L
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = if (!syncStatus.lastSyncSuccess && syncStatus.lastSyncTimestamp > 0L) Amber50 else Teal50,
+                        color = if (syncFailed) ledgerColors.warningBg else MaterialTheme.colorScheme.primaryContainer,
                         border = BorderStroke(
                             1.dp,
-                            if (!syncStatus.lastSyncSuccess && syncStatus.lastSyncTimestamp > 0L) Amber200 else Teal100
+                            if (syncFailed) ledgerColors.warningBorder else ledgerColors.savingsBorder
                         ),
                         modifier = Modifier
                             .clip(RoundedCornerShape(20.dp))
@@ -449,22 +453,23 @@ fun MoreToolsScreen(
                                     Icons.Default.Sync
                                 },
                                 contentDescription = stringResource(R.string.tools_sync_action),
-                                tint = if (!syncStatus.lastSyncSuccess && syncStatus.lastSyncTimestamp > 0L) WarningAmber else PrimaryTeal,
+                                tint = if (syncFailed) ledgerColors.warning else MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(15.dp)
                             )
                             Text(
                                 text = syncLabel,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (!syncStatus.lastSyncSuccess && syncStatus.lastSyncTimestamp > 0L) WarningAmber else PrimaryTeal,
+                                color = if (syncFailed) ledgerColors.warning else MaterialTheme.colorScheme.primary,
                                 maxLines = 1
                             )
                         }
                     }
                 }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         },
-        containerColor = Slate50
+        containerColor = MaterialTheme.colorScheme.background
     ) { paddingValues ->
         if (isLoading && toolsSummary == null && pendingItems.isEmpty()) {
             MoreToolsSkeletonScreen(modifier = Modifier.padding(paddingValues))
@@ -580,8 +585,8 @@ fun MoreToolsScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    border = BorderStroke(1.dp, Slate200)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         UtilitiesRow(
@@ -590,14 +595,14 @@ fun MoreToolsScreen(
                             subtitle = stringResource(R.string.tools_ocr_camera_desc),
                             onClick = onScanReceipt
                         )
-                        HorizontalDivider(color = Slate100, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
                         UtilitiesRow(
                             icon = Icons.Default.DashboardCustomize,
                             title = stringResource(R.string.tools_widget_customization),
                             subtitle = stringResource(R.string.tools_widget_customization_desc),
                             onClick = { activeSubPage = "widget_customization" }
                         )
-                        HorizontalDivider(color = Slate100, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
                         UtilitiesRow(
                             icon = Icons.Default.DeleteOutline,
                             title = stringResource(R.string.tools_recycle_bin),
@@ -689,8 +694,8 @@ fun MoreToolsScreen(
                 }
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Slate200),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -708,13 +713,13 @@ fun MoreToolsScreen(
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(CircleShape)
-                                    .background(Teal50),
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.AccountCircle,
                                     contentDescription = stringResource(R.string.tools_user_icon_desc),
-                                    tint = PrimaryTeal,
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -723,13 +728,13 @@ fun MoreToolsScreen(
                                 Text(
                                     text = stringResource(R.string.tools_current_account),
                                     fontSize = 11.sp,
-                                    color = Slate500
+                                    color = ledgerColors.textMuted
                                 )
                                 Text(
                                     text = currentUsername,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Slate900
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
@@ -737,9 +742,9 @@ fun MoreToolsScreen(
                         OutlinedButton(
                             onClick = onLogout,
                             shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, ExpenseRed.copy(alpha = 0.5f)),
+                            border = BorderStroke(1.dp, ledgerColors.expense.copy(alpha = 0.5f)),
                             colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = ExpenseRed
+                                contentColor = ledgerColors.expense
                             ),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                         ) {
@@ -770,12 +775,12 @@ fun MoreToolsScreen(
                         text = "Ledger Mobile v${com.siangloh.ledger.BuildConfig.VERSION_NAME} (Build ${com.siangloh.ledger.BuildConfig.VERSION_CODE})",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Slate500
+                        color = ledgerColors.textMuted
                     )
                     Text(
                         text = stringResource(R.string.tools_footer_desc),
                         fontSize = 11.sp,
-                        color = Slate400
+                        color = ledgerColors.textSubtle
                     )
                 }
             }
@@ -849,19 +854,27 @@ fun PendingInboxCard(
     onItemAction: (Long, String) -> Unit,
     onCategorizeItem: (UncategorizedItem) -> Unit
 ) {
+    val ledgerColors = LocalLedgerColors.current
     var expanded by remember { mutableStateOf(false) }
     var showAll by remember { mutableStateOf(false) }
+
+    val hasError = errorMessage != null
+    val cardBg = when {
+        hasError -> ledgerColors.expenseBg
+        pendingCount > 0 -> ledgerColors.warningBg
+        else -> MaterialTheme.colorScheme.surface
+    }
+    val cardBorder = when {
+        hasError -> ledgerColors.expenseBorder
+        pendingCount > 0 -> ledgerColors.warningBorder
+        else -> MaterialTheme.colorScheme.outline
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (pendingCount > 0) Color(0xFFFFFBEB) else Color.White
-        ),
-        border = BorderStroke(
-            1.dp,
-            if (pendingCount > 0) Color(0xFFFDE68A) else Slate200
-        )
+        colors = CardDefaults.cardColors(containerColor = cardBg),
+        border = BorderStroke(1.dp, cardBorder)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -869,51 +882,68 @@ fun PendingInboxCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     Box(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(if (pendingCount > 0) Color(0xFFF59E0B) else Slate100),
+                            .background(
+                                when {
+                                    hasError -> ledgerColors.expense.copy(alpha = if (ledgerColors.isDark) 0.22f else 0.14f)
+                                    pendingCount > 0 -> Amber500
+                                    else -> MaterialTheme.colorScheme.surfaceVariant
+                                }
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         if (isLoading) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
                                 strokeWidth = 2.dp,
-                                color = PrimaryTeal
+                                color = MaterialTheme.colorScheme.primary
                             )
                         } else {
                             Icon(
-                                imageVector = if (pendingCount > 0) Icons.Default.Inbox else Icons.Default.CheckCircle,
+                                imageVector = when {
+                                    hasError -> Icons.Rounded.ErrorOutline
+                                    pendingCount > 0 -> Icons.Default.Inbox
+                                    else -> Icons.Default.CheckCircle
+                                },
                                 contentDescription = null,
-                                tint = if (pendingCount > 0) Color.White else PrimaryTeal,
+                                tint = when {
+                                    hasError -> ledgerColors.expense
+                                    pendingCount > 0 -> Color.White
+                                    else -> MaterialTheme.colorScheme.primary
+                                },
                                 modifier = Modifier.size(20.dp)
                             )
                         }
                     }
                     Spacer(modifier = Modifier.width(12.dp))
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.tools_inbox_title),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate800
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = if (isLoading) stringResource(R.string.tools_inbox_syncing)
-                                   else if (errorMessage != null) stringResource(R.string.records_load_error_prefix) + errorMessage
+                                   else if (errorMessage != null) "${stringResource(R.string.records_load_error_prefix).trimEnd()} $errorMessage"
                                    else if (pendingCount > 0) stringResource(R.string.tools_inbox_has_items_fmt, pendingCount)
                                    else stringResource(R.string.tools_inbox_zero),
                             fontSize = 12.sp,
-                            color = if (errorMessage != null) ExpenseRed else if (pendingCount > 0) Color(0xFFD97706) else Slate500
+                            color = if (errorMessage != null) ledgerColors.expense else if (pendingCount > 0) ledgerColors.warning else ledgerColors.textMuted
                         )
                     }
                 }
 
                 if (errorMessage != null) {
                     TextButton(onClick = onRetry) {
-                        Text(stringResource(R.string.tools_retry), fontSize = 13.sp, color = PrimaryBlue, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.tools_retry), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
                 } else if (pendingCount > 0) {
                     TextButton(onClick = { expanded = !expanded }) {
@@ -921,7 +951,7 @@ fun PendingInboxCard(
                             text = if (expanded) stringResource(R.string.tools_collapse) else stringResource(R.string.tools_view_count_fmt, pendingCount),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFFD97706)
+                            color = ledgerColors.warning
                         )
                     }
                 }
@@ -939,8 +969,8 @@ fun PendingInboxCard(
                         val isPending = item.sourceType == "pending" || item.isPendingOnHold
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color.White,
-                            border = BorderStroke(1.dp, Slate200)
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
                                 Row(
@@ -964,16 +994,16 @@ fun PendingInboxCard(
                                                 else -> Icons.Rounded.HelpOutline
                                             }
                                             val badgeBg = when {
-                                                item.reviewReason == "suspected_duplicate" || item.suspectedDuplicateId != null -> Color(0xFFFEF3C7)
-                                                item.reviewReason == "unmatched_account" -> Color(0xFFF3E8FF)
-                                                isPending -> Color(0xFFFEF3C7)
-                                                else -> Color(0xFFFFE4E6)
+                                                item.reviewReason == "suspected_duplicate" || item.suspectedDuplicateId != null -> ledgerColors.warningBg
+                                                item.reviewReason == "unmatched_account" -> ledgerColors.infoBg
+                                                isPending -> ledgerColors.warningBg
+                                                else -> ledgerColors.expenseBg
                                             }
                                             val badgeFg = when {
-                                                item.reviewReason == "suspected_duplicate" || item.suspectedDuplicateId != null -> Color(0xFFD97706)
-                                                item.reviewReason == "unmatched_account" -> Color(0xFF7E22CE)
-                                                isPending -> Color(0xFFD97706)
-                                                else -> ExpenseRed
+                                                item.reviewReason == "suspected_duplicate" || item.suspectedDuplicateId != null -> ledgerColors.warning
+                                                item.reviewReason == "unmatched_account" -> ledgerColors.info
+                                                isPending -> ledgerColors.warning
+                                                else -> ledgerColors.expense
                                             }
                                             Surface(
                                                 shape = RoundedCornerShape(6.dp),
@@ -1003,7 +1033,7 @@ fun PendingInboxCard(
                                                 text = item.note.ifBlank { if (isPending) stringResource(R.string.tools_default_transfer_note) else stringResource(R.string.tools_default_captured_note) },
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.Medium,
-                                                color = Slate800,
+                                                color = MaterialTheme.colorScheme.onSurface,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -1012,14 +1042,14 @@ fun PendingInboxCard(
                                         Text(
                                             text = "${item.date} · ${item.category.ifBlank { if (isPending) stringResource(R.string.type_transfer) else stringResource(R.string.uncategorized_status) }}",
                                             fontSize = 12.sp,
-                                            color = Slate500
+                                            color = ledgerColors.textMuted
                                         )
                                     }
                                     Text(
                                         text = String.format(Locale.getDefault(), "-RM %.2f", item.amount),
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = ExpenseRed
+                                        color = ledgerColors.expense
                                     )
                                 }
 
@@ -1027,13 +1057,13 @@ fun PendingInboxCard(
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
-                                        color = Slate100,
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
                                             text = stringResource(R.string.tools_pending_ref_record_fmt, item.suspectedDuplicateId ?: 0, item.suspectedDuplicateNote ?: stringResource(R.string.records_badge_manual)),
                                             fontSize = 11.sp,
-                                            color = Slate600,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                         )
                                     }
@@ -1053,14 +1083,14 @@ fun PendingInboxCard(
                                                 shape = RoundedCornerShape(8.dp),
                                                 modifier = Modifier.height(48.dp)
                                             ) {
-                                                Text(stringResource(R.string.tools_mark_not_duplicate), fontSize = 12.sp, color = Slate600)
+                                                Text(stringResource(R.string.tools_mark_not_duplicate), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Button(
                                                 onClick = { onItemAction(item.id, "merge") },
                                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                                 shape = RoundedCornerShape(8.dp),
-                                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                                                colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid, contentColor = Color.White),
                                                 modifier = Modifier.height(48.dp)
                                             ) {
                                                 Text(stringResource(R.string.tools_merge_duplicate), fontSize = 12.sp, color = Color.White)
@@ -1072,7 +1102,7 @@ fun PendingInboxCard(
                                                 shape = RoundedCornerShape(8.dp),
                                                 modifier = Modifier.height(48.dp)
                                             ) {
-                                                Text(stringResource(R.string.tools_self_transfer), fontSize = 12.sp, color = Slate600)
+                                                Text(stringResource(R.string.tools_self_transfer), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                             Spacer(modifier = Modifier.width(6.dp))
                                             OutlinedButton(
@@ -1081,14 +1111,14 @@ fun PendingInboxCard(
                                                 shape = RoundedCornerShape(8.dp),
                                                 modifier = Modifier.height(48.dp)
                                             ) {
-                                                Text(stringResource(R.string.tools_internal_transfer), fontSize = 12.sp, color = Slate600)
+                                                Text(stringResource(R.string.tools_internal_transfer), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Button(
                                                 onClick = { onItemAction(item.id, "confirm") },
                                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                                 shape = RoundedCornerShape(8.dp),
-                                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                                                colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid, contentColor = Color.White),
                                                 modifier = Modifier.height(48.dp)
                                             ) {
                                                 Text(stringResource(R.string.tools_record_as_expense), fontSize = 12.sp, color = Color.White)
@@ -1099,7 +1129,7 @@ fun PendingInboxCard(
                                             onClick = { onCategorizeItem(item) },
                                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
                                             shape = RoundedCornerShape(8.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                                            colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid, contentColor = Color.White),
                                             modifier = Modifier.height(48.dp)
                                         ) {
                                             Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(14.dp))
@@ -1120,7 +1150,7 @@ fun PendingInboxCard(
                             Text(
                                 text = if (showAll) stringResource(R.string.tools_collapse_top5) else stringResource(R.string.tools_expand_all_fmt, pendingItems.size),
                                 fontSize = 12.sp,
-                                color = Slate600,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -1138,11 +1168,12 @@ fun PendingInboxCard(
 fun ReceiptOcrBannerCard(
     onScanReceipt: () -> Unit
 ) {
+    val ledgerColors = LocalLedgerColors.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFEEF2FF)),
-        border = BorderStroke(1.dp, Color(0xFFC7D2FE))
+        colors = CardDefaults.cardColors(containerColor = ledgerColors.infoBg),
+        border = BorderStroke(1.dp, ledgerColors.infoBorder)
     ) {
         Row(
             modifier = Modifier
@@ -1159,7 +1190,7 @@ fun ReceiptOcrBannerCard(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(PrimaryBlue),
+                        .background(ledgerColors.brandSolid),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -1175,12 +1206,12 @@ fun ReceiptOcrBannerCard(
                         text = stringResource(R.string.tools_ocr_title),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate800
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = stringResource(R.string.tools_ocr_desc),
                         fontSize = 12.sp,
-                        color = Slate600
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -1188,7 +1219,7 @@ fun ReceiptOcrBannerCard(
             Button(
                 onClick = onScanReceipt,
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid, contentColor = Color.White),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
             ) {
                 Text(stringResource(R.string.tools_ocr_btn), fontSize = 13.sp, color = Color.White)
@@ -1210,6 +1241,7 @@ fun SubscriptionsCard(
     onRetry: () -> Unit = {},
     onOpenManage: () -> Unit = {}
 ) {
+    val ledgerColors = LocalLedgerColors.current
     var expanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1220,8 +1252,8 @@ fun SubscriptionsCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -1240,13 +1272,13 @@ fun SubscriptionsCard(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(PrimaryTealSubtle),
+                            .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Repeat,
                             contentDescription = null,
-                            tint = PrimaryTeal,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -1256,13 +1288,13 @@ fun SubscriptionsCard(
                             text = stringResource(R.string.tools_subscriptions_title),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate800
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = if (errorMessage != null) stringResource(R.string.records_load_error_prefix) + errorMessage
+                            text = if (errorMessage != null) "${stringResource(R.string.records_load_error_prefix).trimEnd()} $errorMessage"
                                    else stringResource(R.string.tools_subs_summary_fmt, String.format(Locale.getDefault(), "%.2f", totalMonthly), String.format(Locale.getDefault(), "%.2f", totalMonthlySavings), String.format(Locale.getDefault(), "%.2f", totalMonthlyIncome)),
                             fontSize = 12.sp,
-                            color = if (errorMessage != null) ExpenseRed else Slate500
+                            color = if (errorMessage != null) ledgerColors.expense else ledgerColors.textMuted
                         )
                     }
                 }
@@ -1272,7 +1304,7 @@ fun SubscriptionsCard(
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = stringResource(R.string.tools_add_subscription_desc),
-                            tint = PrimaryTeal
+                            tint = MaterialTheme.colorScheme.primary
                         )
                     }
                     if (subscriptions.isNotEmpty()) {
@@ -1280,7 +1312,7 @@ fun SubscriptionsCard(
                             Icon(
                                 imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                 contentDescription = null,
-                                tint = Slate500
+                                tint = ledgerColors.textMuted
                             )
                         }
                     }
@@ -1298,7 +1330,7 @@ fun SubscriptionsCard(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Slate50, RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(8.dp))
                                 .clickable { onOpenManage() }
                                 .padding(10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1309,12 +1341,12 @@ fun SubscriptionsCard(
                                     text = sub.name,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = Slate800
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     text = stringResource(R.string.tools_sub_next_billing_fmt, sub.nextBillingDate, CategoryUiHelper.getLocalizedCategoryName(context, sub.category)),
                                     fontSize = 11.sp,
-                                    color = Slate500
+                                    color = ledgerColors.textMuted
                                 )
                             }
                             Column(horizontalAlignment = Alignment.End) {
@@ -1322,12 +1354,12 @@ fun SubscriptionsCard(
                                     text = String.format(Locale.getDefault(), "RM %.2f", sub.cost),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Slate800
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     text = stringResource(R.string.tools_click_to_manage),
                                     fontSize = 10.sp,
-                                    color = Slate400
+                                    color = ledgerColors.textSubtle
                                 )
                             }
                         }
@@ -1345,7 +1377,7 @@ fun SubscriptionsCard(
                             }
                         },
                         modifier = Modifier.fillMaxWidth().height(38.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                        colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid, contentColor = Color.White),
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.White)
@@ -1360,11 +1392,12 @@ fun SubscriptionsCard(
     if (showMatchDialog) {
         AlertDialog(
             onDismissRequest = { showMatchDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.SwapHoriz, contentDescription = null, tint = PrimaryTeal, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.SwapHoriz, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.tools_smart_match_title), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Slate900)
+                    Text(stringResource(R.string.tools_smart_match_title), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 }
             },
             text = {
@@ -1375,7 +1408,7 @@ fun SubscriptionsCard(
                             .height(140.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(color = PrimaryTeal)
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     }
                 } else if (matchRecords.isEmpty()) {
                     Column(
@@ -1388,13 +1421,13 @@ fun SubscriptionsCard(
                         Icon(
                             imageVector = Icons.Rounded.CheckCircleOutline,
                             contentDescription = null,
-                            tint = PrimaryTeal,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(32.dp)
                         )
                         Text(
                             text = stringResource(R.string.tools_smart_match_empty).replace(Regex("^[\\p{So}\\p{Sk}\\uFE0F\\s]+"), ""),
                             fontSize = 13.sp,
-                            color = Slate500,
+                            color = ledgerColors.textMuted,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -1409,8 +1442,8 @@ fun SubscriptionsCard(
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(10.dp),
-                                colors = CardDefaults.cardColors(containerColor = Slate50),
-                                border = BorderStroke(1.dp, Slate200)
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                             ) {
                                 Column(modifier = Modifier.padding(10.dp)) {
                                     Row(
@@ -1425,7 +1458,7 @@ fun SubscriptionsCard(
                                             Icon(
                                                 imageVector = Icons.Rounded.CalendarMonth,
                                                 contentDescription = null,
-                                                tint = Slate500,
+                                                tint = ledgerColors.textMuted,
                                                 modifier = Modifier.size(14.dp)
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
@@ -1433,7 +1466,7 @@ fun SubscriptionsCard(
                                                 text = "${match.txDate} · ${match.txNote.ifEmpty { stringResource(R.string.type_expense) }}",
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = Slate800,
+                                                color = MaterialTheme.colorScheme.onSurface,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -1442,7 +1475,7 @@ fun SubscriptionsCard(
                                             text = "- RM ${String.format(Locale.getDefault(), "%.2f", match.txAmount)}",
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = ExpenseRed
+                                            color = ledgerColors.expense
                                         )
                                     }
 
@@ -1451,7 +1484,7 @@ fun SubscriptionsCard(
                                         if (match.matchedSubTargetToCancel) {
                                             Surface(
                                                 shape = RoundedCornerShape(6.dp),
-                                                color = Color(0xFFFEE2E2),
+                                                color = ledgerColors.expenseBg,
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
                                                 Row(
@@ -1461,14 +1494,14 @@ fun SubscriptionsCard(
                                                     Icon(
                                                         imageVector = Icons.Rounded.WarningAmber,
                                                         contentDescription = null,
-                                                        tint = Color(0xFFB91C1C),
+                                                        tint = ledgerColors.expense,
                                                         modifier = Modifier.size(13.dp)
                                                     )
                                                     Spacer(modifier = Modifier.width(4.dp))
                                                     Text(
                                                         text = stringResource(R.string.tools_smart_match_warning).replace(Regex("^[\\p{So}\\p{Sk}\\uFE0F\\s]+"), ""),
                                                         fontSize = 11.sp,
-                                                        color = Color(0xFFB91C1C),
+                                                        color = ledgerColors.expense,
                                                         fontWeight = FontWeight.Medium
                                                     )
                                                 }
@@ -1478,14 +1511,14 @@ fun SubscriptionsCard(
                                                 Icon(
                                                     imageVector = Icons.Rounded.AutoAwesome,
                                                     contentDescription = null,
-                                                    tint = PrimaryTeal,
+                                                    tint = MaterialTheme.colorScheme.primary,
                                                     modifier = Modifier.size(13.dp)
                                                 )
                                                 Spacer(modifier = Modifier.width(4.dp))
                                                 Text(
                                                     text = stringResource(R.string.tools_match_sub_fmt, match.matchedSubName ?: "", match.matchedSubNextBilling ?: "-").replace(Regex("^[\\p{So}\\p{Sk}\\uFE0F\\s]+"), ""),
                                                     fontSize = 11.sp,
-                                                    color = PrimaryTeal
+                                                    color = MaterialTheme.colorScheme.primary
                                                 )
                                             }
                                         }
@@ -1504,7 +1537,7 @@ fun SubscriptionsCard(
                                                 }
                                             },
                                             modifier = Modifier.fillMaxWidth().height(32.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                                            colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid, contentColor = Color.White),
                                             shape = RoundedCornerShape(6.dp)
                                         ) {
                                             Text(stringResource(R.string.tools_postpone_sub_btn), fontSize = 11.sp, color = Color.White)
@@ -1514,7 +1547,7 @@ fun SubscriptionsCard(
                                         Text(
                                             text = stringResource(R.string.tools_match_inst_fmt, match.matchedInstTitle ?: "", match.matchedInstNextPeriod ?: 0, match.matchedInstTenure ?: 0),
                                             fontSize = 11.sp,
-                                            color = PrimaryTeal
+                                            color = MaterialTheme.colorScheme.primary
                                         )
                                         Spacer(modifier = Modifier.height(6.dp))
                                         Button(
@@ -1530,7 +1563,7 @@ fun SubscriptionsCard(
                                                 }
                                             },
                                             modifier = Modifier.fillMaxWidth().height(32.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                                            colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid, contentColor = Color.White),
                                             shape = RoundedCornerShape(6.dp)
                                         ) {
                                             Text(stringResource(R.string.tools_record_inst_paid_btn), fontSize = 11.sp, color = Color.White)
@@ -1544,7 +1577,7 @@ fun SubscriptionsCard(
             },
             confirmButton = {
                 TextButton(onClick = { showMatchDialog = false }) {
-                    Text(stringResource(R.string.tools_close_btn), color = PrimaryTeal, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.tools_close_btn), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -1562,13 +1595,14 @@ fun InstallmentsCard(
     onRetry: () -> Unit = {},
     onOpenManage: () -> Unit = {}
 ) {
+    val ledgerColors = LocalLedgerColors.current
     var expanded by remember { mutableStateOf(false) }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -1587,13 +1621,13 @@ fun InstallmentsCard(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFFEF3C7)),
+                            .background(ledgerColors.warningBg),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.DateRange,
                             contentDescription = null,
-                            tint = Color(0xFFD97706),
+                            tint = ledgerColors.warning,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -1603,13 +1637,13 @@ fun InstallmentsCard(
                             text = stringResource(R.string.tools_inst_title),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate800
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = if (errorMessage != null) stringResource(R.string.records_load_error_prefix) + errorMessage
+                            text = if (errorMessage != null) "${stringResource(R.string.records_load_error_prefix).trimEnd()} $errorMessage"
                                    else stringResource(R.string.tools_inst_summary_fmt, String.format(Locale.getDefault(), "%.2f", totalRemaining), installments.size),
                             fontSize = 12.sp,
-                            color = if (errorMessage != null) ExpenseRed else Slate500
+                            color = if (errorMessage != null) ledgerColors.expense else ledgerColors.textMuted
                         )
                     }
                 }
@@ -1619,7 +1653,7 @@ fun InstallmentsCard(
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = stringResource(R.string.tools_add_installment_desc),
-                            tint = Color(0xFFD97706)
+                            tint = ledgerColors.warning
                         )
                     }
                     if (installments.isNotEmpty()) {
@@ -1627,7 +1661,7 @@ fun InstallmentsCard(
                             Icon(
                                 imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                 contentDescription = null,
-                                tint = Slate500
+                                tint = ledgerColors.textMuted
                             )
                         }
                     }
@@ -1645,7 +1679,7 @@ fun InstallmentsCard(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Slate50, RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(8.dp))
                                 .clickable { onOpenManage() }
                                 .padding(10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1656,12 +1690,12 @@ fun InstallmentsCard(
                                     text = inst.title,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = Slate800
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     text = stringResource(R.string.tools_inst_item_progress_fmt, inst.paidPeriods, inst.tenureMonths, String.format(Locale.getDefault(), "%.2f", inst.monthlyAmount)),
                                     fontSize = 11.sp,
-                                    color = Slate500
+                                    color = ledgerColors.textMuted
                                 )
                             }
                             Column(horizontalAlignment = Alignment.End) {
@@ -1669,12 +1703,12 @@ fun InstallmentsCard(
                                     text = String.format(Locale.getDefault(), "RM %.2f", inst.remainingAmount),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = ExpenseRed
+                                    color = ledgerColors.expense
                                 )
                                 Text(
                                     text = stringResource(R.string.tools_click_to_edit_inst),
                                     fontSize = 10.sp,
-                                    color = Slate400
+                                    color = ledgerColors.textSubtle
                                 )
                             }
                         }
@@ -1702,23 +1736,24 @@ fun AutomationSettingsCard(
     onOpenAppSelection: () -> Unit,
     onOpenLogs: () -> Unit
 ) {
+    val ledgerColors = LocalLedgerColors.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(R.string.tools_guardian_title),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = Slate800
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = stringResource(R.string.tools_guardian_subtitle),
                 fontSize = 12.sp,
-                color = Slate500
+                color = ledgerColors.textMuted
             )
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -1734,7 +1769,7 @@ fun AutomationSettingsCard(
                         modifier = Modifier
                             .size(10.dp)
                             .clip(CircleShape)
-                            .background(if (isListening) IncomeGreen else Color(0xFFEF4444))
+                            .background(if (isListening) ledgerColors.income else ledgerColors.expense)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
@@ -1742,21 +1777,21 @@ fun AutomationSettingsCard(
                             text = stringResource(R.string.tools_listener_service),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Slate800
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = if (isListening) stringResource(R.string.tools_listener_running) else stringResource(R.string.tools_listener_disabled),
                             fontSize = 11.sp,
-                            color = if (isListening) IncomeGreen else Color(0xFFEF4444)
+                            color = if (isListening) ledgerColors.income else ledgerColors.expense
                         )
                     }
                 }
                 TextButton(onClick = onManageListener) {
-                    Text(stringResource(R.string.tools_setting_btn), fontSize = 13.sp, color = PrimaryBlue)
+                    Text(stringResource(R.string.tools_setting_btn), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
                 }
             }
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = Slate100)
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
             // 2. 电池优化白名单
             Row(
@@ -1769,20 +1804,20 @@ fun AutomationSettingsCard(
                         text = stringResource(R.string.tools_battery_whitelist),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Slate800
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = if (isBatteryOptimized) stringResource(R.string.tools_battery_exempted) else stringResource(R.string.tools_battery_not_exempted),
                         fontSize = 11.sp,
-                        color = if (isBatteryOptimized) IncomeGreen else Color(0xFFD97706)
+                        color = if (isBatteryOptimized) ledgerColors.income else ledgerColors.warning
                     )
                 }
                 TextButton(onClick = onManageBattery) {
-                    Text(stringResource(R.string.tools_optimize_btn), fontSize = 13.sp, color = PrimaryBlue)
+                    Text(stringResource(R.string.tools_optimize_btn), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
                 }
             }
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = Slate100)
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
             // 3. 悬浮窗快速确认
             Row(
@@ -1795,20 +1830,20 @@ fun AutomationSettingsCard(
                         text = stringResource(R.string.tools_overlay_popup),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Slate800
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = if (canDrawOverlays) stringResource(R.string.tools_overlay_enabled) else stringResource(R.string.tools_overlay_disabled),
                         fontSize = 11.sp,
-                        color = if (canDrawOverlays) IncomeGreen else Slate500
+                        color = if (canDrawOverlays) ledgerColors.income else ledgerColors.textMuted
                     )
                 }
                 TextButton(onClick = onManageOverlay) {
-                    Text(stringResource(R.string.tools_permission_btn), fontSize = 13.sp, color = PrimaryBlue)
+                    Text(stringResource(R.string.tools_permission_btn), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
                 }
             }
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = Slate100)
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
             // 4. 快捷入口：监控应用与抓取日志
             Row(
@@ -1819,22 +1854,26 @@ fun AutomationSettingsCard(
                     onClick = onOpenAppSelection,
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
                     contentPadding = PaddingValues(vertical = 8.dp)
                 ) {
                     Icon(imageVector = Icons.Default.Apps, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.tools_monitored_apps), fontSize = 12.sp)
+                    Text(stringResource(R.string.tools_monitored_apps), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
 
                 OutlinedButton(
                     onClick = onOpenLogs,
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
                     contentPadding = PaddingValues(vertical = 8.dp)
                 ) {
                     Icon(imageVector = Icons.Default.ReceiptLong, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.tools_capture_logs), fontSize = 12.sp)
+                    Text(stringResource(R.string.tools_capture_logs), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -1850,11 +1889,12 @@ fun ServerSettingsCard(
     apiKey: String,
     onEditConfig: () -> Unit
 ) {
+    val ledgerColors = LocalLedgerColors.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -1862,17 +1902,17 @@ fun ServerSettingsCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.tools_server_conn),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate800
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = serverUrl.ifBlank { stringResource(R.string.tools_not_configured) },
                         fontSize = 12.sp,
-                        color = PrimaryBlue,
+                        color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1881,10 +1921,13 @@ fun ServerSettingsCard(
                 Button(
                     onClick = onEditConfig,
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Slate100),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    Text(stringResource(R.string.tools_edit_btn), fontSize = 12.sp, color = Slate700)
+                    Text(stringResource(R.string.tools_edit_btn), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
@@ -1892,7 +1935,7 @@ fun ServerSettingsCard(
             Text(
                 text = "API Key: " + if (apiKey.isNotEmpty()) "${apiKey.take(4)}••••••••" else stringResource(R.string.tools_not_set),
                 fontSize = 11.sp,
-                color = Slate400
+                color = ledgerColors.textSubtle
             )
         }
     }
@@ -1908,11 +1951,12 @@ fun FullLedgerFeaturesCard(
     onOpenFeature: (String) -> Unit,
     onOpenSettings: () -> Unit
 ) {
+    val ledgerColors = LocalLedgerColors.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFF0FDF4)),
-        border = BorderStroke(1.dp, Color(0xFFBBF7D0))
+        colors = CardDefaults.cardColors(containerColor = ledgerColors.incomeBg),
+        border = BorderStroke(1.dp, ledgerColors.incomeBorder)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -1941,12 +1985,12 @@ fun FullLedgerFeaturesCard(
                             text = stringResource(R.string.tools_grand_hall_title),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate900
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = stringResource(R.string.tools_grand_hall_desc),
                             fontSize = 12.sp,
-                            color = Slate600
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -1960,7 +2004,7 @@ fun FullLedgerFeaturesCard(
                     .fillMaxWidth()
                     .height(42.dp),
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Emerald600)
+                colors = ButtonDefaults.buttonColors(containerColor = Emerald600, contentColor = Color.White)
             ) {
                 Icon(Icons.Default.AccountBalance, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
@@ -1969,16 +2013,16 @@ fun FullLedgerFeaturesCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            Text(stringResource(R.string.tools_quick_shortcuts), fontSize = 11.sp, color = Slate500, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.tools_quick_shortcuts), fontSize = 11.sp, color = ledgerColors.textMuted, fontWeight = FontWeight.Medium)
             Spacer(modifier = Modifier.height(6.dp))
 
             val quickLinks = listOf(
-                Triple(stringResource(R.string.quick_subscriptions), "/subscriptions", PrimaryTeal),
-                Triple(stringResource(R.string.quick_liabilities), "/liabilities", Rose500),
-                Triple(stringResource(R.string.quick_insights), "/categories/insights", PrimaryTeal),
-                Triple(stringResource(R.string.quick_categories), "/categories", Amber600),
-                Triple(stringResource(R.string.quick_import), "/import", Slate700),
-                Triple(stringResource(R.string.quick_user_binding), "settings", Emerald600)
+                Triple(stringResource(R.string.quick_subscriptions), "/subscriptions", MaterialTheme.colorScheme.primary),
+                Triple(stringResource(R.string.quick_liabilities), "/liabilities", ledgerColors.expense),
+                Triple(stringResource(R.string.quick_insights), "/categories/insights", MaterialTheme.colorScheme.primary),
+                Triple(stringResource(R.string.quick_categories), "/categories", ledgerColors.warning),
+                Triple(stringResource(R.string.quick_import), "/import", MaterialTheme.colorScheme.onSurfaceVariant),
+                Triple(stringResource(R.string.quick_user_binding), "settings", ledgerColors.income)
             )
 
             val chunked = quickLinks.chunked(3)
@@ -1992,8 +2036,8 @@ fun FullLedgerFeaturesCard(
                     rowLinks.forEach { (label, route, color) ->
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = Color.White,
-                            border = BorderStroke(1.dp, Slate200),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                             modifier = Modifier
                                 .weight(1f)
                                 .clickable {
@@ -2121,6 +2165,7 @@ fun LanguageSettingsCard(
     currentLang: String,
     onSelectLanguage: (String) -> Unit
 ) {
+    val ledgerColors = LocalLedgerColors.current
     var showDialog by remember { mutableStateOf(false) }
     val langLabel = when (currentLang) {
         "en" -> "English"
@@ -2131,8 +2176,8 @@ fun LanguageSettingsCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -2148,13 +2193,13 @@ fun LanguageSettingsCard(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(PrimaryTealSubtle),
+                            .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Language,
                             contentDescription = null,
-                            tint = PrimaryTeal,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -2164,14 +2209,14 @@ fun LanguageSettingsCard(
                             text = stringResource(R.string.language_settings_title),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate900,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = langLabel,
                             fontSize = 12.sp,
-                            color = Slate500
+                            color = ledgerColors.textMuted
                         )
                     }
                 }
@@ -2182,13 +2227,13 @@ fun LanguageSettingsCard(
                     onClick = { showDialog = true },
                     shape = RoundedCornerShape(8.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                    border = BorderStroke(1.dp, PrimaryTeal)
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
                 ) {
                     Text(
                         text = stringResource(R.string.language_switch_btn),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = PrimaryTeal
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -2203,13 +2248,13 @@ fun LanguageSettingsCard(
         )
         AlertDialog(
             onDismissRequest = { showDialog = false },
-            containerColor = Color.White,
+            containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
                     text = stringResource(R.string.language_select_dialog_title),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             },
             text = {
@@ -2218,8 +2263,8 @@ fun LanguageSettingsCard(
                         val isSelected = code == currentLang
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) PrimaryTealSubtle else Slate100,
-                            border = if (isSelected) BorderStroke(1.dp, PrimaryTeal) else null,
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
@@ -2238,13 +2283,13 @@ fun LanguageSettingsCard(
                                     text = name,
                                     fontSize = 14.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) PrimaryTeal else Slate800
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                 )
                                 if (isSelected) {
                                     Icon(
                                         imageVector = Icons.Default.Check,
                                         contentDescription = null,
-                                        tint = PrimaryTeal,
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -2256,7 +2301,7 @@ fun LanguageSettingsCard(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showDialog = false }) {
-                    Text(text = stringResource(R.string.common_cancel), color = Slate600)
+                    Text(text = stringResource(R.string.common_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -2274,6 +2319,7 @@ fun QuickCategorizeDialog(
     onConfirmCategory: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val ledgerColors = LocalLedgerColors.current
     var customCategory by remember { mutableStateOf("") }
     val displayCategories = remember(userCategories) {
         val cleanList = userCategories.map { CategoryUiHelper.cleanCategoryName(it) }.filter { it.isNotBlank() }
@@ -2286,9 +2332,9 @@ fun QuickCategorizeDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
-        titleContentColor = Slate900,
-        textContentColor = Slate800,
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
         title = { Text(stringResource(R.string.tools_pick_category_title), fontWeight = FontWeight.Bold, fontSize = 17.sp) },
         text = {
             Column(
@@ -2300,22 +2346,21 @@ fun QuickCategorizeDialog(
                 Text(
                     text = "${item.note.ifBlank { stringResource(R.string.tools_unnamed_expense) }} · RM ${String.format(Locale.getDefault(), "%.2f", item.amount)}",
                     fontSize = 13.sp,
-                    color = Slate600
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 // 自定义分类输入框
                 OutlinedTextField(
                     value = customCategory,
                     onValueChange = { customCategory = it },
-                    placeholder = { Text(stringResource(R.string.tools_custom_category_placeholder), fontSize = 12.sp, color = Slate400) },
+                    placeholder = { Text(stringResource(R.string.tools_custom_category_placeholder), fontSize = 12.sp) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(8.dp),
-                    textStyle = LocalTextStyle.current.copy(color = Slate900),
                     colors = ledgerInputColors(),
                     trailingIcon = {
                         if (customCategory.isNotBlank()) {
                             IconButton(onClick = { onConfirmCategory(CategoryUiHelper.cleanCategoryName(customCategory)) }) {
-                                Icon(Icons.Default.Check, contentDescription = stringResource(R.string.common_confirm), tint = PrimaryTeal)
+                                Icon(Icons.Default.Check, contentDescription = stringResource(R.string.common_confirm), tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                     },
@@ -2329,11 +2374,11 @@ fun QuickCategorizeDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         row.forEach { catName ->
-                            val iconSpec = CategoryUiHelper.getCategoryIconSpec(catName)
+                            val iconSpec = CategoryUiHelper.getCategoryIconSpec(catName, isDark = ledgerColors.isDark)
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = Slate50,
-                                border = BorderStroke(1.dp, Slate200),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 modifier = Modifier
                                     .weight(1f)
                                     .clickable { onConfirmCategory(catName) }
@@ -2353,7 +2398,7 @@ fun QuickCategorizeDialog(
                                     Text(
                                         text = CategoryUiHelper.getLocalizedCategoryName(context, catName),
                                         fontSize = 12.sp,
-                                        color = Slate800,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         fontWeight = FontWeight.Medium,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -2372,7 +2417,7 @@ fun QuickCategorizeDialog(
             if (customCategory.isNotBlank()) {
                 Button(
                     onClick = { onConfirmCategory(customCategory.trim()) },
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid, contentColor = Color.White),
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(stringResource(R.string.tools_use_custom_category_fmt, customCategory.trim()))
@@ -2381,7 +2426,7 @@ fun QuickCategorizeDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_cancel), color = Slate600)
+                Text(stringResource(R.string.common_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     )
@@ -2398,43 +2443,42 @@ fun ServerConfigDialog(
     onDismiss: () -> Unit,
     onSave: (String, String, Boolean) -> Unit
 ) {
+    val ledgerColors = LocalLedgerColors.current
     var url by remember { mutableStateOf(initialUrl) }
     var key by remember { mutableStateOf(initialKey) }
     var wifiOnly by remember { mutableStateOf(initialWifiOnly) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
-        titleContentColor = Slate900,
-        textContentColor = Slate800,
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
         title = {
-            Text(stringResource(R.string.tools_config_title), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Slate900)
+            Text(stringResource(R.string.tools_config_title), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
-                    label = { Text(stringResource(R.string.tools_server_url_label), color = Slate600) },
-                    placeholder = { Text(stringResource(R.string.tools_server_url_hint), color = Slate400) },
+                    label = { Text(stringResource(R.string.tools_server_url_label)) },
+                    placeholder = { Text(stringResource(R.string.tools_server_url_hint)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    textStyle = LocalTextStyle.current.copy(color = Slate900),
                     colors = ledgerInputColors()
                 )
                 OutlinedTextField(
                     value = key,
                     onValueChange = { key = it },
-                    label = { Text(stringResource(R.string.tools_api_key_label), color = Slate600) },
+                    label = { Text(stringResource(R.string.tools_api_key_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    textStyle = LocalTextStyle.current.copy(color = Slate900),
                     colors = ledgerInputColors()
                 )
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = Slate50,
-                    border = BorderStroke(1.dp, Slate200),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -2446,15 +2490,15 @@ fun ServerConfigDialog(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(stringResource(R.string.tools_wifi_only_title), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Slate900)
-                            Text(stringResource(R.string.tools_wifi_only_desc), fontSize = 11.sp, color = Slate500)
+                            Text(stringResource(R.string.tools_wifi_only_title), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                            Text(stringResource(R.string.tools_wifi_only_desc), fontSize = 11.sp, color = ledgerColors.textMuted)
                         }
                         Switch(
                             checked = wifiOnly,
                             onCheckedChange = { wifiOnly = it },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
-                                checkedTrackColor = PrimaryTeal
+                                checkedTrackColor = ledgerColors.brandSolid
                             )
                         )
                     }
@@ -2466,14 +2510,14 @@ fun ServerConfigDialog(
                 onClick = {
                     onSave(url.trim(), key.trim(), wifiOnly)
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
+                colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid, contentColor = Color.White)
             ) {
                 Text(stringResource(R.string.tools_save_config), color = Color.White)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_cancel), color = Slate600)
+                Text(stringResource(R.string.common_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     )
@@ -2486,11 +2530,12 @@ fun ServerConfigDialog(
 fun RecycleBinCard(
     onOpenRecycleBin: () -> Unit
 ) {
+    val ledgerColors = LocalLedgerColors.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
             modifier = Modifier
@@ -2507,13 +2552,13 @@ fun RecycleBinCard(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFFEF2F2)),
+                        .background(ledgerColors.expenseBg),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.DeleteOutline,
                         contentDescription = stringResource(R.string.tools_recycle_bin),
-                        tint = Rose500,
+                        tint = ledgerColors.expense,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -2523,12 +2568,12 @@ fun RecycleBinCard(
                         text = stringResource(R.string.tools_recycle_bin),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate800
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = stringResource(R.string.tools_recycle_bin_desc),
                         fontSize = 12.sp,
-                        color = Slate500
+                        color = ledgerColors.textMuted
                     )
                 }
             }
@@ -2536,14 +2581,14 @@ fun RecycleBinCard(
             OutlinedButton(
                 onClick = onOpenRecycleBin,
                 shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, Slate300),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
             ) {
                 Text(
                     text = stringResource(R.string.tools_view_btn),
                     fontSize = 13.sp,
-                    color = Slate700,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -2565,11 +2610,12 @@ fun RecycleBinDialog(
 fun CategoryRulesCard(
     onOpenCategoryRules: () -> Unit
 ) {
+    val ledgerColors = LocalLedgerColors.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
             modifier = Modifier
@@ -2587,13 +2633,13 @@ fun CategoryRulesCard(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(PrimaryTealSubtle),
+                        .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Category,
                         contentDescription = stringResource(R.string.tools_category_rules),
-                        tint = PrimaryTeal,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -2603,13 +2649,13 @@ fun CategoryRulesCard(
                         text = stringResource(R.string.tools_category_rules),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate800
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = stringResource(R.string.tools_category_rules_desc),
                         fontSize = 12.sp,
-                        color = Slate500
+                        color = ledgerColors.textMuted
                     )
                 }
             }
@@ -2620,7 +2666,7 @@ fun CategoryRulesCard(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = null,
-                    tint = Slate400,
+                    tint = ledgerColors.textSubtle,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -2634,6 +2680,7 @@ fun CategoryRulesDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val ledgerColors = LocalLedgerColors.current
     var rules by remember { mutableStateOf<List<CategoryRuleRecord>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -2663,9 +2710,9 @@ fun CategoryRulesDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
-        titleContentColor = Slate900,
-        textContentColor = Slate800,
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
         title = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -2676,7 +2723,7 @@ fun CategoryRulesDialog(
                     Icon(
                         imageVector = Icons.Default.Category,
                         contentDescription = null,
-                        tint = PrimaryTeal,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(24.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -2684,7 +2731,7 @@ fun CategoryRulesDialog(
                         text = stringResource(R.string.tools_category_rules),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate900
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
                 IconButton(
@@ -2694,7 +2741,7 @@ fun CategoryRulesDialog(
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = stringResource(R.string.category_rules_add_btn),
-                        tint = PrimaryTeal
+                        tint = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -2709,12 +2756,11 @@ fun CategoryRulesDialog(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text(stringResource(R.string.tools_search_rules_placeholder), fontSize = 13.sp, color = Slate400) },
+                    placeholder = { Text(stringResource(R.string.tools_search_rules_placeholder), fontSize = 13.sp) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
                     singleLine = true,
-                    textStyle = LocalTextStyle.current.copy(color = Slate900),
-                    colors = ledgerInputColors(containerColor = Slate50)
+                    colors = ledgerInputColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                 )
                 Spacer(modifier = Modifier.height(10.dp))
 
@@ -2726,7 +2772,7 @@ fun CategoryRulesDialog(
                     Text(
                         text = stringResource(R.string.tools_rules_count_fmt, rules.size),
                         fontSize = 12.sp,
-                        color = Slate500,
+                        color = ledgerColors.textMuted,
                         fontWeight = FontWeight.Medium
                     )
                     TextButton(
@@ -2737,7 +2783,7 @@ fun CategoryRulesDialog(
                         Text(
                             text = "⚡ " + stringResource(R.string.category_rules_apply_all_btn),
                             fontSize = 12.sp,
-                            color = PrimaryTeal,
+                            color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -2746,18 +2792,18 @@ fun CategoryRulesDialog(
 
                 if (isLoading) {
                     Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = PrimaryTeal)
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     }
                 } else if (errorMessage != null) {
                     Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        Text(text = errorMessage ?: "", color = Rose500, fontSize = 13.sp)
+                        Text(text = errorMessage ?: "", color = ledgerColors.expense, fontSize = 13.sp)
                     }
                 } else if (rules.isEmpty()) {
                     Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(text = stringResource(R.string.category_rules_empty_title), fontWeight = FontWeight.Bold, color = Slate700)
+                            Text(text = stringResource(R.string.category_rules_empty_title), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(modifier = Modifier.height(4.dp))
-                            Text(text = stringResource(R.string.category_rules_empty_desc), fontSize = 12.sp, color = Slate400)
+                            Text(text = stringResource(R.string.category_rules_empty_desc), fontSize = 12.sp, color = ledgerColors.textSubtle)
                         }
                     }
                 } else {
@@ -2769,8 +2815,8 @@ fun CategoryRulesDialog(
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(10.dp),
-                                colors = CardDefaults.cardColors(containerColor = Slate50),
-                                border = BorderStroke(1.dp, Slate200)
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -2785,7 +2831,7 @@ fun CategoryRulesDialog(
                                                 text = r.merchantPattern,
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Slate900
+                                                color = MaterialTheme.colorScheme.onSurface
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
                                             val typeLabel = when (r.matchType) {
@@ -2795,10 +2841,10 @@ fun CategoryRulesDialog(
                                             }
                                             Box(
                                                 modifier = Modifier
-                                                    .background(Color(0xFFE0E7FF), RoundedCornerShape(4.dp))
+                                                    .background(ledgerColors.infoBg, RoundedCornerShape(4.dp))
                                                     .padding(horizontal = 4.dp, vertical = 1.dp)
                                             ) {
-                                                Text(text = typeLabel, fontSize = 10.sp, color = Color(0xFF3730A3), fontWeight = FontWeight.Bold)
+                                                Text(text = typeLabel, fontSize = 10.sp, color = ledgerColors.info, fontWeight = FontWeight.Bold)
                                             }
                                         }
                                         Spacer(modifier = Modifier.height(3.dp))
@@ -2807,13 +2853,13 @@ fun CategoryRulesDialog(
                                                 text = "→ ${r.category}",
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = PrimaryTeal
+                                                color = MaterialTheme.colorScheme.primary
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))
                                             Text(
                                                 text = stringResource(R.string.tools_rule_hit_count_fmt, r.applyCount),
                                                 fontSize = 11.sp,
-                                                color = Slate400
+                                                color = ledgerColors.textSubtle
                                             )
                                         }
                                     }
@@ -2846,7 +2892,7 @@ fun CategoryRulesDialog(
                                             Icon(
                                                 imageVector = Icons.Default.FlashOn,
                                                 contentDescription = stringResource(R.string.tools_rule_retrace_btn),
-                                                tint = PrimaryTeal,
+                                                tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(20.dp)
                                             )
                                         }
@@ -2859,7 +2905,7 @@ fun CategoryRulesDialog(
                                             Icon(
                                                 imageVector = Icons.Default.DeleteOutline,
                                                 contentDescription = stringResource(R.string.tools_rule_delete_btn),
-                                                tint = Rose500,
+                                                tint = ledgerColors.expense,
                                                 modifier = Modifier.size(20.dp)
                                             )
                                         }
@@ -2877,7 +2923,7 @@ fun CategoryRulesDialog(
                 onClick = onDismiss,
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
             ) {
-                Text(text = stringResource(R.string.common_close), color = Slate600)
+                Text(text = stringResource(R.string.common_close), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     )
@@ -2890,28 +2936,26 @@ fun CategoryRulesDialog(
 
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            containerColor = Color.White,
-            title = { Text(text = stringResource(R.string.tools_rule_add_title), fontWeight = FontWeight.Bold, color = Slate900) },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text(text = stringResource(R.string.tools_rule_add_title), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = patternInput,
                         onValueChange = { patternInput = it },
-                        label = { Text(stringResource(R.string.tools_rule_pattern_label), color = Slate600) },
-                        placeholder = { Text(stringResource(R.string.tools_rule_pattern_hint), color = Slate400) },
+                        label = { Text(stringResource(R.string.tools_rule_pattern_label)) },
+                        placeholder = { Text(stringResource(R.string.tools_rule_pattern_hint)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        textStyle = LocalTextStyle.current.copy(color = Slate900),
                         colors = ledgerInputColors()
                     )
                     OutlinedTextField(
                         value = categoryInput,
                         onValueChange = { categoryInput = it },
-                        label = { Text(stringResource(R.string.tools_rule_target_cat_label), color = Slate600) },
-                        placeholder = { Text(stringResource(R.string.tools_rule_target_cat_hint), color = Slate400) },
+                        label = { Text(stringResource(R.string.tools_rule_target_cat_label)) },
+                        placeholder = { Text(stringResource(R.string.tools_rule_target_cat_hint)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        textStyle = LocalTextStyle.current.copy(color = Slate900),
                         colors = ledgerInputColors()
                     )
                     Row(
@@ -2924,8 +2968,8 @@ fun CategoryRulesDialog(
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 48.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (selected) PrimaryTealSubtle else Slate100)
-                                    .border(1.dp, if (selected) PrimaryTeal else Slate200, RoundedCornerShape(8.dp))
+                                    .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+                                    .border(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
                                     .clickable { matchTypeInput = type }
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center
@@ -2933,7 +2977,7 @@ fun CategoryRulesDialog(
                                 Text(
                                     text = label,
                                     fontSize = 13.sp,
-                                    color = if (selected) PrimaryTeal else Slate700,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                                 )
                             }
@@ -2965,7 +3009,7 @@ fun CategoryRulesDialog(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                    colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid, contentColor = Color.White),
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
                     Text(stringResource(R.string.common_save), color = Color.White)
@@ -2976,7 +3020,7 @@ fun CategoryRulesDialog(
                     onClick = { showAddDialog = false },
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                    Text(stringResource(R.string.common_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -2986,9 +3030,9 @@ fun CategoryRulesDialog(
     ruleToDelete?.let { r ->
         AlertDialog(
             onDismissRequest = { ruleToDelete = null },
-            containerColor = Color.White,
-            title = { Text(text = stringResource(R.string.tools_rule_delete_confirm_title), fontWeight = FontWeight.Bold, color = Slate900) },
-            text = { Text(stringResource(R.string.tools_rule_delete_confirm_msg_fmt, r.merchantPattern), color = Slate700) },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text(text = stringResource(R.string.tools_rule_delete_confirm_title), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface) },
+            text = { Text(stringResource(R.string.tools_rule_delete_confirm_msg_fmt, r.merchantPattern), color = MaterialTheme.colorScheme.onSurfaceVariant) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -3003,10 +3047,13 @@ fun CategoryRulesDialog(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Rose500),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text(stringResource(R.string.common_delete), color = Color.White)
+                    Text(stringResource(R.string.common_delete))
                 }
             },
             dismissButton = {
@@ -3014,7 +3061,7 @@ fun CategoryRulesDialog(
                     onClick = { ruleToDelete = null },
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                    Text(stringResource(R.string.common_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -3024,9 +3071,9 @@ fun CategoryRulesDialog(
     if (showApplyAllConfirm) {
         AlertDialog(
             onDismissRequest = { showApplyAllConfirm = false },
-            containerColor = Color.White,
-            title = { Text(text = stringResource(R.string.tools_rule_rescreen_title), fontWeight = FontWeight.Bold, color = Slate900) },
-            text = { Text(stringResource(R.string.tools_rule_rescreen_msg), color = Slate700) },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text(text = stringResource(R.string.tools_rule_rescreen_title), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface) },
+            text = { Text(stringResource(R.string.tools_rule_rescreen_msg), color = MaterialTheme.colorScheme.onSurfaceVariant) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -3044,7 +3091,7 @@ fun CategoryRulesDialog(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                    colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid, contentColor = Color.White),
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
                     Text(stringResource(R.string.tools_rule_rescreen_confirm_btn), color = Color.White)
@@ -3055,7 +3102,7 @@ fun CategoryRulesDialog(
                     onClick = { showApplyAllConfirm = false },
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                    Text(stringResource(R.string.common_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -3070,13 +3117,14 @@ fun CategoryRulesDialog(
 fun BudgetManagementCard(
     onOpenBudget: () -> Unit
 ) {
+    val ledgerColors = LocalLedgerColors.current
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onOpenBudget),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
             modifier = Modifier
@@ -3087,13 +3135,13 @@ fun BudgetManagementCard(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .background(PrimaryTealSubtle, CircleShape),
+                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Savings,
                     contentDescription = null,
-                    tint = PrimaryTeal,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -3105,20 +3153,20 @@ fun BudgetManagementCard(
                     text = stringResource(R.string.budget_title),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = stringResource(R.string.budget_subtitle),
                     fontSize = 12.sp,
-                    color = Slate500
+                    color = ledgerColors.textMuted
                 )
             }
 
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = null,
-                tint = Slate400,
+                tint = ledgerColors.textSubtle,
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -3132,13 +3180,14 @@ fun BudgetManagementCard(
 fun AccountsToolCard(
     onOpenAccounts: () -> Unit
 ) {
+    val ledgerColors = LocalLedgerColors.current
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onOpenAccounts),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
             modifier = Modifier
@@ -3149,13 +3198,13 @@ fun AccountsToolCard(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .background(PrimaryTealSubtle, CircleShape),
+                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.AccountBalanceWallet,
                     contentDescription = null,
-                    tint = PrimaryTeal,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -3167,20 +3216,20 @@ fun AccountsToolCard(
                     text = stringResource(R.string.tools_accounts_title),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = stringResource(R.string.tools_accounts_desc),
                     fontSize = 12.sp,
-                    color = Slate500
+                    color = ledgerColors.textMuted
                 )
             }
 
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = null,
-                tint = Slate400,
+                tint = ledgerColors.textSubtle,
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -3194,13 +3243,14 @@ fun AccountsToolCard(
 fun WidgetCustomizationCard(
     onOpenWidgetCustomization: () -> Unit
 ) {
+    val ledgerColors = LocalLedgerColors.current
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onOpenWidgetCustomization),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
             modifier = Modifier
@@ -3211,13 +3261,13 @@ fun WidgetCustomizationCard(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .background(PrimaryTealSubtle, CircleShape),
+                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.DashboardCustomize,
                     contentDescription = null,
-                    tint = PrimaryTeal,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -3229,20 +3279,20 @@ fun WidgetCustomizationCard(
                     text = stringResource(R.string.tools_widget_customization),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = stringResource(R.string.tools_widget_customization_desc),
                     fontSize = 12.sp,
-                    color = Slate500
+                    color = ledgerColors.textMuted
                 )
             }
 
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = null,
-                tint = Slate400,
+                tint = ledgerColors.textSubtle,
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -3278,7 +3328,7 @@ private fun MoreSectionHeader(title: String) {
             Icon(
                 imageVector = sectionIcon,
                 contentDescription = null,
-                tint = PrimaryTeal,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(15.dp)
             )
         }
@@ -3286,7 +3336,7 @@ private fun MoreSectionHeader(title: String) {
             text = cleanTitle,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
-            color = Slate700
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -3299,11 +3349,12 @@ private fun FinanceBentoTile(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val ledgerColors = LocalLedgerColors.current
     Card(
         modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(
             modifier = Modifier
@@ -3314,13 +3365,13 @@ private fun FinanceBentoTile(
             Box(
                 modifier = Modifier
                     .size(36.dp)
-                    .background(PrimaryTealSubtle, CircleShape),
+                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = PrimaryTeal,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -3329,14 +3380,14 @@ private fun FinanceBentoTile(
                     text = title,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = subtitle,
                     fontSize = 11.sp,
-                    color = Slate500,
+                    color = ledgerColors.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -3352,6 +3403,7 @@ private fun UtilitiesRow(
     subtitle: String,
     onClick: () -> Unit
 ) {
+    val ledgerColors = LocalLedgerColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -3362,13 +3414,13 @@ private fun UtilitiesRow(
         Box(
             modifier = Modifier
                 .size(36.dp)
-                .background(PrimaryTealSubtle, CircleShape),
+                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = PrimaryTeal,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(19.dp)
             )
         }
@@ -3378,12 +3430,12 @@ private fun UtilitiesRow(
                 text = title,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Slate900
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = subtitle,
                 fontSize = 11.5.sp,
-                color = Slate500,
+                color = ledgerColors.textMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -3391,7 +3443,7 @@ private fun UtilitiesRow(
         Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
             contentDescription = null,
-            tint = Slate400,
+            tint = ledgerColors.textSubtle,
             modifier = Modifier.size(16.dp)
         )
     }

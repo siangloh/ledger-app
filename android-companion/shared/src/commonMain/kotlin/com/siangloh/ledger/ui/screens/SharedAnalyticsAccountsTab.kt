@@ -9,6 +9,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,6 +45,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -96,21 +99,8 @@ import com.siangloh.ledger.ui.components.SharedMonthSwitcher
 import com.siangloh.ledger.ui.components.SharedSegmentedTabs
 import com.siangloh.ledger.ui.i18n.LedgerUiStrings
 import com.siangloh.ledger.ui.i18n.SharedStrings
-import com.siangloh.ledger.ui.theme.Emerald50
 import com.siangloh.ledger.ui.theme.ExpenseRed
-import com.siangloh.ledger.ui.theme.IncomeGreen
-import com.siangloh.ledger.ui.theme.PrimaryTeal
-import com.siangloh.ledger.ui.theme.Rose50
-import com.siangloh.ledger.ui.theme.Slate100
-import com.siangloh.ledger.ui.theme.Slate200
-import com.siangloh.ledger.ui.theme.Slate400
-import com.siangloh.ledger.ui.theme.Slate50
-import com.siangloh.ledger.ui.theme.Slate500
-import com.siangloh.ledger.ui.theme.Slate600
-import com.siangloh.ledger.ui.theme.Slate700
-import com.siangloh.ledger.ui.theme.Slate900
-import com.siangloh.ledger.ui.theme.Teal50
-import com.siangloh.ledger.ui.theme.WarningAmber
+import com.siangloh.ledger.ui.theme.LocalLedgerExtraColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -160,6 +150,8 @@ fun SharedAnalyticsAccountsTab(
     val focusManager = LocalFocusManager.current
     val currentLang by LocaleStateHolder.language.collectAsState()
     val s = remember(currentLang) { SharedStrings.forLanguage(currentLang) }
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
 
     var selectedSubTab by remember { mutableIntStateOf(0) }
     var selectedMonth by remember { mutableStateOf(currentMonthString()) }
@@ -208,7 +200,7 @@ fun SharedAnalyticsAccountsTab(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Slate50)
+            .background(colorScheme.background)
             .testTag("analytics_root")
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { focusManager.clearFocus() })
@@ -278,13 +270,13 @@ fun SharedAnalyticsAccountsTab(
     if (targetAccount != null) {
         AlertDialog(
             onDismissRequest = { editingAccount = null },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
             title = {
                 Text(
                     text = s.adjustBalanceTitle,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
@@ -298,7 +290,7 @@ fun SharedAnalyticsAccountsTab(
                         text = SharedStrings.localizeAccountName(targetAccount.name, currentLang),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Slate600
+                        color = colorScheme.onSurfaceVariant
                     )
                     val isEditNegative = editBalanceText.trim().startsWith("-")
                     Row(
@@ -308,8 +300,11 @@ fun SharedAnalyticsAccountsTab(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isEditNegative) Rose50 else Slate100,
-                            border = BorderStroke(1.dp, if (isEditNegative) ExpenseRed.copy(alpha = 0.4f) else Slate200),
+                            color = if (isEditNegative) extraColors.expenseContainer else colorScheme.surfaceVariant,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isEditNegative) extraColors.expense.copy(alpha = 0.4f) else colorScheme.outline
+                            ),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
                                 .testTag("adjust_balance_sign_toggle")
@@ -326,7 +321,7 @@ fun SharedAnalyticsAccountsTab(
                                 text = "+/-",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isEditNegative) ExpenseRed else Slate700,
+                                color = if (isEditNegative) extraColors.expense else colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp)
                             )
                         }
@@ -342,9 +337,12 @@ fun SharedAnalyticsAccountsTab(
                             keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                             shape = RoundedCornerShape(12.dp),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = PrimaryTeal,
-                                unfocusedBorderColor = Slate200,
-                                focusedLabelColor = PrimaryTeal
+                                focusedBorderColor = colorScheme.primary,
+                                unfocusedBorderColor = colorScheme.outline,
+                                focusedLabelColor = colorScheme.primary,
+                                unfocusedLabelColor = colorScheme.onSurfaceVariant,
+                                focusedTextColor = colorScheme.onSurface,
+                                unfocusedTextColor = colorScheme.onSurface
                             ),
                             modifier = Modifier.weight(1f)
                         )
@@ -363,13 +361,13 @@ fun SharedAnalyticsAccountsTab(
                         Icon(
                             imageVector = Icons.Rounded.DeleteOutline,
                             contentDescription = null,
-                            tint = ExpenseRed,
+                            tint = extraColors.expense,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
                             text = s.delete,
-                            color = ExpenseRed,
+                            color = extraColors.expense,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -406,8 +404,8 @@ fun SharedAnalyticsAccountsTab(
                         }
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = PrimaryTeal,
-                        contentColor = Color.White
+                        containerColor = extraColors.heroTealContainer,
+                        contentColor = extraColors.onHeroTeal
                     ),
                     shape = RoundedCornerShape(10.dp)
                 ) {
@@ -416,7 +414,7 @@ fun SharedAnalyticsAccountsTab(
             },
             dismissButton = {
                 TextButton(onClick = { editingAccount = null }) {
-                    Text(s.cancel, color = Slate600)
+                    Text(s.cancel, color = colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -426,13 +424,13 @@ fun SharedAnalyticsAccountsTab(
     if (accToDelete != null) {
         AlertDialog(
             onDismissRequest = { pendingDeleteAccount = null },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
             title = {
                 Text(
                     text = s.delete,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
@@ -442,7 +440,7 @@ fun SharedAnalyticsAccountsTab(
                         SharedStrings.localizeAccountName(accToDelete.name, currentLang)
                     ),
                     fontSize = 14.sp,
-                    color = Slate600
+                    color = colorScheme.onSurfaceVariant
                 )
             },
             confirmButton = {
@@ -482,7 +480,7 @@ fun SharedAnalyticsAccountsTab(
             },
             dismissButton = {
                 TextButton(onClick = { pendingDeleteAccount = null }) {
-                    Text(s.cancel, color = Slate600)
+                    Text(s.cancel, color = colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -497,13 +495,13 @@ fun SharedAnalyticsAccountsTab(
         )
         AlertDialog(
             onDismissRequest = { showAddAccountDialog = false },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
             title = {
                 Text(
                     text = s.addAccountTitle,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
@@ -515,9 +513,12 @@ fun SharedAnalyticsAccountsTab(
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryTeal,
-                            unfocusedBorderColor = Slate200,
-                            focusedLabelColor = PrimaryTeal
+                            focusedBorderColor = colorScheme.primary,
+                            unfocusedBorderColor = colorScheme.outline,
+                            focusedLabelColor = colorScheme.primary,
+                            unfocusedLabelColor = colorScheme.onSurfaceVariant,
+                            focusedTextColor = colorScheme.onSurface,
+                            unfocusedTextColor = colorScheme.onSurface
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -525,7 +526,7 @@ fun SharedAnalyticsAccountsTab(
                         text = s.accountTypeLabel,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Slate600
+                        color = colorScheme.onSurfaceVariant
                     )
                     Row(
                         modifier = Modifier
@@ -537,8 +538,11 @@ fun SharedAnalyticsAccountsTab(
                             val selected = newAccountType == typeKey
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = if (selected) PrimaryTeal else Color.White,
-                                border = BorderStroke(1.dp, if (selected) PrimaryTeal else Slate200),
+                                color = if (selected) extraColors.heroTealContainer else colorScheme.surfaceVariant,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (selected) extraColors.heroTealContainer else colorScheme.outline
+                                ),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(999.dp))
                                     .clickable { newAccountType = typeKey }
@@ -547,7 +551,7 @@ fun SharedAnalyticsAccountsTab(
                                     text = label,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (selected) Color.White else Slate600,
+                                    color = if (selected) extraColors.onHeroTeal else colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
                             }
@@ -561,8 +565,11 @@ fun SharedAnalyticsAccountsTab(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isNewNegative) Rose50 else Slate100,
-                            border = BorderStroke(1.dp, if (isNewNegative) ExpenseRed.copy(alpha = 0.4f) else Slate200),
+                            color = if (isNewNegative) extraColors.expenseContainer else colorScheme.surfaceVariant,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isNewNegative) extraColors.expense.copy(alpha = 0.4f) else colorScheme.outline
+                            ),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
                                 .testTag("new_account_sign_toggle")
@@ -579,7 +586,7 @@ fun SharedAnalyticsAccountsTab(
                                 text = "+/-",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isNewNegative) ExpenseRed else Slate700,
+                                color = if (isNewNegative) extraColors.expense else colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp)
                             )
                         }
@@ -587,14 +594,17 @@ fun SharedAnalyticsAccountsTab(
                             value = newAccountBalance,
                             onValueChange = { newAccountBalance = it },
                             label = { Text(s.initialBalanceLabel) },
-                            placeholder = { Text("0.00", color = Slate400) },
+                            placeholder = { Text("0.00", color = extraColors.subtleText) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             shape = RoundedCornerShape(12.dp),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = PrimaryTeal,
-                                unfocusedBorderColor = Slate200,
-                                focusedLabelColor = PrimaryTeal
+                                focusedBorderColor = colorScheme.primary,
+                                unfocusedBorderColor = colorScheme.outline,
+                                focusedLabelColor = colorScheme.primary,
+                                unfocusedLabelColor = colorScheme.onSurfaceVariant,
+                                focusedTextColor = colorScheme.onSurface,
+                                unfocusedTextColor = colorScheme.onSurface
                             ),
                             modifier = Modifier.weight(1f)
                         )
@@ -638,8 +648,8 @@ fun SharedAnalyticsAccountsTab(
                         }
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = PrimaryTeal,
-                        contentColor = Color.White
+                        containerColor = extraColors.heroTealContainer,
+                        contentColor = extraColors.onHeroTeal
                     ),
                     shape = RoundedCornerShape(10.dp)
                 ) {
@@ -648,7 +658,7 @@ fun SharedAnalyticsAccountsTab(
             },
             dismissButton = {
                 TextButton(onClick = { showAddAccountDialog = false }) {
-                    Text(s.cancel, color = Slate600)
+                    Text(s.cancel, color = colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -660,13 +670,13 @@ fun SharedAnalyticsAccountsTab(
         val existingLimit = categoryBudgets[budgetCat] ?: 0.0
         AlertDialog(
             onDismissRequest = { editingBudgetCategory = null },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
             title = {
                 Text(
                     text = SharedStrings.format1(s.categoryBudgetTitleFmt, displayCat),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
@@ -679,9 +689,12 @@ fun SharedAnalyticsAccountsTab(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryTeal,
-                            unfocusedBorderColor = Slate200,
-                            focusedLabelColor = PrimaryTeal
+                            focusedBorderColor = colorScheme.primary,
+                            unfocusedBorderColor = colorScheme.outline,
+                            focusedLabelColor = colorScheme.primary,
+                            unfocusedLabelColor = colorScheme.onSurfaceVariant,
+                            focusedTextColor = colorScheme.onSurface,
+                            unfocusedTextColor = colorScheme.onSurface
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -697,7 +710,7 @@ fun SharedAnalyticsAccountsTab(
                         ) {
                             Text(
                                 text = s.clearBudget,
-                                color = ExpenseRed,
+                                color = extraColors.expense,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -720,8 +733,8 @@ fun SharedAnalyticsAccountsTab(
                         showPlatformToast(s.budgetUpdated)
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = PrimaryTeal,
-                        contentColor = Color.White
+                        containerColor = extraColors.heroTealContainer,
+                        contentColor = extraColors.onHeroTeal
                     ),
                     shape = RoundedCornerShape(10.dp)
                 ) {
@@ -730,14 +743,12 @@ fun SharedAnalyticsAccountsTab(
             },
             dismissButton = {
                 TextButton(onClick = { editingBudgetCategory = null }) {
-                    Text(s.cancel, color = Slate600)
+                    Text(s.cancel, color = colorScheme.onSurfaceVariant)
                 }
             }
         )
     }
 }
-
-private val CategoryBudgetAmber = Color(0xFFF59E0B)
 
 @Composable
 private fun CashflowSection(
@@ -752,6 +763,9 @@ private fun CashflowSection(
     lang: String,
     s: LedgerUiStrings
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
+
     SharedMonthSwitcher(
         yearMonth = selectedMonth,
         slideDir = slideDir,
@@ -768,8 +782,8 @@ private fun CashflowSection(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+        border = BorderStroke(1.dp, colorScheme.outline),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
@@ -783,18 +797,18 @@ private fun CashflowSection(
                     text = s.netBalance,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Slate500
+                    color = extraColors.subtleText
                 )
                 Text(
                     text = "RM ${formatMoney(netBalance)}",
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (netBalance >= 0.0) Slate900 else ExpenseRed,
+                    color = if (netBalance >= 0.0) colorScheme.onSurface else extraColors.expense,
                     style = TextStyle(fontFeatureSettings = "tnum")
                 )
             }
 
-            HorizontalDivider(color = Slate100)
+            HorizontalDivider(color = colorScheme.outlineVariant)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -803,22 +817,22 @@ private fun CashflowSection(
                 CashflowMetricTile(
                     label = s.income,
                     amount = income,
-                    color = IncomeGreen,
-                    bg = Emerald50,
+                    color = extraColors.income,
+                    bg = extraColors.incomeContainer,
                     modifier = Modifier.weight(1f)
                 )
                 CashflowMetricTile(
                     label = s.expense,
                     amount = expense,
-                    color = ExpenseRed,
-                    bg = Rose50,
+                    color = extraColors.expense,
+                    bg = extraColors.expenseContainer,
                     modifier = Modifier.weight(1f)
                 )
                 CashflowMetricTile(
                     label = s.savings,
                     amount = savings,
-                    color = PrimaryTeal,
-                    bg = Teal50,
+                    color = colorScheme.primary,
+                    bg = colorScheme.primaryContainer,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -853,8 +867,8 @@ private fun CashflowSection(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+        border = BorderStroke(1.dp, colorScheme.outline),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
@@ -872,13 +886,13 @@ private fun CashflowSection(
                     text = s.expenseBreakdown,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
                 if (slices.isNotEmpty()) {
                     Text(
                         text = s.tapToSetBudget,
                         fontSize = 11.sp,
-                        color = Slate400
+                        color = extraColors.subtleText
                     )
                 }
             }
@@ -894,13 +908,13 @@ private fun CashflowSection(
                     Icon(
                         imageVector = Icons.Rounded.PieChart,
                         contentDescription = null,
-                        tint = Slate400,
+                        tint = extraColors.subtleText,
                         modifier = Modifier.size(36.dp)
                     )
                     Text(
                         text = s.noExpensesThisMonth,
                         fontSize = 13.sp,
-                        color = Slate500
+                        color = extraColors.subtleText
                     )
                 }
             } else {
@@ -939,19 +953,19 @@ private fun CashflowSection(
                             text = s.totalExpense,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Slate500
+                            color = extraColors.subtleText
                         )
                         Text(
                             text = "RM ${formatMoney(totalExpense)}",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate900,
+                            color = colorScheme.onSurface,
                             style = TextStyle(fontFeatureSettings = "tnum")
                         )
                     }
                 }
 
-                HorizontalDivider(color = Slate100)
+                HorizontalDivider(color = colorScheme.outlineVariant)
 
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     slices.forEach { slice ->
@@ -963,9 +977,9 @@ private fun CashflowSection(
                             null
                         }
                         val barColor = when (catBudgetProgress?.level) {
-                            BudgetLevel.EXCEEDED -> ExpenseRed
-                            BudgetLevel.WARNING -> CategoryBudgetAmber
-                            BudgetLevel.OK -> PrimaryTeal
+                            BudgetLevel.EXCEEDED -> extraColors.expense
+                            BudgetLevel.WARNING -> extraColors.warning
+                            BudgetLevel.OK -> colorScheme.primary
                             null -> slice.color
                         }
                         val barRatio = if (catBudgetProgress != null) {
@@ -993,10 +1007,11 @@ private fun CashflowSection(
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Row(
+                                        modifier = Modifier.weight(1f),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
@@ -1010,14 +1025,16 @@ private fun CashflowSection(
                                             text = SharedStrings.localizeCategory(slice.category, lang),
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = Slate900,
+                                            color = colorScheme.onSurface,
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
                                         )
                                         Text(
                                             text = "$pct%",
                                             fontSize = 12.sp,
-                                            color = Slate500,
+                                            color = extraColors.subtleText,
+                                            maxLines = 1,
                                             style = TextStyle(fontFeatureSettings = "tnum")
                                         )
                                     }
@@ -1029,7 +1046,12 @@ private fun CashflowSection(
                                         },
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (catBudgetProgress?.level == BudgetLevel.EXCEEDED) ExpenseRed else Slate900,
+                                        color = if (catBudgetProgress?.level == BudgetLevel.EXCEEDED) {
+                                            extraColors.expense
+                                        } else {
+                                            colorScheme.onSurface
+                                        },
+                                        maxLines = 1,
                                         style = TextStyle(fontFeatureSettings = "tnum")
                                     )
                                 }
@@ -1038,7 +1060,7 @@ private fun CashflowSection(
                                         .fillMaxWidth()
                                         .height(6.dp)
                                         .clip(RoundedCornerShape(4.dp))
-                                        .background(Slate100)
+                                        .background(colorScheme.surfaceVariant)
                                 ) {
                                     Box(
                                         modifier = Modifier
@@ -1065,6 +1087,7 @@ private fun CashflowMetricTile(
     bg: Color,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
@@ -1076,7 +1099,9 @@ private fun CashflowMetricTile(
             text = label,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
-            color = Slate600
+            color = colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         Text(
             text = "RM ${formatMoney(amount)}",
@@ -1100,17 +1125,20 @@ private fun AccountsSection(
     lang: String,
     s: LedgerUiStrings
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
+
     val netWorth = summary?.netWorth ?: 0.0
     val assets = summary?.totalAssets ?: 0.0
     val liabilities = summary?.totalLiabilities ?: 0.0
     val items = summary?.items ?: emptyList()
 
-    // Crisp White Net Worth Hero Card
+    // Net Worth Hero Card
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+        border = BorderStroke(1.dp, colorScheme.outline),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
@@ -1128,7 +1156,7 @@ private fun AccountsSection(
                     text = s.netWorth,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Slate500
+                    color = extraColors.subtleText
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1136,8 +1164,8 @@ private fun AccountsSection(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = Teal50,
-                        border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.25f)),
+                        color = colorScheme.primaryContainer,
+                        border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.25f)),
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
                             .clickable(onClick = onTapAddAccount)
@@ -1151,14 +1179,14 @@ private fun AccountsSection(
                             Icon(
                                 imageVector = Icons.Rounded.Add,
                                 contentDescription = null,
-                                tint = PrimaryTeal,
+                                tint = colorScheme.primary,
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
                                 text = s.addAccountBtn,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = PrimaryTeal
+                                color = colorScheme.primary
                             )
                         }
                     }
@@ -1171,7 +1199,7 @@ private fun AccountsSection(
                         Icon(
                             imageVector = if (hideBalances) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                             contentDescription = null,
-                            tint = Slate500,
+                            tint = extraColors.subtleText,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -1182,11 +1210,11 @@ private fun AccountsSection(
                 text = if (hideBalances) "RM ••••••" else "RM ${formatMoney(netWorth)}",
                 fontSize = 30.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (!hideBalances && netWorth < 0.0) ExpenseRed else Slate900,
+                color = if (!hideBalances && netWorth < 0.0) extraColors.expense else colorScheme.onSurface,
                 style = TextStyle(fontFeatureSettings = "tnum")
             )
 
-            HorizontalDivider(color = Slate100)
+            HorizontalDivider(color = colorScheme.outlineVariant)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1197,13 +1225,13 @@ private fun AccountsSection(
                         text = s.totalAssets,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Slate500
+                        color = extraColors.subtleText
                     )
                     Text(
                         text = if (hideBalances) "RM ••••" else "RM ${formatMoney(assets)}",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = IncomeGreen,
+                        color = extraColors.income,
                         style = TextStyle(fontFeatureSettings = "tnum")
                     )
                 }
@@ -1212,13 +1240,13 @@ private fun AccountsSection(
                         text = s.totalLiabilities,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Slate500
+                        color = extraColors.subtleText
                     )
                     Text(
                         text = if (hideBalances) "RM ••••" else "RM ${formatMoney(liabilities)}",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (liabilities > 0.0) ExpenseRed else Slate700,
+                        color = if (liabilities > 0.0) extraColors.expense else colorScheme.onSurfaceVariant,
                         style = TextStyle(fontFeatureSettings = "tnum")
                     )
                 }
@@ -1251,14 +1279,14 @@ private fun AccountsSection(
                     Icon(
                         imageVector = group.icon,
                         contentDescription = null,
-                        tint = PrimaryTeal,
+                        tint = colorScheme.primary,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
                         text = groupLabel,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate700
+                        color = colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -1277,6 +1305,7 @@ private fun AccountsSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AccountItemCard(
     item: SharedAccountItem,
@@ -1286,6 +1315,8 @@ private fun AccountItemCard(
     s: LedgerUiStrings,
     onClick: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
     val acc = item.account
     Card(
         modifier = Modifier
@@ -1293,8 +1324,8 @@ private fun AccountItemCard(
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+        border = BorderStroke(1.dp, colorScheme.outline),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
@@ -1317,14 +1348,14 @@ private fun AccountItemCard(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(Teal50),
+                            .background(colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
                         if (!SharedBrandLogoOrNull(accountName = acc.name, size = 38.dp)) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
-                                tint = PrimaryTeal,
+                                tint = colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -1334,7 +1365,7 @@ private fun AccountItemCard(
                             text = SharedStrings.localizeAccountName(acc.name, lang),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate900,
+                            color = colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1345,13 +1376,13 @@ private fun AccountItemCard(
                             Icon(
                                 imageVector = Icons.Rounded.Edit,
                                 contentDescription = null,
-                                tint = Slate400,
+                                tint = extraColors.subtleText,
                                 modifier = Modifier.size(11.dp)
                             )
                             Text(
                                 text = s.tapToAdjust,
                                 fontSize = 11.sp,
-                                color = Slate400
+                                color = extraColors.subtleText
                             )
                         }
                     }
@@ -1361,18 +1392,19 @@ private fun AccountItemCard(
                     text = if (hideBalances) "RM ••••" else "RM ${formatMoney(acc.balance)}",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (!hideBalances && acc.balance < 0.0) ExpenseRed else Slate900,
+                    color = if (!hideBalances && acc.balance < 0.0) extraColors.expense else colorScheme.onSurface,
                     style = TextStyle(fontFeatureSettings = "tnum")
                 )
             }
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Emerald50
+                    color = extraColors.incomeContainer
                 ) {
                     Text(
                         text = if (hideBalances) {
@@ -1382,14 +1414,14 @@ private fun AccountItemCard(
                         },
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = IncomeGreen,
+                        color = extraColors.income,
                         style = TextStyle(fontFeatureSettings = "tnum"),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Rose50
+                    color = extraColors.expenseContainer
                 ) {
                     Text(
                         text = if (hideBalances) {
@@ -1399,7 +1431,7 @@ private fun AccountItemCard(
                         },
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = ExpenseRed,
+                        color = extraColors.expense,
                         style = TextStyle(fontFeatureSettings = "tnum"),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
@@ -1407,7 +1439,7 @@ private fun AccountItemCard(
                 if (acc.type == "credit_card" && acc.creditLimit > 0.0) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = Slate100
+                        color = extraColors.pillSurface
                     ) {
                         Text(
                             text = if (hideBalances) {
@@ -1417,7 +1449,7 @@ private fun AccountItemCard(
                             },
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
-                            color = WarningAmber,
+                            color = extraColors.warning,
                             style = TextStyle(fontFeatureSettings = "tnum"),
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )

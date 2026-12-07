@@ -61,6 +61,8 @@ fun SplitBillTabContent(
     onRecordTotalPaid: (amount: Double, note: String) -> Unit
 ) {
     val context = LocalContext.current
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
     val defaultMe = stringResource(R.string.split_me_default)
 
     LaunchedEffect(defaultMe) {
@@ -132,7 +134,10 @@ fun SplitBillTabContent(
         ) {
             Button(
                 onClick = { launchCameraCapture() },
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ledgerColors.brandSolid,
+                    contentColor = Color.White
+                ),
                 shape = RoundedCornerShape(14.dp),
                 elevation = ButtonDefaults.buttonElevation(defaultElevation = 1.5.dp),
                 modifier = Modifier.weight(1f).height(50.dp)
@@ -145,10 +150,10 @@ fun SplitBillTabContent(
             OutlinedButton(
                 onClick = { galleryLauncher.launch("image/*") },
                 shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.2.dp, PrimaryTeal.copy(alpha = 0.6f)),
+                border = BorderStroke(1.2.dp, colorScheme.primary.copy(alpha = 0.6f)),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = Teal50,
-                    contentColor = PrimaryTeal
+                    containerColor = colorScheme.primaryContainer,
+                    contentColor = colorScheme.primary
                 ),
                 modifier = Modifier.weight(1f).height(50.dp)
             ) {
@@ -162,9 +167,9 @@ fun SplitBillTabContent(
         if (receiptJobs.isEmpty()) {
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = Color.White,
+                color = colorScheme.surface,
                 shadowElevation = 0.5.dp,
-                border = BorderStroke(1.dp, Slate200),
+                border = BorderStroke(1.dp, colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -176,15 +181,15 @@ fun SplitBillTabContent(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = Teal50,
-                        border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.2f)),
+                        color = colorScheme.primaryContainer,
+                        border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.25f)),
                         modifier = Modifier.size(52.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ReceiptLong,
                                 contentDescription = null,
-                                tint = PrimaryTeal,
+                                tint = colorScheme.primary,
                                 modifier = Modifier.size(26.dp)
                             )
                         }
@@ -193,13 +198,13 @@ fun SplitBillTabContent(
                         text = stringResource(R.string.split_empty_title),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate900,
+                        color = colorScheme.onSurface,
                         textAlign = TextAlign.Center
                     )
                     Text(
                         text = stringResource(R.string.split_empty_hint),
                         fontSize = 12.5.sp,
-                        color = Slate500,
+                        color = ledgerColors.textMuted,
                         lineHeight = 18.sp,
                         textAlign = TextAlign.Center
                     )
@@ -216,11 +221,11 @@ fun SplitBillTabContent(
                         text = stringResource(R.string.split_queue_header_fmt, receiptJobs.size),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate800
+                        color = colorScheme.onSurface
                     )
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Slate100,
+                        color = colorScheme.surfaceVariant,
                         modifier = Modifier
                             .clip(RoundedCornerShape(16.dp))
                             .clickable { SplitBillDraftHolder.clearReceipts() }
@@ -232,7 +237,7 @@ fun SplitBillTabContent(
                             Icon(
                                 imageVector = Icons.Default.DeleteSweep,
                                 contentDescription = null,
-                                tint = Slate500,
+                                tint = ledgerColors.textMuted,
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(Modifier.width(4.dp))
@@ -240,7 +245,7 @@ fun SplitBillTabContent(
                                 text = stringResource(R.string.split_clear_all),
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Slate600
+                                color = colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -272,9 +277,9 @@ fun SplitBillTabContent(
         // 3. Members Management Card (saved automatically for future bills)
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = Color.White,
+            color = colorScheme.surface,
             shadowElevation = 0.5.dp,
-            border = BorderStroke(1.dp, Slate200),
+            border = BorderStroke(1.dp, colorScheme.outline),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -290,25 +295,25 @@ fun SplitBillTabContent(
                         Icon(
                             imageVector = Icons.Default.Group,
                             contentDescription = null,
-                            tint = PrimaryTeal,
+                            tint = colorScheme.primary,
                             modifier = Modifier.size(17.dp)
                         )
                         Text(
                             text = stringResource(R.string.split_members_title),
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate900
+                            color = colorScheme.onSurface
                         )
                     }
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = Teal50
+                        color = colorScheme.primaryContainer
                     ) {
                         Text(
                             text = "${members.size}",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = PrimaryTeal,
+                            color = colorScheme.primary,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
@@ -323,8 +328,8 @@ fun SplitBillTabContent(
                         val initial = m.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
                         Surface(
                             shape = RoundedCornerShape(20.dp),
-                            color = if (isMe) PrimaryTeal else Teal50,
-                            border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = if (isMe) 1f else 0.35f))
+                            color = if (isMe) ledgerColors.brandSolid else colorScheme.primaryContainer,
+                            border = BorderStroke(1.dp, if (isMe) ledgerColors.brandSolid else colorScheme.primary.copy(alpha = 0.35f))
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -332,7 +337,7 @@ fun SplitBillTabContent(
                             ) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = if (isMe) Color.White.copy(alpha = 0.22f) else PrimaryTeal,
+                                    color = if (isMe) Color.White.copy(alpha = 0.22f) else ledgerColors.brandSolid,
                                     modifier = Modifier.size(22.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -349,14 +354,14 @@ fun SplitBillTabContent(
                                     text = m,
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (isMe) Color.White else PrimaryTeal
+                                    color = if (isMe) Color.White else colorScheme.primary
                                 )
                                 if (!isMe) {
                                     Spacer(Modifier.width(5.dp))
                                     Icon(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = null,
-                                        tint = PrimaryTeal.copy(alpha = 0.8f),
+                                        tint = colorScheme.primary.copy(alpha = 0.8f),
                                         modifier = Modifier
                                             .size(14.dp)
                                             .clip(CircleShape)
@@ -378,12 +383,12 @@ fun SplitBillTabContent(
                     OutlinedTextField(
                         value = newMemberText,
                         onValueChange = { newMemberText = it },
-                        placeholder = { Text(stringResource(R.string.split_add_member_hint), fontSize = 12.5.sp, color = Slate400) },
+                        placeholder = { Text(stringResource(R.string.split_add_member_hint), fontSize = 12.5.sp) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f),
-                        textStyle = LocalTextStyle.current.copy(fontSize = 13.5.sp, color = Slate900),
-                        colors = ledgerInputColors(containerColor = Slate50)
+                        textStyle = LocalTextStyle.current.copy(fontSize = 13.5.sp),
+                        colors = ledgerInputColors(containerColor = colorScheme.surfaceContainerLow)
                     )
                     Button(
                         onClick = {
@@ -392,7 +397,10 @@ fun SplitBillTabContent(
                                 newMemberText = ""
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ledgerColors.brandSolid,
+                            contentColor = Color.White
+                        ),
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 14.dp),
                         modifier = Modifier.height(50.dp)
@@ -407,9 +415,9 @@ fun SplitBillTabContent(
         if (receiptJobs.any { !it.isAnalyzing && it.items.isNotEmpty() }) {
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = Color.White,
+                color = colorScheme.surface,
                 shadowElevation = 1.dp,
-                border = BorderStroke(1.dp, Slate200),
+                border = BorderStroke(1.dp, colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -417,7 +425,7 @@ fun SplitBillTabContent(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Teal50)
+                            .background(colorScheme.primaryContainer)
                             .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
                         Row(
@@ -430,18 +438,18 @@ fun SplitBillTabContent(
                                     text = stringResource(R.string.split_settlement_title),
                                     fontSize = 14.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = Slate900
+                                    color = colorScheme.onSurface
                                 )
                                 if (members.size > 1 && myShare > 0.0) {
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = Color.White,
-                                        border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.25f))
+                                        color = colorScheme.surface,
+                                        border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.25f))
                                     ) {
                                         Text(
                                             text = stringResource(R.string.split_my_share_fmt, myShare),
                                             fontSize = 11.sp,
-                                            color = PrimaryTeal,
+                                            color = colorScheme.primary,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                         )
@@ -452,13 +460,13 @@ fun SplitBillTabContent(
                                 text = "RM ${String.format(Locale.US, "%.2f", grandTotalAll)}",
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = PrimaryTeal,
+                                color = colorScheme.primary,
                                 style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                             )
                         }
                     }
 
-                    HorizontalDivider(color = PrimaryTeal.copy(alpha = 0.12f), thickness = 1.dp)
+                    HorizontalDivider(color = colorScheme.primary.copy(alpha = 0.16f), thickness = 1.dp)
 
                     // Per-member breakdown rows
                     Column(
@@ -480,7 +488,7 @@ fun SplitBillTabContent(
                                 ) {
                                     Surface(
                                         shape = CircleShape,
-                                        color = if (isMe) PrimaryTeal else Slate200,
+                                        color = if (isMe) ledgerColors.brandSolid else colorScheme.surfaceVariant,
                                         modifier = Modifier.size(26.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -488,14 +496,14 @@ fun SplitBillTabContent(
                                                 text = initial,
                                                 fontSize = 11.5.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (isMe) Color.White else Slate700
+                                                color = if (isMe) Color.White else colorScheme.onSurfaceVariant
                                             )
                                         }
                                     }
                                     Text(
                                         text = member,
                                         fontSize = 13.5.sp,
-                                        color = if (isMe) Slate900 else Slate700,
+                                        color = if (isMe) colorScheme.onSurface else colorScheme.onSurfaceVariant,
                                         fontWeight = if (isMe) FontWeight.Bold else FontWeight.Medium
                                     )
                                 }
@@ -503,12 +511,12 @@ fun SplitBillTabContent(
                                     text = "RM ${String.format(Locale.US, "%.2f", total)}",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isMe) PrimaryTeal else Slate900,
+                                    color = if (isMe) colorScheme.primary else colorScheme.onSurface,
                                     style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                                 )
                             }
                             if (idx < entries.lastIndex) {
-                                HorizontalDivider(color = Slate100, thickness = 1.dp)
+                                HorizontalDivider(color = colorScheme.outlineVariant, thickness = 1.dp)
                             }
                         }
 
@@ -529,8 +537,8 @@ fun SplitBillTabContent(
                                     Toast.makeText(context, context.getString(R.string.split_copied_toast), Toast.LENGTH_SHORT).show()
                                 },
                                 shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.2.dp, PrimaryTeal),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryTeal),
+                                border = BorderStroke(1.2.dp, colorScheme.primary),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colorScheme.primary),
                                 contentPadding = PaddingValues(horizontal = 10.dp),
                                 modifier = Modifier.weight(1f).height(46.dp)
                             ) {
@@ -553,7 +561,10 @@ fun SplitBillTabContent(
                                         onRecordTotalPaid(grandTotalAll, merchantSummary)
                                     }
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ledgerColors.brandSolid,
+                                    contentColor = Color.White
+                                ),
                                 shape = RoundedCornerShape(12.dp),
                                 contentPadding = PaddingValues(horizontal = 10.dp),
                                 modifier = Modifier.weight(1f).height(46.dp)
@@ -661,16 +672,16 @@ fun SplitBillTabContent(
         AlertDialog(
             onDismissRequest = { showRecordChoiceDialog = false },
             shape = RoundedCornerShape(20.dp),
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
             title = {
-                Text(stringResource(R.string.split_record_choice_title), fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold, color = Slate900)
+                Text(stringResource(R.string.split_record_choice_title), fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold, color = colorScheme.onSurface)
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = Teal50,
-                        border = BorderStroke(1.2.dp, PrimaryTeal.copy(alpha = 0.45f)),
+                        color = colorScheme.primaryContainer,
+                        border = BorderStroke(1.2.dp, colorScheme.primary.copy(alpha = 0.45f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
@@ -680,15 +691,15 @@ fun SplitBillTabContent(
                             }
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(stringResource(R.string.split_record_my_share_fmt, myShare), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = PrimaryTeal)
-                            Text(stringResource(R.string.split_record_my_share_desc), fontSize = 12.sp, color = Slate600, lineHeight = 17.sp)
+                            Text(stringResource(R.string.split_record_my_share_fmt, myShare), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = colorScheme.primary)
+                            Text(stringResource(R.string.split_record_my_share_desc), fontSize = 12.sp, color = colorScheme.onSurfaceVariant, lineHeight = 17.sp)
                         }
                     }
 
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = Slate50,
-                        border = BorderStroke(1.dp, Slate200),
+                        color = colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, colorScheme.outline),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
@@ -698,15 +709,15 @@ fun SplitBillTabContent(
                             }
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(stringResource(R.string.split_record_advance_fmt, grandTotalAll), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Slate900)
-                            Text(stringResource(R.string.split_record_advance_desc), fontSize = 12.sp, color = Slate600, lineHeight = 17.sp)
+                            Text(stringResource(R.string.split_record_advance_fmt, grandTotalAll), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface)
+                            Text(stringResource(R.string.split_record_advance_desc), fontSize = 12.sp, color = colorScheme.onSurfaceVariant, lineHeight = 17.sp)
                         }
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showRecordChoiceDialog = false }) {
-                    Text(stringResource(R.string.common_cancel), color = Slate600, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.common_cancel), color = colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -720,13 +731,15 @@ private fun ReceiptThumbnailCard(
     onSelectOrRetry: () -> Unit,
     onRemove: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
+        color = colorScheme.surface,
         shadowElevation = if (isSelected) 3.dp else 1.dp,
         border = BorderStroke(
             width = if (isSelected) 2.dp else 1.dp,
-            color = if (isSelected) PrimaryTeal else Slate200
+            color = if (isSelected) colorScheme.primary else colorScheme.outline
         ),
         modifier = Modifier
             .width(164.dp)
@@ -740,7 +753,7 @@ private fun ReceiptThumbnailCard(
                         .fillMaxWidth()
                         .height(86.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Slate100),
+                        .background(colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
                     if (job.thumbnail != null) {
@@ -754,7 +767,7 @@ private fun ReceiptThumbnailCard(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ReceiptLong,
                             contentDescription = null,
-                            tint = Slate300,
+                            tint = ledgerColors.textSubtle,
                             modifier = Modifier.size(28.dp)
                         )
                     }
@@ -777,7 +790,7 @@ private fun ReceiptThumbnailCard(
                         text = if (job.isAnalyzing) stringResource(R.string.split_analyzing) else job.merchant,
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate900,
+                        color = colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -785,7 +798,7 @@ private fun ReceiptThumbnailCard(
                         Text(
                             text = stringResource(R.string.split_items_count_fmt, job.items.size),
                             fontSize = 10.5.sp,
-                            color = Slate500,
+                            color = ledgerColors.textMuted,
                             maxLines = 1
                         )
                     }
@@ -793,14 +806,14 @@ private fun ReceiptThumbnailCard(
 
                 if (!job.isAnalyzing) {
                     val badgeBg = when {
-                        job.errorMsg != null -> Rose50
-                        job.isTallied -> Emerald50
-                        else -> Amber50
+                        job.errorMsg != null -> ledgerColors.expenseBg
+                        job.isTallied -> ledgerColors.incomeBg
+                        else -> ledgerColors.warningBg
                     }
                     val badgeFg = when {
-                        job.errorMsg != null -> ExpenseRed
-                        job.isTallied -> Emerald700
-                        else -> Amber700
+                        job.errorMsg != null -> ledgerColors.expense
+                        job.isTallied -> ledgerColors.income
+                        else -> ledgerColors.warning
                     }
                     val badgeText = when {
                         job.errorMsg != null -> "Error · Retry"
@@ -867,13 +880,16 @@ private fun ReceiptDetailDialog(
     onUpdateAssignees: (String, Set<String>) -> Unit,
     onRequestAddItem: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
             shape = RoundedCornerShape(22.dp),
-            color = Color.White,
+            color = colorScheme.surface,
+            border = BorderStroke(1.dp, colorScheme.outlineVariant),
             shadowElevation = 8.dp,
             modifier = Modifier
                 .fillMaxWidth(0.94f)
@@ -893,13 +909,13 @@ private fun ReceiptDetailDialog(
                             text = job.merchant,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Slate900,
+                            color = colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = if (job.isTallied) Emerald50 else Amber50
+                            color = if (job.isTallied) ledgerColors.incomeBg else ledgerColors.warningBg
                         ) {
                             Text(
                                 text = if (job.isTallied) {
@@ -909,7 +925,7 @@ private fun ReceiptDetailDialog(
                                 },
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (job.isTallied) Emerald700 else Amber700,
+                                color = if (job.isTallied) ledgerColors.income else ledgerColors.warning,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
@@ -919,18 +935,18 @@ private fun ReceiptDetailDialog(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(Slate100)
+                            .background(colorScheme.surfaceVariant)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = null,
-                            tint = Slate600,
+                            tint = colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
                     }
                 }
 
-                HorizontalDivider(color = Slate100, thickness = 1.dp)
+                HorizontalDivider(color = colorScheme.outlineVariant, thickness = 1.dp)
 
                 // Scrollable body
                 Column(
@@ -947,7 +963,7 @@ private fun ReceiptDetailDialog(
                                 .fillMaxWidth()
                                 .heightIn(max = 156.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .border(1.dp, Slate200, RoundedCornerShape(12.dp))
+                                .border(1.dp, colorScheme.outline, RoundedCornerShape(12.dp))
                                 .clickable { onZoomImage(bmp) }
                         ) {
                             Image(
@@ -978,8 +994,8 @@ private fun ReceiptDetailDialog(
                     val adjPart = if (job.adjustment != 0.0) stringResource(R.string.split_adj_summary_fmt, job.adjustment) else ""
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Teal50,
-                        border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.3f)),
+                        color = colorScheme.primaryContainer,
+                        border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.3f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
@@ -993,17 +1009,17 @@ private fun ReceiptDetailDialog(
                             Text(
                                 text = taxPart + adjPart,
                                 fontSize = 12.sp,
-                                color = Slate800,
+                                color = colorScheme.onSurface,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f)
                             )
                             Surface(
                                 shape = CircleShape,
-                                color = Color.White,
+                                color = colorScheme.surface,
                                 modifier = Modifier.size(26.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Edit, contentDescription = null, tint = PrimaryTeal, modifier = Modifier.size(14.dp))
+                                    Icon(Icons.Default.Edit, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(14.dp))
                                 }
                             }
                         }
@@ -1014,8 +1030,8 @@ private fun ReceiptDetailDialog(
                         val multiQty = SplitBillLogic.extractQuantityPrefix(item.name)?.first
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = Slate50,
-                            border = BorderStroke(1.dp, Slate200),
+                            color = colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, colorScheme.outline),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1028,7 +1044,7 @@ private fun ReceiptDetailDialog(
                                         text = item.name,
                                         fontSize = 13.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Slate900,
+                                        color = colorScheme.onSurface,
                                         modifier = Modifier.weight(1f)
                                     )
                                     Spacer(Modifier.width(8.dp))
@@ -1036,7 +1052,7 @@ private fun ReceiptDetailDialog(
                                         text = "RM ${String.format(Locale.US, "%.2f", item.price)}",
                                         fontSize = 13.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = PrimaryTeal,
+                                        color = colorScheme.primary,
                                         style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                                     )
                                 }
@@ -1084,8 +1100,8 @@ private fun ReceiptDetailDialog(
                                         if (multiQty != null) {
                                             Surface(
                                                 shape = RoundedCornerShape(8.dp),
-                                                color = Teal50,
-                                                border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.45f)),
+                                                color = colorScheme.primaryContainer,
+                                                border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.45f)),
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(8.dp))
                                                     .clickable { onSplitQuantityItem(item.id) }
@@ -1094,35 +1110,35 @@ private fun ReceiptDetailDialog(
                                                     text = stringResource(R.string.split_qty_btn, multiQty),
                                                     fontSize = 10.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = PrimaryTeal,
+                                                    color = colorScheme.primary,
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
                                                 )
                                             }
                                         }
                                         Surface(
                                             shape = CircleShape,
-                                            color = Color.White,
-                                            border = BorderStroke(1.dp, Slate200),
+                                            color = colorScheme.surface,
+                                            border = BorderStroke(1.dp, colorScheme.outline),
                                             modifier = Modifier
                                                 .size(28.dp)
                                                 .clip(CircleShape)
                                                 .clickable { onEditItem(item) }
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
-                                                Icon(Icons.Default.Edit, contentDescription = null, tint = PrimaryTeal, modifier = Modifier.size(14.dp))
+                                                Icon(Icons.Default.Edit, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(14.dp))
                                             }
                                         }
                                         Surface(
                                             shape = CircleShape,
-                                            color = Color.White,
-                                            border = BorderStroke(1.dp, Slate200),
+                                            color = colorScheme.surface,
+                                            border = BorderStroke(1.dp, colorScheme.outline),
                                             modifier = Modifier
                                                 .size(28.dp)
                                                 .clip(CircleShape)
                                                 .clickable { onDeleteItem(item.id) }
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
-                                                Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = Slate400, modifier = Modifier.size(15.dp))
+                                                Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = ledgerColors.textMuted, modifier = Modifier.size(15.dp))
                                             }
                                         }
                                     }
@@ -1144,25 +1160,25 @@ private fun ReceiptDetailDialog(
                                 text = stringResource(R.string.split_raw_lines_toggle),
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Slate500
+                                color = ledgerColors.textMuted
                             )
                             Icon(
                                 imageVector = if (showRawLines) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                 contentDescription = null,
-                                tint = Slate500,
+                                tint = ledgerColors.textMuted,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
                         if (showRawLines) {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = Slate100,
+                                color = colorScheme.surfaceVariant,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = job.rawLines.joinToString("\n"),
                                     fontSize = 11.sp,
-                                    color = Slate700,
+                                    color = colorScheme.onSurfaceVariant,
                                     lineHeight = 16.sp,
                                     modifier = Modifier.padding(10.dp)
                                 )
@@ -1171,7 +1187,7 @@ private fun ReceiptDetailDialog(
                     }
                 }
 
-                HorizontalDivider(color = Slate100, thickness = 1.dp)
+                HorizontalDivider(color = colorScheme.outlineVariant, thickness = 1.dp)
 
                 // Sticky Footer
                 Row(
@@ -1185,18 +1201,21 @@ private fun ReceiptDetailDialog(
                         onClick = onRequestAddItem,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null, tint = PrimaryTeal, modifier = Modifier.size(17.dp))
+                        Icon(Icons.Default.Add, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(
                             text = stringResource(R.string.split_add_item_btn),
-                            color = PrimaryTeal,
+                            color = colorScheme.primary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
                     Button(
                         onClick = onDismiss,
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ledgerColors.brandSolid,
+                            contentColor = Color.White
+                        ),
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp)
                     ) {
@@ -1219,10 +1238,12 @@ private fun AssigneePill(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = if (selected) PrimaryTeal else Color.White,
-        border = BorderStroke(1.dp, if (selected) PrimaryTeal else Slate200),
+        color = if (selected) ledgerColors.brandSolid else colorScheme.surface,
+        border = BorderStroke(1.dp, if (selected) ledgerColors.brandSolid else colorScheme.outline),
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
@@ -1231,7 +1252,7 @@ private fun AssigneePill(
             text = label,
             fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) Color.White else Slate700,
+            color = if (selected) Color.White else colorScheme.onSurfaceVariant,
             maxLines = 1,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
         )
@@ -1303,6 +1324,7 @@ private fun EditChargesDialog(
     onDismiss: () -> Unit,
     onConfirm: (serviceCharge: Double, sst: Double, adjustment: Double) -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     var svcText by remember(job.id) { mutableStateOf(String.format(Locale.US, "%.2f", job.serviceCharge)) }
     var sstText by remember(job.id) { mutableStateOf(String.format(Locale.US, "%.2f", job.sst)) }
     var adjText by remember(job.id) { mutableStateOf(String.format(Locale.US, "%.2f", job.adjustment)) }
@@ -1310,8 +1332,8 @@ private fun EditChargesDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(20.dp),
-        containerColor = Color.White,
-        title = { Text(stringResource(R.string.split_edit_charges_btn), fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold, color = Slate900) },
+        containerColor = colorScheme.surface,
+        title = { Text(stringResource(R.string.split_edit_charges_btn), fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold, color = colorScheme.onSurface) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -1321,7 +1343,7 @@ private fun EditChargesDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true,
-                    colors = ledgerInputColors(containerColor = Slate50)
+                    colors = ledgerInputColors(containerColor = colorScheme.surfaceContainerLow)
                 )
                 OutlinedTextField(
                     value = sstText,
@@ -1330,7 +1352,7 @@ private fun EditChargesDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true,
-                    colors = ledgerInputColors(containerColor = Slate50)
+                    colors = ledgerInputColors(containerColor = colorScheme.surfaceContainerLow)
                 )
                 OutlinedTextField(
                     value = adjText,
@@ -1339,7 +1361,7 @@ private fun EditChargesDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true,
-                    colors = ledgerInputColors(containerColor = Slate50)
+                    colors = ledgerInputColors(containerColor = colorScheme.surfaceContainerLow)
                 )
             }
         },
@@ -1350,12 +1372,12 @@ private fun EditChargesDialog(
                 val adj = adjText.toDoubleOrNull() ?: job.adjustment
                 onConfirm(svc, sst, adj)
             }) {
-                Text(stringResource(R.string.common_confirm), color = PrimaryTeal, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.common_confirm), color = colorScheme.primary, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_cancel), color = Slate600)
+                Text(stringResource(R.string.common_cancel), color = colorScheme.onSurfaceVariant)
             }
         }
     )
@@ -1369,14 +1391,15 @@ private fun ReceiptItemFormDialog(
     onDismiss: () -> Unit,
     onConfirm: (name: String, price: Double) -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     var itemName by remember(initialName) { mutableStateOf(initialName) }
     var itemPrice by remember(initialPrice) { mutableStateOf(initialPrice) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(20.dp),
-        containerColor = Color.White,
-        title = { Text(title, fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold, color = Slate900) },
+        containerColor = colorScheme.surface,
+        title = { Text(title, fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold, color = colorScheme.onSurface) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -1385,7 +1408,7 @@ private fun ReceiptItemFormDialog(
                     label = { Text(stringResource(R.string.split_item_name_hint), fontSize = 12.sp) },
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true,
-                    colors = ledgerInputColors(containerColor = Slate50)
+                    colors = ledgerInputColors(containerColor = colorScheme.surfaceContainerLow)
                 )
                 OutlinedTextField(
                     value = itemPrice,
@@ -1394,7 +1417,7 @@ private fun ReceiptItemFormDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true,
-                    colors = ledgerInputColors(containerColor = Slate50)
+                    colors = ledgerInputColors(containerColor = colorScheme.surfaceContainerLow)
                 )
             }
         },
@@ -1407,12 +1430,12 @@ private fun ReceiptItemFormDialog(
                     onDismiss()
                 }
             }) {
-                Text(stringResource(R.string.common_confirm), color = PrimaryTeal, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.common_confirm), color = colorScheme.primary, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_cancel), color = Slate600)
+                Text(stringResource(R.string.common_cancel), color = colorScheme.onSurfaceVariant)
             }
         }
     )

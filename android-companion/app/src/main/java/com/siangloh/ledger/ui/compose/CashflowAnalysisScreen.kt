@@ -183,7 +183,6 @@ private val ExpenseColor = PrimaryTeal
 private val ReservedColor = Color(0xFFD97706)
 private val AvailableColor = Color(0xFF10B981)
 private val DangerColor = Color(0xFFDC2626)
-private val TrackColor = Color(0xFFF1F5F9)
 
 private val ChartPalette = listOf(
     PrimaryTeal, Color(0xFFF97316), Color(0xFF6366F1), Color(0xFF0EA5E9),
@@ -369,11 +368,13 @@ private fun PlatformCashflowCard(
         )
     }.sortedByDescending { it.inflow + it.outflow }
 
+    val ledgerColors = LocalLedgerColors.current
+
     SectionCard(
         title = stringResource(R.string.cf_platform_summary),
         trailing = stringResource(R.string.cf_platform_count, items.size)
     ) {
-        Text(stringResource(R.string.cf_platform_summary_hint), fontSize = 12.sp, color = Slate500)
+        Text(stringResource(R.string.cf_platform_summary_hint), fontSize = 12.sp, color = ledgerColors.textMuted)
         items.forEach { item ->
             Surface(
                 modifier = Modifier
@@ -382,8 +383,8 @@ private fun PlatformCashflowCard(
                     .clickable {
                         onItemClick(TxSelection(item.platform, item.inTxIds + item.outTxIds))
                     },
-                color = Slate50,
-                border = BorderStroke(1.dp, Slate200),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -393,9 +394,9 @@ private fun PlatformCashflowCard(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                            val brandCfg = com.siangloh.ledger.ui.compose.components.SourceBrandBadgeHelper.getAccountBrandConfig(item.platform, null)
+                            val brandCfg = com.siangloh.ledger.ui.compose.components.SourceBrandBadgeHelper.getAccountBrandConfig(item.platform, null, isDark = ledgerColors.isDark)
                             Box(
-                                Modifier.size(34.dp).clip(CircleShape).background(Teal50),
+                                Modifier.size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center
                             ) {
                                 com.siangloh.ledger.ui.compose.components.BrandIcon(
@@ -404,28 +405,28 @@ private fun PlatformCashflowCard(
                                 )
                             }
                             Column {
-                                Text(item.platform, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Slate900, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(item.platform, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 val netSign = if (item.net >= 0) "+" else ""
                                 Text(
                                     stringResource(R.string.cf_net_flow) + ": " + netSign + formatMoney(currency, item.net),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = if (item.net >= 0) IncomeGreen else ExpenseRed
+                                    color = if (item.net >= 0) ledgerColors.income else ledgerColors.expense
                                 )
                             }
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(stringResource(R.string.cf_money_in), fontSize = 11.sp, color = Slate400)
-                                Text("+" + formatMoney(currency, item.inflow), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = IncomeGreen)
+                                Text(stringResource(R.string.cf_money_in), fontSize = 11.sp, color = ledgerColors.textMuted)
+                                Text("+" + formatMoney(currency, item.inflow), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ledgerColors.income)
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(stringResource(R.string.cf_money_out), fontSize = 11.sp, color = Slate400)
-                                Text("-" + formatMoney(currency, item.outflow), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ExpenseRed)
+                                Text(stringResource(R.string.cf_money_out), fontSize = 11.sp, color = ledgerColors.textMuted)
+                                Text("-" + formatMoney(currency, item.outflow), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ledgerColors.expense)
                             }
                         }
                         Spacer(Modifier.width(2.dp))
-                        Icon(Icons.Default.ChevronRight, null, Modifier.size(16.dp), tint = Slate400)
+                        Icon(Icons.Default.ChevronRight, null, Modifier.size(16.dp), tint = ledgerColors.textMuted)
                     }
 
                     val totalFlow = item.inflow + item.outflow
@@ -435,14 +436,14 @@ private fun PlatformCashflowCard(
                                 .fillMaxWidth()
                                 .height(6.dp)
                                 .clip(RoundedCornerShape(3.dp))
-                                .background(Slate200)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
                         ) {
                             if (item.inflow > 0) {
                                 Box(
                                     Modifier
                                         .weight((item.inflow / totalFlow).toFloat().coerceAtLeast(0.01f))
                                         .fillMaxHeight()
-                                        .background(IncomeGreen)
+                                        .background(ledgerColors.income)
                                 )
                             }
                             if (item.outflow > 0) {
@@ -450,7 +451,7 @@ private fun PlatformCashflowCard(
                                     Modifier
                                         .weight((item.outflow / totalFlow).toFloat().coerceAtLeast(0.01f))
                                         .fillMaxHeight()
-                                        .background(ExpenseRed)
+                                        .background(ledgerColors.expense)
                                 )
                             }
                         }
@@ -465,12 +466,31 @@ private fun PlatformCashflowCard(
 // 通用小组件
 // =========================================================================
 @Composable
+private fun cfFilterChipColors() = FilterChipDefaults.filterChipColors(
+    containerColor = MaterialTheme.colorScheme.surface,
+    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+    selectedLabelColor = MaterialTheme.colorScheme.primary,
+    selectedLeadingIconColor = MaterialTheme.colorScheme.primary
+)
+
+@Composable
+private fun cfFilterChipBorder(selected: Boolean) = FilterChipDefaults.filterChipBorder(
+    enabled = true,
+    selected = selected,
+    borderColor = MaterialTheme.colorScheme.outline,
+    selectedBorderColor = MaterialTheme.colorScheme.primary,
+    borderWidth = 1.dp
+)
+
+@Composable
 private fun BarTrack(
     fraction: Float,
     color: Color,
     modifier: Modifier = Modifier,
     height: Dp = 8.dp,
-    track: Color = TrackColor
+    track: Color = MaterialTheme.colorScheme.surfaceVariant
 ) {
     Box(
         modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height / 2)).background(track)
@@ -492,13 +512,14 @@ private fun DeltaText(
     onDark: Boolean = false
 ) {
     if (change == null) return
+    val ledgerColors = LocalLedgerColors.current
     val flat = kotlin.math.abs(change) < 0.5
     val up = change > 0
     val bad = if (up) upIsBad else !upIsBad
     val color = when {
-        flat -> Slate400
-        bad -> if (onDark) Color(0xFFFCA5A5) else DangerColor
-        else -> if (onDark) Color(0xFF6EE7B7) else IncomeGreen
+        flat -> ledgerColors.textMuted
+        bad -> if (onDark) Color(0xFFFCA5A5) else ledgerColors.expense
+        else -> if (onDark) Color(0xFF6EE7B7) else ledgerColors.income
     }
     val arrow = if (flat) "→" else if (up) "↑" else "↓"
     Text(
@@ -511,7 +532,7 @@ private fun DeltaText(
 @Composable
 private fun AllocationBar(
     income: Double, expense: Double, reserved: Double, available: Double,
-    modifier: Modifier = Modifier, barHeight: Dp = 14.dp, track: Color = TrackColor
+    modifier: Modifier = Modifier, barHeight: Dp = 14.dp, track: Color = MaterialTheme.colorScheme.surfaceVariant
 ) {
     val e = expense.coerceAtLeast(0.0)
     val r = reserved.coerceAtLeast(0.0)
@@ -544,13 +565,14 @@ private fun AllocationBar(
 /** 账单进度：已付(绿) + 待付(橙) + 剩余(灰)，没付款时也能看到橙色待付 */
 @Composable
 private fun BillSegmentBar(paid: Double, pending: Double, planned: Double, height: Dp = 10.dp) {
+    val ledgerColors = LocalLedgerColors.current
     val p = paid.coerceAtLeast(0.0)
     val q = pending.coerceAtLeast(0.0)
     val denom = maxOf(planned, p + q)
-    Row(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height / 2)).background(TrackColor)) {
+    Row(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height / 2)).background(MaterialTheme.colorScheme.surfaceVariant)) {
         if (denom > 0) {
-            if (p > 0) Box(Modifier.weight((p / denom).toFloat()).fillMaxHeight().background(IncomeGreen))
-            if (q > 0) Box(Modifier.weight((q / denom).toFloat()).fillMaxHeight().background(ReservedColor))
+            if (p > 0) Box(Modifier.weight((p / denom).toFloat()).fillMaxHeight().background(ledgerColors.income))
+            if (q > 0) Box(Modifier.weight((q / denom).toFloat()).fillMaxHeight().background(ledgerColors.warning))
             val rest = denom - p - q
             if (rest > denom * 0.001) Spacer(Modifier.weight((rest / denom).toFloat()))
         }
@@ -558,7 +580,13 @@ private fun BillSegmentBar(paid: Double, pending: Double, planned: Double, heigh
 }
 
 @Composable
-private fun LegendDot(color: Color, label: String, value: String, labelColor: Color = Slate500, valueColor: Color = Slate900) {
+private fun LegendDot(
+    color: Color,
+    label: String,
+    value: String,
+    labelColor: Color = LocalLedgerColors.current.textMuted,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface
+) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(color))
         Text(label, modifier = Modifier.weight(1f), fontSize = 12.sp, color = labelColor)
@@ -574,22 +602,23 @@ private fun SectionCard(
     onTrailingClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val ledgerColors = LocalLedgerColors.current
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Slate900)
+                Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 if (trailing != null) {
                     if (onTrailingClick != null) {
                         TextButton(onClick = onTrailingClick, contentPadding = PaddingValues(0.dp)) {
-                            Text(trailing, fontSize = 13.sp, color = PrimaryTeal)
+                            Text(trailing, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
                         }
-                    } else Text(trailing, fontSize = 13.sp, color = Slate500)
+                    } else Text(trailing, fontSize = 13.sp, color = ledgerColors.textMuted)
                 }
             }
             content()
@@ -608,16 +637,17 @@ private fun RankedBarRow(
     showIncomeShare: Boolean = false,
     onClick: (() -> Unit)? = null
 ) {
+    val ledgerColors = LocalLedgerColors.current
     Surface(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
-        color = if (selected) Teal50 else Color.Transparent,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
         shape = RoundedCornerShape(12.dp)
     ) {
         Column(Modifier.padding(horizontal = 6.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (slice.iconType == "platform") {
-                    val brandCfg = com.siangloh.ledger.ui.compose.components.SourceBrandBadgeHelper.getAccountBrandConfig(slice.key.ifBlank { slice.label }, null)
+                    val brandCfg = com.siangloh.ledger.ui.compose.components.SourceBrandBadgeHelper.getAccountBrandConfig(slice.key.ifBlank { slice.label }, null, isDark = ledgerColors.isDark)
                     Box(Modifier.size(34.dp).clip(CircleShape).background(slice.color.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
                         com.siangloh.ledger.ui.compose.components.BrandIcon(
                             config = brandCfg,
@@ -638,22 +668,22 @@ private fun RankedBarRow(
                         slice.label,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Slate900,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(formatPct(slice.percent), fontSize = 11.sp, color = Slate500)
+                        Text(formatPct(slice.percent), fontSize = 11.sp, color = ledgerColors.textMuted)
                         DeltaText(change, upIsBad = true, suffix = stringResource(R.string.cfu_vs_month), fontSize = 10.sp, onDark = false)
                     }
                 }
-                Text(formatMoney(currency, slice.amount), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Slate900)
+                Text(formatMoney(currency, slice.amount), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 if (onClick != null) {
                     Spacer(Modifier.width(2.dp))
-                    Icon(Icons.Default.ChevronRight, null, Modifier.size(18.dp), tint = Slate400)
+                    Icon(Icons.Default.ChevronRight, null, Modifier.size(18.dp), tint = ledgerColors.textMuted)
                 }
             }
-            if (showIncomeShare) Text(stringResource(R.string.cfd_income_share, formatPct(slice.incomePercent)), fontSize = 12.sp, color = Slate600)
-            BarTrack(if (maxAmount > 0) (slice.amount / maxAmount).toFloat() else 0f, slice.color, height = 6.dp, track = Slate100)
+            if (showIncomeShare) Text(stringResource(R.string.cfd_income_share, formatPct(slice.incomePercent)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            BarTrack(if (maxAmount > 0) (slice.amount / maxAmount).toFloat() else 0f, slice.color, height = 6.dp, track = MaterialTheme.colorScheme.surfaceVariant)
         }
     }
 }
@@ -675,6 +705,8 @@ private fun CashflowDonutChart(
 ) {
     val totalAmount = slices.sumOf { it.amount.coerceAtLeast(0.0) }
     val selSlice = selectedSliceIndex?.let { slices.getOrNull(it) }
+    val emptyTrackColor = MaterialTheme.colorScheme.surfaceVariant
+    val ledgerColors = LocalLedgerColors.current
 
     fun findSliceAt(pos: Offset, sizePx: Size): Int? {
         if (totalAmount <= 0.0 || slices.isEmpty()) return null
@@ -741,7 +773,7 @@ private fun CashflowDonutChart(
             }
 
             if (totalAmount <= 0.0 || slices.isEmpty()) {
-                drawArc(TrackColor, 0f, 360f, false, topLeft, arcSize, style = Stroke(width = strokePx))
+                drawArc(emptyTrackColor, 0f, 360f, false, topLeft, arcSize, style = Stroke(width = strokePx))
             } else {
                 var currentAngle = -90f
                 val gap = if (slices.count { it.amount > 0 } > 1) 2.5f else 0f
@@ -798,14 +830,14 @@ private fun CashflowDonutChart(
             verticalArrangement = Arrangement.Center,
             modifier = Modifier.padding(strokeWidth + 8.dp)
         ) {
-            Text(centerTitle, fontSize = 11.sp, color = Slate500, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(centerValue, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Slate900, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(centerTitle, fontSize = 11.sp, color = ledgerColors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(centerValue, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!centerSubtitle.isNullOrBlank()) {
                 Text(
                     centerSubtitle,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = selSlice?.color ?: PrimaryTeal,
+                    color = selSlice?.color ?: MaterialTheme.colorScheme.primary,
                     maxLines = 1
                 )
             }
@@ -819,6 +851,7 @@ private fun CashflowDonutChart(
 @Composable
 fun CashflowSummaryCard(month: String, revision: Int = 0, onOpen: () -> Unit) {
     val context = LocalContext.current
+    val ledgerColors = LocalLedgerColors.current
     var result by remember(month) { mutableStateOf(CashflowRepository.getCached(context, month)) }
     var failed by remember(month) { mutableStateOf(false) }
     LaunchedEffect(month, revision) {
@@ -832,12 +865,12 @@ fun CashflowSummaryCard(month: String, revision: Int = 0, onOpen: () -> Unit) {
         }
     }
     Card(onClick = onOpen, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White), border = BorderStroke(1.dp, Slate200)) {
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.cfd_summary_title) + " · " + formatDisplayMonth(month, context), fontWeight = FontWeight.Bold, color = Slate900)
+            Text(stringResource(R.string.cfd_summary_title) + " · " + formatDisplayMonth(month, context), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
             val report = result
             if (report == null) {
-                Text(stringResource(if (failed) R.string.cf_error else R.string.cf_loading), color = Slate500)
+                Text(stringResource(if (failed) R.string.cf_error else R.string.cf_loading), color = ledgerColors.textMuted)
             } else {
                 val data = report.data
                 val currency = data.optString("currency")
@@ -845,50 +878,50 @@ fun CashflowSummaryCard(month: String, revision: Int = 0, onOpen: () -> Unit) {
                 val expense = data.optDouble("expense")
                 val reserved = data.optDouble("reserved")
                 val available = data.optDouble("available")
-                Text(stringResource(R.string.cf_available), fontSize = 12.sp, color = Slate500)
+                Text(stringResource(R.string.cf_available), fontSize = 12.sp, color = ledgerColors.textMuted)
                 Text(formatMoney(currency, available), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold,
-                    color = if (available < 0) ExpenseRed else PrimaryTeal)
+                    color = if (available < 0) ledgerColors.expense else MaterialTheme.colorScheme.primary)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.cf_income), fontSize = 12.sp, color = Slate500)
-                        Text(formatMoney(currency, income), fontWeight = FontWeight.SemiBold, color = Slate900)
+                        Text(stringResource(R.string.cf_income), fontSize = 12.sp, color = ledgerColors.textMuted)
+                        Text(formatMoney(currency, income), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                     }
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.cf_expense), fontSize = 12.sp, color = Slate500)
-                        Text(formatMoney(currency, expense), fontWeight = FontWeight.SemiBold, color = Slate900)
+                        Text(stringResource(R.string.cf_expense), fontSize = 12.sp, color = ledgerColors.textMuted)
+                        Text(formatMoney(currency, expense), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
                 if (reserved > 0) {
-                    LegendDot(ReservedColor, stringResource(R.string.cf_reserved), formatMoney(currency, reserved))
+                    LegendDot(ledgerColors.warning, stringResource(R.string.cf_reserved), formatMoney(currency, reserved))
                 }
                 if (income > 0 || expense > 0) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Box(Modifier.size(8.dp).clip(CircleShape).background(ExpenseColor))
-                                Text(stringResource(R.string.cf_used_prefix) + formatMoney(currency, expense), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Slate800)
+                                Text(stringResource(R.string.cf_used_prefix) + formatMoney(currency, expense), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Box(Modifier.size(8.dp).clip(CircleShape).background(if (available < 0) DangerColor else AvailableColor))
+                                Box(Modifier.size(8.dp).clip(CircleShape).background(if (available < 0) ledgerColors.expense else ledgerColors.income))
                                 Text((if (available < 0) stringResource(R.string.cf_deficit_prefix) else stringResource(R.string.cf_remaining_prefix)) + formatMoney(currency, available),
-                                    fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (available < 0) ExpenseRed else AvailableColor)
+                                    fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (available < 0) ledgerColors.expense else ledgerColors.income)
                             }
                         }
-                        AllocationBar(income, expense, reserved, available, track = Slate100, barHeight = 14.dp)
+                        AllocationBar(income, expense, reserved, available, track = MaterialTheme.colorScheme.surfaceVariant, barHeight = 14.dp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.cf_expended_prefix) + formatPct(data.optDouble("expense_percent")), fontSize = 11.sp, color = Slate500)
+                            Text(stringResource(R.string.cf_expended_prefix) + formatPct(data.optDouble("expense_percent")), fontSize = 11.sp, color = ledgerColors.textMuted)
                             if (reserved > 0) {
-                                Text(stringResource(R.string.cf_reserved_prefix) + formatPct(data.optDouble("reserve_percent")), fontSize = 11.sp, color = Slate500)
+                                Text(stringResource(R.string.cf_reserved_prefix) + formatPct(data.optDouble("reserve_percent")), fontSize = 11.sp, color = ledgerColors.textMuted)
                             }
                             Text((if (available < 0) stringResource(R.string.cf_deficit_prefix) else stringResource(R.string.cf_available_prefix)) + formatPct(data.optDouble("available_percent")),
-                                fontSize = 11.sp, color = if (available < 0) ExpenseRed else AvailableColor, fontWeight = FontWeight.SemiBold)
+                                fontSize = 11.sp, color = if (available < 0) ledgerColors.expense else ledgerColors.income, fontWeight = FontWeight.SemiBold)
                         }
                     }
-                } else Text(stringResource(R.string.cf_no_ratio), fontSize = 11.sp, color = Slate500)
-                Text(stringResource(R.string.cfd_estimate_note), fontSize = 11.sp, color = Slate500)
-                if (report.cached) Text(stringResource(R.string.cf_cached), fontSize = 11.sp, color = WarningAmber)
+                } else Text(stringResource(R.string.cf_no_ratio), fontSize = 11.sp, color = ledgerColors.textMuted)
+                Text(stringResource(R.string.cfd_estimate_note), fontSize = 11.sp, color = ledgerColors.textMuted)
+                if (report.cached) Text(stringResource(R.string.cf_cached), fontSize = 11.sp, color = ledgerColors.warning)
             }
-            Text(stringResource(R.string.cf_open), color = PrimaryTeal, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.cf_open), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -896,22 +929,23 @@ fun CashflowSummaryCard(month: String, revision: Int = 0, onOpen: () -> Unit) {
 /** 每日支出柱状图（可点击 / 拖动查看某天） */
 @Composable
 private fun DailySpendingCard(daily: DoubleArray, currency: String, todayDay: Int?) {
+    val ledgerColors = LocalLedgerColors.current
     val total = daily.sum()
     var sel by remember(total) { mutableStateOf<Int?>(null) }
     val maxV = daily.maxOrNull() ?: 0.0
     val maxDay = if (maxV > 0) daily.indexOfFirst { it == maxV } + 1 else null
     val elapsed = todayDay ?: daily.size
     val avg = if (elapsed > 0) total / elapsed else 0.0
-    val primary = ExpenseColor
+    val primary = MaterialTheme.colorScheme.primary
     val peak = Color(0xFFF97316)
-    val future = Slate200
+    val future = MaterialTheme.colorScheme.surfaceVariant
 
     SectionCard(
         title = stringResource(R.string.cfu_daily),
         trailing = sel?.let { stringResource(R.string.cfu_day, it + 1) + " " + formatMoney(currency, daily[it]) } ?: maxDay?.let { stringResource(R.string.cfu_peak_day, it) }
     ) {
         if (total <= 0) {
-            Text(stringResource(R.string.cf_empty), fontSize = 13.sp, color = Slate500)
+            Text(stringResource(R.string.cf_empty), fontSize = 13.sp, color = ledgerColors.textMuted)
             return@SectionCard
         }
         val n = daily.size
@@ -978,11 +1012,11 @@ private fun DailySpendingCard(daily: DoubleArray, currency: String, todayDay: In
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf(1, 8, 15, 22, n).forEach { Text(stringResource(R.string.cfu_day, it), fontSize = 10.sp, color = Slate500) }
+            listOf(1, 8, 15, 22, n).forEach { Text(stringResource(R.string.cfu_day, it), fontSize = 10.sp, color = ledgerColors.textMuted) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(stringResource(R.string.cfu_avg_label, formatMoney(currency, avg)), fontSize = 11.sp, color = peak, fontWeight = FontWeight.SemiBold)
-            Text(stringResource(R.string.cfu_active_days, daily.count { it > 0 }), fontSize = 11.sp, color = Slate500)
+            Text(stringResource(R.string.cfu_active_days, daily.count { it > 0 }), fontSize = 11.sp, color = ledgerColors.textMuted)
         }
     }
 }
@@ -1003,6 +1037,7 @@ private fun MonthlyDailyCalendarCard(
     rangeEndDate: String? = null
 ) {
     val context = LocalContext.current
+    val ledgerColors = LocalLedgerColors.current
     val cleanMonth = remember(month) {
         if (month.length >= 7) month.substring(0, 7) else SimpleDateFormat("yyyy-MM", Locale.US).format(java.util.Date())
     }
@@ -1080,7 +1115,7 @@ private fun MonthlyDailyCalendarCard(
         Text(
             text = stringResource(R.string.cf_calendar_subtitle),
             fontSize = 12.sp,
-            color = Slate500
+            color = ledgerColors.textMuted
         )
 
         // 星期表头
@@ -1095,7 +1130,7 @@ private fun MonthlyDailyCalendarCard(
                     textAlign = TextAlign.Center,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (idx >= 5) Slate400 else Slate600
+                    color = if (idx >= 5) ledgerColors.textMuted else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -1127,18 +1162,22 @@ private fun MonthlyDailyCalendarCard(
                             val isMax = (maxExpenseDay == dayNum && amt > 0)
 
                             val cellBg = when {
-                                isOutOfRange -> Slate100.copy(alpha = 0.5f)
-                                isSelected -> PrimaryTeal
-                                isToday -> Teal50
-                                amt > 0 -> if (isMax && amt >= 30.0) Color(0xFFFEE2E2) else Color(0xFFFFF1F2)
-                                else -> Color.White
+                                isOutOfRange -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                isSelected -> ledgerColors.brandSolid
+                                isToday -> MaterialTheme.colorScheme.primaryContainer
+                                amt > 0 -> if (isMax && amt >= 30.0) {
+                                    if (ledgerColors.isDark) ledgerColors.expense.copy(alpha = 0.28f) else Color(0xFFFEE2E2)
+                                } else {
+                                    ledgerColors.expenseBg
+                                }
+                                else -> MaterialTheme.colorScheme.surface
                             }
                             val cellBorder = when {
-                                isOutOfRange -> BorderStroke(0.5.dp, Slate200.copy(alpha = 0.5f))
-                                isSelected -> BorderStroke(1.5.dp, PrimaryTeal)
-                                isToday -> BorderStroke(1.5.dp, PrimaryTeal)
-                                amt > 0 -> BorderStroke(1.dp, Color(0xFFFECDD3))
-                                else -> BorderStroke(1.dp, Slate200)
+                                isOutOfRange -> BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+                                isSelected -> BorderStroke(1.5.dp, ledgerColors.brandSolid)
+                                isToday -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                                amt > 0 -> BorderStroke(1.dp, ledgerColors.expenseBorder)
+                                else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                             }
 
                             Surface(
@@ -1160,10 +1199,10 @@ private fun MonthlyDailyCalendarCard(
                                         text = "$dayNum",
                                         fontSize = 11.sp,
                                         fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isOutOfRange) Slate300 else if (isSelected) Color.White else if (isToday) PrimaryTeal else Slate800
+                                        color = if (isOutOfRange) ledgerColors.textSubtle else if (isSelected) Color.White else if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                     )
                                     if (isOutOfRange) {
-                                        Text("-", fontSize = 9.sp, color = Slate300)
+                                        Text("-", fontSize = 9.sp, color = ledgerColors.textSubtle)
                                     } else if (amt > 0) {
                                         val amtStr = String.format(Locale.US, "%.2f", amt)
                                         Text(
@@ -1172,7 +1211,7 @@ private fun MonthlyDailyCalendarCard(
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
-                                            color = if (isSelected) Color.White else ExpenseRed
+                                            color = if (isSelected) Color.White else ledgerColors.expense
                                         )
                                     } else {
                                         if (isToday) {
@@ -1180,10 +1219,10 @@ private fun MonthlyDailyCalendarCard(
                                                 text = stringResource(R.string.cal_today),
                                                 fontSize = 8.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = PrimaryTeal
+                                                color = MaterialTheme.colorScheme.primary
                                             )
                                         } else {
-                                            Text("·", fontSize = 10.sp, color = Slate300)
+                                            Text("·", fontSize = 10.sp, color = ledgerColors.textSubtle)
                                         }
                                     }
                                 }
@@ -1201,18 +1240,18 @@ private fun MonthlyDailyCalendarCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Text(stringResource(R.string.cf_calendar_daily_avg), fontSize = 11.sp, color = Slate500)
-                Text(formatMoney(currency, dailyAvg), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryTeal)
+                Text(stringResource(R.string.cf_calendar_daily_avg), fontSize = 11.sp, color = ledgerColors.textMuted)
+                Text(formatMoney(currency, dailyAvg), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             }
             if (maxExpenseDay != null) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(stringResource(R.string.cf_calendar_peak_day), fontSize = 11.sp, color = Slate500)
-                    Text(stringResource(R.string.cfu_day, maxExpenseDay) + " · " + formatMoney(currency, maxExpenseAmt), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ExpenseRed)
+                    Text(stringResource(R.string.cf_calendar_peak_day), fontSize = 11.sp, color = ledgerColors.textMuted)
+                    Text(stringResource(R.string.cfu_day, maxExpenseDay) + " · " + formatMoney(currency, maxExpenseAmt), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ledgerColors.expense)
                 }
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(stringResource(R.string.cf_calendar_zero_days), fontSize = 11.sp, color = Slate500)
-                Text(stringResource(R.string.cf_calendar_zero_days_count, zeroDays), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = IncomeGreen)
+                Text(stringResource(R.string.cf_calendar_zero_days), fontSize = 11.sp, color = ledgerColors.textMuted)
+                Text(stringResource(R.string.cf_calendar_zero_days_count, zeroDays), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ledgerColors.income)
             }
         }
 
@@ -1225,8 +1264,8 @@ private fun MonthlyDailyCalendarCard(
             Surface(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 shape = RoundedCornerShape(12.dp),
-                color = Slate50,
-                border = BorderStroke(1.dp, Slate200)
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
@@ -1235,12 +1274,12 @@ private fun MonthlyDailyCalendarCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Default.CalendarToday, contentDescription = null, tint = PrimaryTeal, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.CalendarToday, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                             Text(
                                 text = stringResource(R.string.cf_calendar_day_detail_title, dateStr),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Slate900
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1248,13 +1287,13 @@ private fun MonthlyDailyCalendarCard(
                                 text = "-" + formatMoney(currency, dayTotal),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = ExpenseRed
+                                color = ledgerColors.expense
                             )
                             IconButton(
                                 onClick = { onSelectDay(null) },
                                 modifier = Modifier.size(24.dp)
                             ) {
-                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = Slate500, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = ledgerColors.textMuted, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
@@ -1263,7 +1302,7 @@ private fun MonthlyDailyCalendarCard(
                         Text(
                             text = stringResource(R.string.cf_calendar_no_expense_day),
                             fontSize = 12.sp,
-                            color = Slate500,
+                            color = ledgerColors.textMuted,
                             modifier = Modifier.padding(vertical = 8.dp)
                         )
                     } else {
@@ -1281,8 +1320,8 @@ private fun MonthlyDailyCalendarCard(
                                     .then(if (onItemClick != null) Modifier.clickable {
                                         onItemClick(TxSelection(note, listOf(tx.optInt("id"))))
                                     } else Modifier),
-                                color = Color.White,
-                                border = BorderStroke(1.dp, Slate200),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Row(
@@ -1302,11 +1341,11 @@ private fun MonthlyDailyCalendarCard(
                                             iconSize = 16.dp
                                         )
                                         Column(Modifier.weight(1f)) {
-                                            Text(note, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Slate900, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(note, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                Text(cat, fontSize = 10.sp, color = Slate500)
+                                                Text(cat, fontSize = 10.sp, color = ledgerColors.textMuted)
                                                 if (acc.isNotBlank()) {
-                                                    Text("· $acc", fontSize = 10.sp, color = Slate400)
+                                                    Text("· $acc", fontSize = 10.sp, color = ledgerColors.textSubtle)
                                                 }
                                             }
                                         }
@@ -1315,7 +1354,7 @@ private fun MonthlyDailyCalendarCard(
                                         text = "-" + formatMoney(currency, amt),
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = ExpenseRed
+                                        color = ledgerColors.expense
                                     )
                                 }
                             }
@@ -1343,6 +1382,7 @@ private fun BreakdownCard(
     activeSelectionTitle: String? = null,
     onItemClick: (TxSelection) -> Unit
 ) {
+    val ledgerColors = LocalLedgerColors.current
     var selectedIndex by remember(title, slices) { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(activeSelectionTitle) {
@@ -1361,7 +1401,7 @@ private fun BreakdownCard(
     SectionCard(title = title, trailing = totalLabel + " " + formatMoney(currency, total)) {
         headerExtra?.invoke(this)
         if (slices.isEmpty()) {
-            Text(stringResource(R.string.cf_empty), style = MaterialTheme.typography.bodyMedium, color = Slate500)
+            Text(stringResource(R.string.cf_empty), style = MaterialTheme.typography.bodyMedium, color = ledgerColors.textMuted)
             return@SectionCard
         }
 
@@ -1385,8 +1425,8 @@ private fun BreakdownCard(
             )
         }
 
-        Text(stringResource(if (showIncomeShare) R.string.cfd_expense_basis else R.string.cfd_income_basis), fontSize = 12.sp, color = Slate600)
-        Text(stringResource(R.string.cfu_tap_details), fontSize = 12.sp, color = Slate500)
+        Text(stringResource(if (showIncomeShare) R.string.cfd_expense_basis else R.string.cfd_income_basis), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.cfu_tap_details), fontSize = 12.sp, color = ledgerColors.textMuted)
         val maxAmt = slices.maxOf { it.amount }
         slices.forEachIndexed { idx, s ->
             RankedBarRow(
@@ -1412,6 +1452,7 @@ private fun BreakdownCard(
 // =========================================================================
 @Composable
 private fun BillProgressHero(data: JSONObject) {
+    val ledgerColors = LocalLedgerColors.current
     val currency = data.optString("currency")
     val planned = data.optDouble("planned", 0.0)
     val paid = data.optDouble("paid", 0.0)
@@ -1420,18 +1461,18 @@ private fun BillProgressHero(data: JSONObject) {
     SectionCard(title = stringResource(R.string.cf_fixed)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(92.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxSize(), strokeWidth = 10.dp, color = TrackColor, trackColor = Color.Transparent, strokeCap = StrokeCap.Round)
-                CircularProgressIndicator(progress = { (percent / 100.0).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxSize(), strokeWidth = 10.dp, color = Teal700, trackColor = Color.Transparent, strokeCap = StrokeCap.Round)
+                CircularProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxSize(), strokeWidth = 10.dp, color = MaterialTheme.colorScheme.surfaceVariant, trackColor = Color.Transparent, strokeCap = StrokeCap.Round)
+                CircularProgressIndicator(progress = { (percent / 100.0).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxSize(), strokeWidth = 10.dp, color = MaterialTheme.colorScheme.primary, trackColor = Color.Transparent, strokeCap = StrokeCap.Round)
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(formatPct(percent), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Teal800)
-                    Text(stringResource(R.string.cf_fixed_progress), fontSize = 9.sp, color = Slate500)
+                    Text(formatPct(percent), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.cf_fixed_progress), fontSize = 9.sp, color = ledgerColors.textMuted)
                 }
             }
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BillStatLine(stringResource(R.string.cf_planned), formatMoney(currency, planned), Slate900)
-                BillStatLine(stringResource(R.string.cf_paid), formatMoney(currency, paid), IncomeGreen)
-                BillStatLine(stringResource(R.string.cf_pending), formatMoney(currency, pending), WarningAmber)
+                BillStatLine(stringResource(R.string.cf_planned), formatMoney(currency, planned), MaterialTheme.colorScheme.onSurface)
+                BillStatLine(stringResource(R.string.cf_paid), formatMoney(currency, paid), ledgerColors.income)
+                BillStatLine(stringResource(R.string.cf_pending), formatMoney(currency, pending), ledgerColors.warning)
             }
         }
         BillSegmentBar(paid, pending, planned)
@@ -1441,39 +1482,40 @@ private fun BillProgressHero(data: JSONObject) {
 @Composable
 private fun BillStatLine(label: String, value: String, color: Color) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, fontSize = 12.sp, color = Slate500)
+        Text(label, fontSize = 12.sp, color = LocalLedgerColors.current.textMuted)
         Text(value, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = color)
     }
 }
 
 @Composable
 private fun BillRow(bill: JSONObject, currency: String, overdue: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val ledgerColors = LocalLedgerColors.current
     val amount = bill.optDouble("amount", 0.0)
     val paid = bill.optDouble("paid", 0.0)
     val pending = bill.optDouble("pending", 0.0)
     val isPaid = pending <= 0.0
-    val accent = when { overdue -> DangerColor; isPaid -> IncomeGreen; else -> WarningAmber }
+    val accent = when { overdue -> ledgerColors.expense; isPaid -> ledgerColors.income; else -> ledgerColors.warning }
     Surface(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled) { onClick() },
-        color = Slate50,
-        border = BorderStroke(1.dp, Slate200),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         shape = RoundedCornerShape(12.dp)
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(bill.optString("title"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Slate900, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(bill.optString("title"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.cfu_due) + bill.optString("due_date"), fontSize = 11.sp, color = if (overdue) DangerColor else Slate500)
+                        Text(stringResource(R.string.cfu_due) + bill.optString("due_date"), fontSize = 11.sp, color = if (overdue) ledgerColors.expense else ledgerColors.textMuted)
                         val accName = bill.optString("account_name")
                         if (accName.isNotBlank() && accName != "null") {
-                            Text("· $accName", fontSize = 11.sp, color = PrimaryTeal, fontWeight = FontWeight.Medium)
+                            Text("· $accName", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(formatMoney(currency, amount), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Slate900)
-                    Box(Modifier.clip(RoundedCornerShape(6.dp)).background(accent.copy(alpha = 0.12f)).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                    Text(formatMoney(currency, amount), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    Box(Modifier.clip(RoundedCornerShape(6.dp)).background(accent.copy(alpha = 0.14f)).padding(horizontal = 6.dp, vertical = 2.dp)) {
                         Text(
                             when { overdue -> stringResource(R.string.cf_overdue); isPaid -> stringResource(R.string.cf_paid); else -> stringResource(R.string.cf_pending) },
                             fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accent
@@ -1481,12 +1523,12 @@ private fun BillRow(bill: JSONObject, currency: String, overdue: Boolean, enable
                     }
                 }
             }
-            BarTrack(if (amount > 0) (paid / amount).toFloat() else 0f, accent, height = 6.dp, track = Slate200)
+            BarTrack(if (amount > 0) (paid / amount).toFloat() else 0f, accent, height = 6.dp, track = MaterialTheme.colorScheme.surfaceVariant)
             if (!isPaid) {
                 Text(
                     if (paid <= 0) stringResource(R.string.cfu_awaiting) + formatMoney(currency, pending)
                     else stringResource(R.string.cfu_paid) + formatMoney(currency, paid) + stringResource(R.string.cfu_pending) + formatMoney(currency, pending),
-                    fontSize = 11.sp, color = Slate500
+                    fontSize = 11.sp, color = ledgerColors.textMuted
                 )
             }
         }
@@ -1748,113 +1790,122 @@ fun CashflowAnalysisScreen(
         }
     }
 
-    MaterialTheme(colorScheme = LightColorScheme) {
-        Surface(Modifier.fillMaxSize(), color = Slate50) {
-            Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (showBackButton) {
-                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cf_back), tint = Slate900) }
-                    }
-                    Text(stringResource(R.string.cfd_details_title), modifier = Modifier.weight(1f).padding(start = if (showBackButton) 4.dp else 8.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Slate900)
+    val ledgerColors = LocalLedgerColors.current
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = if (showBackButton) ScaffoldDefaults.contentWindowInsets else WindowInsets(0, 0, 0, 0)
+    ) { innerPadding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .then(if (!showBackButton) Modifier.statusBarsPadding() else Modifier)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (showBackButton) {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cf_back), tint = MaterialTheme.colorScheme.onSurface) }
                 }
+                Text(stringResource(R.string.cfd_details_title), modifier = Modifier.weight(1f).padding(start = if (showBackButton) 4.dp else 8.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            }
 
-                var analyticsMode by rememberSaveable { mutableIntStateOf(0) }
-                val cashflowLabel = stringResource(R.string.analytics_tab_cashflow).replace(Regex("^[\\p{So}\\p{Sk}\\uFE0F\\s]+"), "")
-                val advisorLabel = stringResource(R.string.analytics_tab_advisor).replace(Regex("^[\\p{So}\\p{Sk}\\uFE0F\\s]+"), "")
-                val analyticsTabs = listOf(
-                    Triple(0, Icons.Rounded.BarChart, cashflowLabel),
-                    Triple(1, Icons.Rounded.AutoAwesome, advisorLabel)
-                )
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Slate100,
+            var analyticsMode by rememberSaveable { mutableIntStateOf(0) }
+            val cashflowLabel = stringResource(R.string.analytics_tab_cashflow).replace(Regex("^[\\p{So}\\p{Sk}\\uFE0F\\s]+"), "")
+            val advisorLabel = stringResource(R.string.analytics_tab_advisor).replace(Regex("^[\\p{So}\\p{Sk}\\uFE0F\\s]+"), "")
+            val analyticsTabs = listOf(
+                Triple(0, Icons.Rounded.BarChart, cashflowLabel),
+                Triple(1, Icons.Rounded.AutoAwesome, advisorLabel)
+            )
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .height(42.dp)
+            ) {
+                BoxWithConstraints(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                        .height(42.dp)
+                        .fillMaxSize()
+                        .padding(4.dp)
                 ) {
-                    BoxWithConstraints(
+                    val tabWidth = maxWidth / analyticsTabs.size
+                    val indicatorOffset by animateDpAsState(
+                        targetValue = tabWidth * analyticsMode,
+                        animationSpec = spring(
+                            dampingRatio = 0.82f,
+                            stiffness = Spring.StiffnessMediumLow
+                        ),
+                        label = "analyticsModeIndicatorOffset"
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(9.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        shadowElevation = 1.5.dp,
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(4.dp)
-                    ) {
-                        val tabWidth = maxWidth / analyticsTabs.size
-                        val indicatorOffset by animateDpAsState(
-                            targetValue = tabWidth * analyticsMode,
-                            animationSpec = spring(
-                                dampingRatio = 0.82f,
-                                stiffness = Spring.StiffnessMediumLow
-                            ),
-                            label = "analyticsModeIndicatorOffset"
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(9.dp),
-                            color = Color.White,
-                            shadowElevation = 1.5.dp,
-                            modifier = Modifier
-                                .width(tabWidth)
-                                .fillMaxHeight()
-                                .offset(x = indicatorOffset)
-                        ) {}
+                            .width(tabWidth)
+                            .fillMaxHeight()
+                            .offset(x = indicatorOffset)
+                    ) {}
 
-                        Row(modifier = Modifier.fillMaxSize()) {
-                            analyticsTabs.forEach { (idx, tabIcon, label) ->
-                                val selected = analyticsMode == idx
-                                val iconTint by animateColorAsState(
-                                    targetValue = if (selected) PrimaryTeal else Slate500,
-                                    animationSpec = tween(200),
-                                    label = "analyticsTabIconColor"
-                                )
-                                val textColor by animateColorAsState(
-                                    targetValue = if (selected) PrimaryTeal else Slate600,
-                                    animationSpec = tween(200),
-                                    label = "analyticsTabTextColor"
-                                )
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .clip(RoundedCornerShape(9.dp))
-                                        .clickable { analyticsMode = idx }
-                                        .padding(horizontal = 8.dp)
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        analyticsTabs.forEach { (idx, tabIcon, label) ->
+                            val selected = analyticsMode == idx
+                            val iconTint by animateColorAsState(
+                                targetValue = if (selected) MaterialTheme.colorScheme.primary else ledgerColors.textMuted,
+                                animationSpec = tween(200),
+                                label = "analyticsTabIconColor"
+                            )
+                            val textColor by animateColorAsState(
+                                targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                animationSpec = tween(200),
+                                label = "analyticsTabTextColor"
+                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .clickable { analyticsMode = idx }
+                                    .padding(horizontal = 8.dp)
+                            ) {
+                                Row(
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Row(
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = tabIcon,
-                                            contentDescription = null,
-                                            tint = iconTint,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(5.dp))
-                                        Text(
-                                            text = label,
-                                            fontSize = 13.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            color = textColor,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = tabIcon,
+                                        contentDescription = null,
+                                        tint = iconTint,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(
+                                        text = label,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = textColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }
                     }
                 }
+            }
 
-                val mainListState = rememberLazyListState()
+            val mainListState = rememberLazyListState()
 
-                fun switchToTab(tab: CashflowDashboardTab) {
-                    activeDetailTab = tab
-                }
+            fun switchToTab(tab: CashflowDashboardTab) {
+                activeDetailTab = tab
+            }
 
-                if (analyticsMode == 0) {
+            if (analyticsMode == 0) {
                 LazyColumn(
                     state = mainListState,
                     modifier = Modifier
@@ -1879,19 +1930,8 @@ fun CashflowAnalysisScreen(
                                     selected = !isCustomRange,
                                     onClick = { isCustomRange = false },
                                     label = { Text(stringResource(R.string.view_by_month)) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = Color.White,
-                                        labelColor = Slate700,
-                                        selectedContainerColor = Teal50,
-                                        selectedLabelColor = PrimaryTeal
-                                    ),
-                                    border = FilterChipDefaults.filterChipBorder(
-                                        enabled = true,
-                                        selected = !isCustomRange,
-                                        borderColor = Slate200,
-                                        selectedBorderColor = PrimaryTeal,
-                                        borderWidth = 1.dp
-                                    )
+                                    colors = cfFilterChipColors(),
+                                    border = cfFilterChipBorder(!isCustomRange)
                                 )
                                 FilterChip(
                                     selected = isCustomRange,
@@ -1900,19 +1940,8 @@ fun CashflowAnalysisScreen(
                                         Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(16.dp))
                                     },
                                     label = { Text(stringResource(R.string.view_by_custom_range)) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = Color.White,
-                                        labelColor = Slate700,
-                                        selectedContainerColor = Teal50,
-                                        selectedLabelColor = PrimaryTeal
-                                    ),
-                                    border = FilterChipDefaults.filterChipBorder(
-                                        enabled = true,
-                                        selected = isCustomRange,
-                                        borderColor = Slate200,
-                                        selectedBorderColor = PrimaryTeal,
-                                        borderWidth = 1.dp
-                                    )
+                                    colors = cfFilterChipColors(),
+                                    border = cfFilterChipBorder(isCustomRange)
                                 )
                             }
 
@@ -1920,11 +1949,11 @@ fun CashflowAnalysisScreen(
                                 Surface(
                                     Modifier.fillMaxWidth().height(42.dp),
                                     shape = RoundedCornerShape(12.dp),
-                                    color = Color.White,
-                                    border = BorderStroke(1.dp, Slate200)
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                                 ) {
                                     Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(onClick = { changeMonth(-1) }) { Icon(Icons.Default.ChevronLeft, stringResource(R.string.prev_month), tint = Slate600) }
+                                        IconButton(onClick = { changeMonth(-1) }) { Icon(Icons.Default.ChevronLeft, stringResource(R.string.prev_month), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                                         AnimatedContent(
                                             targetState = month,
                                             transitionSpec = {
@@ -1936,17 +1965,17 @@ fun CashflowAnalysisScreen(
                                             },
                                             label = "monthLabelSlide"
                                         ) { targetMonth ->
-                                            Text(formatDisplayMonth(targetMonth, context), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Slate900)
+                                            Text(formatDisplayMonth(targetMonth, context), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                         }
-                                        IconButton(onClick = { changeMonth(1) }) { Icon(Icons.Default.ChevronRight, stringResource(R.string.next_month), tint = Slate600) }
+                                        IconButton(onClick = { changeMonth(1) }) { Icon(Icons.Default.ChevronRight, stringResource(R.string.next_month), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                                     }
                                 }
                             } else {
                                 Surface(
                                     Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(12.dp),
-                                    color = Color.White,
-                                    border = BorderStroke(1.dp, Slate200)
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                                 ) {
                                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Row(
@@ -1957,39 +1986,39 @@ fun CashflowAnalysisScreen(
                                             Surface(
                                                 modifier = Modifier.weight(1f).clickable { pickStartDate() },
                                                 shape = RoundedCornerShape(8.dp),
-                                                color = Slate50,
-                                                border = BorderStroke(1.dp, Slate200)
+                                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                                             ) {
                                                 Row(
                                                     Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                                 ) {
-                                                    Icon(Icons.Default.CalendarToday, contentDescription = null, tint = PrimaryTeal, modifier = Modifier.size(14.dp))
+                                                    Icon(Icons.Default.CalendarToday, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
                                                     Column {
-                                                        Text(stringResource(R.string.start_date), fontSize = 9.sp, color = Slate500)
-                                                        Text(startDate, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Slate900)
+                                                        Text(stringResource(R.string.start_date), fontSize = 9.sp, color = ledgerColors.textMuted)
+                                                        Text(startDate, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                                                     }
                                                 }
                                             }
 
-                                            Text(stringResource(R.string.to_date), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Slate400, modifier = Modifier.padding(horizontal = 6.dp))
+                                            Text(stringResource(R.string.to_date), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ledgerColors.textMuted, modifier = Modifier.padding(horizontal = 6.dp))
 
                                             Surface(
                                                 modifier = Modifier.weight(1f).clickable { pickEndDate() },
                                                 shape = RoundedCornerShape(8.dp),
-                                                color = Slate50,
-                                                border = BorderStroke(1.dp, Slate200)
+                                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                                             ) {
                                                 Row(
                                                     Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                                 ) {
-                                                    Icon(Icons.Default.CalendarToday, contentDescription = null, tint = PrimaryTeal, modifier = Modifier.size(14.dp))
+                                                    Icon(Icons.Default.CalendarToday, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
                                                     Column {
-                                                        Text(stringResource(R.string.end_date), fontSize = 9.sp, color = Slate500)
-                                                        Text(endDate, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Slate900)
+                                                        Text(stringResource(R.string.end_date), fontSize = 9.sp, color = ledgerColors.textMuted)
+                                                        Text(endDate, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                                                     }
                                                 }
                                             }
@@ -2014,14 +2043,14 @@ fun CashflowAnalysisScreen(
                                                         endDate = range.second
                                                     },
                                                     shape = RoundedCornerShape(6.dp),
-                                                    color = if (isCur) Teal50 else Slate100,
-                                                    border = if (isCur) BorderStroke(1.dp, PrimaryTeal) else null
+                                                    color = if (isCur) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                                    border = if (isCur) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null
                                                 ) {
                                                     Text(
                                                         text = label,
                                                         fontSize = 11.sp,
                                                         fontWeight = if (isCur) FontWeight.Bold else FontWeight.Normal,
-                                                        color = if (isCur) PrimaryTeal else Slate700,
+                                                        color = if (isCur) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                                         textAlign = TextAlign.Center,
                                                         modifier = Modifier.padding(vertical = 4.dp)
                                                     )
@@ -2050,19 +2079,8 @@ fun CashflowAnalysisScreen(
                                                     currency = target
                                                 },
                                                 label = { Text(code) },
-                                                colors = FilterChipDefaults.filterChipColors(
-                                                    containerColor = Color.White,
-                                                    labelColor = Slate700,
-                                                    selectedContainerColor = Teal50,
-                                                    selectedLabelColor = PrimaryTeal
-                                                ),
-                                                border = FilterChipDefaults.filterChipBorder(
-                                                    enabled = true,
-                                                    selected = isSelected,
-                                                    borderColor = Slate200,
-                                                    selectedBorderColor = PrimaryTeal,
-                                                    borderWidth = 1.dp
-                                                )
+                                                colors = cfFilterChipColors(),
+                                                border = cfFilterChipBorder(isSelected)
                                             )
                                         }
                                     }
@@ -2071,13 +2089,13 @@ fun CashflowAnalysisScreen(
 
                             if (loading && result == null) {
                                 Spacer(Modifier.height(4.dp))
-                                LinearProgressIndicator(Modifier.fillMaxWidth().clip(RoundedCornerShape(2.dp)), color = Teal700, trackColor = Slate200)
+                                LinearProgressIndicator(Modifier.fillMaxWidth().clip(RoundedCornerShape(2.dp)), color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.surfaceVariant)
                             }
                             if (failed) {
-                                Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFFEF2F2), border = BorderStroke(1.dp, Color(0xFFFECDD3)), modifier = Modifier.fillMaxWidth()) {
+                                Surface(shape = RoundedCornerShape(12.dp), color = ledgerColors.expenseBg, border = BorderStroke(1.dp, ledgerColors.expenseBorder), modifier = Modifier.fillMaxWidth()) {
                                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text(stringResource(R.string.cf_error), color = ExpenseRed, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                                        TextButton(onClick = { refresh++ }) { Text(stringResource(R.string.cfu_retry), color = PrimaryTeal) }
+                                        Text(stringResource(R.string.cf_error), color = ledgerColors.expense, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                        TextButton(onClick = { refresh++ }) { Text(stringResource(R.string.cfu_retry), color = MaterialTheme.colorScheme.primary) }
                                     }
                                 }
                             }
@@ -2097,8 +2115,8 @@ fun CashflowAnalysisScreen(
                                 Surface(
                                     modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp),
                                     shape = RoundedCornerShape(16.dp),
-                                    color = Color.White,
-                                    border = BorderStroke(1.dp, Slate200),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                     shadowElevation = 0.5.dp
                                 ) {
                                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2111,33 +2129,36 @@ fun CashflowAnalysisScreen(
                                                 text = if (isCustomRange) stringResource(R.string.cf_overview_custom) else stringResource(R.string.cf_overview_month),
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = Slate700
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                             Text(
                                                 text = if (isCustomRange) "$startDate ~ $endDate" else formatDisplayMonth(month, context),
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = PrimaryTeal
+                                                color = MaterialTheme.colorScheme.primary
                                             )
                                         }
 
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.Bottom
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            verticalAlignment = Alignment.Top
                                         ) {
-                                            Column {
+                                            Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     text = if (savAmt > 0) stringResource(R.string.cf_net_savings_deducted) else stringResource(R.string.cf_net_balance),
                                                     fontSize = 11.sp,
-                                                    color = Slate500
+                                                    color = ledgerColors.textMuted,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
+                                                Spacer(Modifier.height(2.dp))
                                                 AnimatedAmountText(
                                                     amount = netAmt,
                                                     currency = cur,
                                                     fontSize = 24.sp,
                                                     fontWeight = FontWeight.ExtraBold,
-                                                    color = if (isPositive) PrimaryTeal else ExpenseRed
+                                                    color = if (isPositive) MaterialTheme.colorScheme.primary else ledgerColors.expense
                                                 )
                                             }
                                             if (reservedAmt > 0) {
@@ -2145,25 +2166,28 @@ fun CashflowAnalysisScreen(
                                                     Text(
                                                         text = stringResource(R.string.cf_available),
                                                         fontSize = 11.sp,
-                                                        color = Slate500
+                                                        color = ledgerColors.textMuted,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
+                                                    Spacer(Modifier.height(2.dp))
                                                     AnimatedAmountText(
                                                         amount = availAmt,
                                                         currency = cur,
                                                         fontSize = 15.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = if (availAmt >= 0) PrimaryTeal else ExpenseRed
+                                                        color = if (availAmt >= 0) MaterialTheme.colorScheme.primary else ledgerColors.expense
                                                     )
                                                     Text(
                                                         text = stringResource(R.string.cf_pending) + " " + formatMoney(cur, reservedAmt),
                                                         fontSize = 10.sp,
-                                                        color = WarningAmber
+                                                        color = ledgerColors.warning
                                                     )
                                                 }
                                             }
                                         }
 
-                                        HorizontalDivider(color = Slate100, thickness = 1.dp)
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
 
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -2174,7 +2198,7 @@ fun CashflowAnalysisScreen(
                                                     switchToTab(CashflowDashboardTab.EXPENSE)
                                                 }.padding(vertical = 2.dp)
                                             ) {
-                                                Text(stringResource(R.string.cf_total_expense), fontSize = 11.sp, color = Slate500)
+                                                Text(stringResource(R.string.cf_total_expense), fontSize = 11.sp, color = ledgerColors.textMuted)
                                                 Spacer(Modifier.height(2.dp))
                                                 AnimatedAmountText(
                                                     amount = expAmt,
@@ -2182,7 +2206,7 @@ fun CashflowAnalysisScreen(
                                                     prefix = "-",
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = ExpenseRed
+                                                    color = ledgerColors.expense
                                                 )
                                             }
                                             Column(
@@ -2190,14 +2214,14 @@ fun CashflowAnalysisScreen(
                                                     switchToTab(CashflowDashboardTab.SAVINGS)
                                                 }.padding(vertical = 2.dp)
                                             ) {
-                                                Text(stringResource(R.string.cf_total_savings), fontSize = 11.sp, color = Slate500)
+                                                Text(stringResource(R.string.cf_total_savings), fontSize = 11.sp, color = ledgerColors.textMuted)
                                                 Spacer(Modifier.height(2.dp))
                                                 AnimatedAmountText(
                                                     amount = savAmt,
                                                     currency = cur,
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = Color(0xFFD97706)
+                                                    color = ledgerColors.warning
                                                 )
                                             }
                                             Column(
@@ -2205,7 +2229,7 @@ fun CashflowAnalysisScreen(
                                                     switchToTab(CashflowDashboardTab.INCOME)
                                                 }.padding(vertical = 2.dp)
                                             ) {
-                                                Text(stringResource(R.string.cf_total_income), fontSize = 11.sp, color = Slate500)
+                                                Text(stringResource(R.string.cf_total_income), fontSize = 11.sp, color = ledgerColors.textMuted)
                                                 Spacer(Modifier.height(2.dp))
                                                 AnimatedAmountText(
                                                     amount = incAmt,
@@ -2213,7 +2237,7 @@ fun CashflowAnalysisScreen(
                                                     prefix = "+",
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = PrimaryTeal
+                                                    color = MaterialTheme.colorScheme.primary
                                                 )
                                             }
                                         }
@@ -2229,7 +2253,7 @@ fun CashflowAnalysisScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(Slate50)
+                                    .background(MaterialTheme.colorScheme.background)
                                     .padding(vertical = 4.dp)
                             ) {
                                 val labels = listOf(
@@ -2245,7 +2269,7 @@ fun CashflowAnalysisScreen(
                                         .fillMaxWidth()
                                         .height(40.dp)
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(Slate100)
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
                                         .padding(3.dp)
                                 ) {
                                     val tabWidth = maxWidth / detailPages.size
@@ -2259,7 +2283,7 @@ fun CashflowAnalysisScreen(
                                     )
                                     Surface(
                                         shape = RoundedCornerShape(9.dp),
-                                        color = Color.White,
+                                        color = MaterialTheme.colorScheme.surface,
                                         shadowElevation = 1.dp,
                                         modifier = Modifier
                                             .width(tabWidth)
@@ -2271,7 +2295,7 @@ fun CashflowAnalysisScreen(
                                         detailPages.forEachIndexed { index, tab ->
                                             val selected = activeDetailTab == tab
                                             val labelColor by animateColorAsState(
-                                                targetValue = if (selected) PrimaryTeal else Slate600,
+                                                targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                                 animationSpec = tween(180),
                                                 label = "cashflowStickyTabColor"
                                             )
@@ -2334,62 +2358,29 @@ fun CashflowAnalysisScreen(
                                                         selected = expenseViewMode == 0,
                                                         onClick = { expenseViewMode = 0 },
                                                         label = { Text(stringResource(R.string.cf_by_category)) },
-                                                        colors = FilterChipDefaults.filterChipColors(
-                                                            containerColor = Color.White,
-                                                            labelColor = Slate700,
-                                                            selectedContainerColor = Teal50,
-                                                            selectedLabelColor = PrimaryTeal
-                                                        ),
-                                                        border = FilterChipDefaults.filterChipBorder(
-                                                            enabled = true,
-                                                            selected = expenseViewMode == 0,
-                                                            borderColor = Slate200,
-                                                            selectedBorderColor = PrimaryTeal,
-                                                            borderWidth = 1.dp
-                                                        )
+                                                        colors = cfFilterChipColors(),
+                                                        border = cfFilterChipBorder(expenseViewMode == 0)
                                                     )
                                                     FilterChip(
                                                         selected = expenseViewMode == 1,
                                                         onClick = { expenseViewMode = 1 },
                                                         label = { Text(stringResource(R.string.cf_by_platform)) },
-                                                        colors = FilterChipDefaults.filterChipColors(
-                                                            containerColor = Color.White,
-                                                            labelColor = Slate700,
-                                                            selectedContainerColor = Teal50,
-                                                            selectedLabelColor = PrimaryTeal
-                                                        ),
-                                                        border = FilterChipDefaults.filterChipBorder(
-                                                            enabled = true,
-                                                            selected = expenseViewMode == 1,
-                                                            borderColor = Slate200,
-                                                            selectedBorderColor = PrimaryTeal,
-                                                            borderWidth = 1.dp
-                                                        )
+                                                        colors = cfFilterChipColors(),
+                                                        border = cfFilterChipBorder(expenseViewMode == 1)
                                                     )
                                                 }
                                                 if (!isPlatformMode && transfer > 0) {
                                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                                         Text(
                                                             stringResource(R.string.cfu_transfers) + " " + formatMoney(cur, transfer),
-                                                            fontSize = 12.sp, color = Slate500
+                                                            fontSize = 12.sp, color = ledgerColors.textMuted
                                                         )
                                                         FilterChip(
                                                             selected = includeTransfer,
                                                             onClick = { includeTransfer = !includeTransfer },
                                                             label = { Text(stringResource(R.string.cfu_include_transfers)) },
-                                                            colors = FilterChipDefaults.filterChipColors(
-                                                                containerColor = Color.White,
-                                                                labelColor = Slate700,
-                                                                selectedContainerColor = Teal50,
-                                                                selectedLabelColor = PrimaryTeal
-                                                            ),
-                                                            border = FilterChipDefaults.filterChipBorder(
-                                                                enabled = true,
-                                                                selected = includeTransfer,
-                                                                borderColor = Slate200,
-                                                                selectedBorderColor = PrimaryTeal,
-                                                                borderWidth = 1.dp
-                                                            )
+                                                            colors = cfFilterChipColors(),
+                                                            border = cfFilterChipBorder(includeTransfer)
                                                         )
                                                     }
                                                 }
@@ -2423,8 +2414,8 @@ fun CashflowAnalysisScreen(
                                     Surface(
                                         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                                         shape = RoundedCornerShape(14.dp),
-                                        color = Color.White,
-                                        border = BorderStroke(1.dp, Slate200)
+                                        color = MaterialTheme.colorScheme.surface,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                                     ) {
                                         Column(
                                             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
@@ -2453,7 +2444,7 @@ fun CashflowAnalysisScreen(
                                                     Icon(
                                                         Icons.Default.ChevronLeft,
                                                         contentDescription = stringResource(R.string.prev_month),
-                                                        tint = if (hasPrev) PrimaryTeal else Slate300
+                                                        tint = if (hasPrev) MaterialTheme.colorScheme.primary else ledgerColors.textSubtle
                                                     )
                                                 }
 
@@ -2462,14 +2453,14 @@ fun CashflowAnalysisScreen(
                                                         text = formatDisplayMonth(activeCalMonth, context),
                                                         fontSize = 17.sp,
                                                         fontWeight = FontWeight.ExtraBold,
-                                                        color = Slate900
+                                                        color = MaterialTheme.colorScheme.onSurface
                                                     )
                                                     if (isCustomRange && rangeMonths.size > 1 && curIdx >= 0) {
                                                         Text(
                                                             text = stringResource(R.string.cal_range_month_progress, curIdx + 1, rangeMonths.size),
                                                             fontSize = 11.sp,
                                                             fontWeight = FontWeight.Medium,
-                                                            color = Slate500
+                                                            color = ledgerColors.textMuted
                                                         )
                                                     }
                                                 }
@@ -2492,7 +2483,7 @@ fun CashflowAnalysisScreen(
                                                     Icon(
                                                         Icons.Default.ChevronRight,
                                                         contentDescription = stringResource(R.string.next_month),
-                                                        tint = if (hasNext) PrimaryTeal else Slate300
+                                                        tint = if (hasNext) MaterialTheme.colorScheme.primary else ledgerColors.textSubtle
                                                     )
                                                 }
                                             }
@@ -2515,8 +2506,8 @@ fun CashflowAnalysisScreen(
                                                         val isSel = (m == selectedCalendarMonth)
                                                         Surface(
                                                             shape = RoundedCornerShape(16.dp),
-                                                            color = if (isSel) PrimaryTeal else Slate100,
-                                                            border = if (isSel) null else BorderStroke(1.dp, Slate200),
+                                                            color = if (isSel) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
+                                                            border = if (isSel) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                                             modifier = Modifier.clickable {
                                                                 selectedCalendarMonth = m
                                                                 selectedDay = null
@@ -2526,7 +2517,7 @@ fun CashflowAnalysisScreen(
                                                                 text = formatDisplayMonth(m, context),
                                                                 fontSize = 12.sp,
                                                                 fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                                                color = if (isSel) Color.White else Slate700,
+                                                                color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                                             )
                                                         }
@@ -2565,7 +2556,7 @@ fun CashflowAnalysisScreen(
                                         unitLabel = stringResource(R.string.cfu_platforms),
                                         headerExtra = {
                                             if (data.rows("income_platforms").any { it.optString("key").isBlank() }) {
-                                                Text(stringResource(R.string.cfd_assign_accounts), fontSize = 12.sp, color = Slate600)
+                                                Text(stringResource(R.string.cfd_assign_accounts), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         },
                                         activeSelectionTitle = selection?.title,
@@ -2589,8 +2580,8 @@ fun CashflowAnalysisScreen(
                                         Surface(
                                             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                                             shape = RoundedCornerShape(16.dp),
-                                            color = Color.White,
-                                            border = BorderStroke(1.dp, Slate200)
+                                            color = MaterialTheme.colorScheme.surface,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                                         ) {
                                             Column(
                                                 modifier = Modifier.fillMaxWidth().padding(28.dp),
@@ -2599,22 +2590,22 @@ fun CashflowAnalysisScreen(
                                             ) {
                                                 Surface(
                                                     shape = CircleShape,
-                                                    color = Teal50,
+                                                    color = MaterialTheme.colorScheme.primaryContainer,
                                                     modifier = Modifier.size(54.dp)
                                                 ) {
                                                     Box(contentAlignment = Alignment.Center) {
                                                         Icon(
                                                             imageVector = Icons.Rounded.Savings,
                                                             contentDescription = null,
-                                                            tint = PrimaryTeal,
+                                                            tint = MaterialTheme.colorScheme.primary,
                                                             modifier = Modifier.size(28.dp)
                                                         )
                                                     }
                                                 }
                                                 Spacer(Modifier.height(10.dp))
-                                                Text(stringResource(R.string.cf_no_savings_in_period), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Slate700)
+                                                Text(stringResource(R.string.cf_no_savings_in_period), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                                                 Spacer(Modifier.height(4.dp))
-                                                Text(stringResource(R.string.cf_savings_empty_hint), fontSize = 12.sp, color = Slate400, textAlign = TextAlign.Center)
+                                                Text(stringResource(R.string.cf_savings_empty_hint), fontSize = 12.sp, color = ledgerColors.textMuted, textAlign = TextAlign.Center)
                                             }
                                         }
                                     }
@@ -2635,37 +2626,15 @@ fun CashflowAnalysisScreen(
                                                         selected = savingsViewMode == 0,
                                                         onClick = { savingsViewMode = 0 },
                                                         label = { Text(stringResource(R.string.cf_by_category)) },
-                                                        colors = FilterChipDefaults.filterChipColors(
-                                                            containerColor = Color.White,
-                                                            labelColor = Slate700,
-                                                            selectedContainerColor = Teal50,
-                                                            selectedLabelColor = PrimaryTeal
-                                                        ),
-                                                        border = FilterChipDefaults.filterChipBorder(
-                                                            enabled = true,
-                                                            selected = savingsViewMode == 0,
-                                                            borderColor = Slate200,
-                                                            selectedBorderColor = PrimaryTeal,
-                                                            borderWidth = 1.dp
-                                                        )
+                                                        colors = cfFilterChipColors(),
+                                                        border = cfFilterChipBorder(savingsViewMode == 0)
                                                     )
                                                     FilterChip(
                                                         selected = savingsViewMode == 1,
                                                         onClick = { savingsViewMode = 1 },
                                                         label = { Text(stringResource(R.string.cf_by_account)) },
-                                                        colors = FilterChipDefaults.filterChipColors(
-                                                            containerColor = Color.White,
-                                                            labelColor = Slate700,
-                                                            selectedContainerColor = Teal50,
-                                                            selectedLabelColor = PrimaryTeal
-                                                        ),
-                                                        border = FilterChipDefaults.filterChipBorder(
-                                                            enabled = true,
-                                                            selected = savingsViewMode == 1,
-                                                            borderColor = Slate200,
-                                                            selectedBorderColor = PrimaryTeal,
-                                                            borderWidth = 1.dp
-                                                        )
+                                                        colors = cfFilterChipColors(),
+                                                        border = cfFilterChipBorder(savingsViewMode == 1)
                                                     )
                                                 }
                                             },
@@ -2677,8 +2646,8 @@ fun CashflowAnalysisScreen(
                                         Surface(
                                             modifier = Modifier.fillMaxWidth(),
                                             shape = RoundedCornerShape(14.dp),
-                                            color = Color.White,
-                                            border = BorderStroke(1.dp, Slate200)
+                                            color = MaterialTheme.colorScheme.surface,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(14.dp),
@@ -2686,18 +2655,18 @@ fun CashflowAnalysisScreen(
                                                 horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
                                                 Column(Modifier.weight(1f)) {
-                                                    Text(stringResource(R.string.cf_savings_rate_label), fontSize = 12.sp, color = Slate500)
+                                                    Text(stringResource(R.string.cf_savings_rate_label), fontSize = 12.sp, color = ledgerColors.textMuted)
                                                     Spacer(Modifier.height(2.dp))
                                                     Text(
                                                         String.format(Locale.getDefault(), "%.1f%%", savingsRate),
                                                         fontSize = 20.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = PrimaryTeal
+                                                        color = MaterialTheme.colorScheme.primary
                                                     )
                                                 }
                                                 Surface(
                                                     shape = RoundedCornerShape(8.dp),
-                                                    color = if (savingsRate >= 20.0) Teal50 else Color(0xFFFEF3C7)
+                                                    color = if (savingsRate >= 20.0) ledgerColors.savingsBg else ledgerColors.warningBg
                                                 ) {
                                                     Text(
                                                         text = when {
@@ -2708,7 +2677,7 @@ fun CashflowAnalysisScreen(
                                                         },
                                                         fontSize = 12.sp,
                                                         fontWeight = FontWeight.SemiBold,
-                                                        color = if (savingsRate >= 20.0) PrimaryTeal else Color(0xFFD97706),
+                                                        color = if (savingsRate >= 20.0) ledgerColors.savings else ledgerColors.warning,
                                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                                     )
                                                 }
@@ -2722,10 +2691,10 @@ fun CashflowAnalysisScreen(
                             CashflowDashboardTab.BILLS -> {
                                 item {
                                     if (data.optDouble("income") > 0) Text(stringResource(R.string.cfd_fixed_share,
-                                        formatPct(data.optDouble("planned") / data.optDouble("income") * 100)), color = Slate600, fontSize = 12.sp)
+                                        formatPct(data.optDouble("planned") / data.optDouble("income") * 100)), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                                 }
                                 if (data.optBoolean("schedule_estimated")) item {
-                                    Text(stringResource(R.string.cfd_schedule_hint), color = WarningAmber, fontSize = 12.sp)
+                                    Text(stringResource(R.string.cfd_schedule_hint), color = ledgerColors.warning, fontSize = 12.sp)
                                 }
                                 item { BillProgressHero(data) }
 
@@ -2745,7 +2714,7 @@ fun CashflowAnalysisScreen(
                                 if (bills.isEmpty() && overdue.isEmpty()) {
                                     item {
                                         SectionCard(title = stringResource(R.string.cf_fixed)) {
-                                            Text(stringResource(R.string.cf_empty), color = Slate500)
+                                            Text(stringResource(R.string.cf_empty), color = ledgerColors.textMuted)
                                         }
                                     }
                                 }
@@ -2757,12 +2726,12 @@ fun CashflowAnalysisScreen(
                                             scheduled.forEach { tx ->
                                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                                     Column(Modifier.weight(1f)) {
-                                                        Text(tx.optString("note").ifEmpty { "#" + tx.optInt("id") }, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Slate900, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                        Text(tx.optString("date") + " · " + formatMoney(cur, tx.optDouble("amount", 0.0)), fontSize = 11.sp, color = Slate500)
+                                                        Text(tx.optString("note").ifEmpty { "#" + tx.optInt("id") }, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        Text(tx.optString("date") + " · " + formatMoney(cur, tx.optDouble("amount", 0.0)), fontSize = 11.sp, color = ledgerColors.textMuted)
                                                     }
                                                     FilledTonalButton(
                                                         enabled = isOnline && !busy,
-                                                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = Teal50, contentColor = PrimaryTeal),
+                                                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.primary),
                                                         onClick = { update(JSONObject().put("action", "confirm").put("transaction_id", tx.optInt("id"))) }
                                                     ) { Text(stringResource(R.string.cf_confirm), fontSize = 12.sp) }
                                                 }
@@ -2777,11 +2746,11 @@ fun CashflowAnalysisScreen(
                                         SectionCard(title = stringResource(R.string.cfu_confirmed)) {
                                             confirmed.forEach { tx ->
                                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                                    Text(tx.optString("note").ifEmpty { "#" + tx.optInt("id") }, fontSize = 14.sp, color = Slate900, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text(tx.optString("note").ifEmpty { "#" + tx.optInt("id") }, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                     TextButton(
                                                         enabled = isOnline && !busy,
                                                         onClick = { update(JSONObject().put("action", "confirm").put("transaction_id", tx.optInt("id")).put("undo", true)) }
-                                                    ) { Text(stringResource(R.string.cf_undo_confirm), fontSize = 12.sp, color = PrimaryTeal) }
+                                                    ) { Text(stringResource(R.string.cf_undo_confirm), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary) }
                                                 }
                                             }
                                         }
@@ -2794,9 +2763,9 @@ fun CashflowAnalysisScreen(
                                         SectionCard(title = stringResource(R.string.cf_inactive)) {
                                             inactive.forEach { bill ->
                                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                                    Text(bill.optString("title") + " · " + bill.optString("due_date"), fontSize = 13.sp, color = Slate500, modifier = Modifier.weight(1f))
+                                                    Text(bill.optString("title") + " · " + bill.optString("due_date"), fontSize = 13.sp, color = ledgerColors.textMuted, modifier = Modifier.weight(1f))
                                                     TextButton(enabled = isOnline && !busy, onClick = { update(JSONObject().put("action", "bill").put("bill_key", bill.optString("bill_key"))) }) {
-                                                        Text(stringResource(R.string.cf_restore), color = PrimaryTeal)
+                                                        Text(stringResource(R.string.cf_restore), color = MaterialTheme.colorScheme.primary)
                                                     }
                                                 }
                                             }
@@ -2810,51 +2779,50 @@ fun CashflowAnalysisScreen(
                             Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
                                 Text(
                                     stringResource(R.string.cf_updated) + ": " + reportTime(data.optString("updated_at"), LocalContext.current.resources.configuration.locales[0]),
-                                    fontSize = 11.sp, color = Slate400
+                                    fontSize = 11.sp, color = ledgerColors.textMuted
                                 )
                             }
                         }
                         item { Spacer(Modifier.height(18.dp)) }
                     }
                 }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)
-                    ) {
-                        if (advisorReport != null) {
-                            item {
-                                AiFinancialAdvisorCard(
-                                    report = advisorReport,
-                                    onRefresh = { refresh++ }
-                                )
-                            }
-                        } else {
-                            item {
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = Color.White,
-                                    border = BorderStroke(1.dp, Slate200),
-                                    modifier = Modifier.fillMaxWidth()
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)
+                ) {
+                    if (advisorReport != null) {
+                        item {
+                            AiFinancialAdvisorCard(
+                                report = advisorReport,
+                                onRefresh = { refresh++ }
+                            )
+                        }
+                    } else {
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(32.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(32.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        CircularProgressIndicator(color = PrimaryTeal, modifier = Modifier.size(28.dp))
-                                        Text(
-                                            text = stringResource(R.string.analytics_advisor_loading),
-                                            fontSize = 13.sp,
-                                            color = Slate500
-                                        )
-                                    }
+                                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+                                    Text(
+                                        text = stringResource(R.string.analytics_advisor_loading),
+                                        fontSize = 13.sp,
+                                        color = ledgerColors.textMuted
+                                    )
                                 }
                             }
                         }
@@ -2873,12 +2841,12 @@ fun CashflowAnalysisScreen(
         val inSum = inTxs.sumOf { it.optDouble("amount", 0.0) }
         val outSum = outTxs.sumOf { it.optDouble("amount", 0.0) }
         val net = inSum - outSum
-        ModalBottomSheet(onDismissRequest = { selection = null }, containerColor = Color.White) {
+        ModalBottomSheet(onDismissRequest = { selection = null }, containerColor = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text(sel.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Slate900)
-                        Text(stringResource(R.string.cfu_tx_count, txs.size), fontSize = 12.sp, color = Slate500)
+                        Text(sel.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Text(stringResource(R.string.cfu_tx_count, txs.size), fontSize = 12.sp, color = ledgerColors.textMuted)
                     }
                     if (inSum > 0 && outSum > 0) {
                         Column(horizontalAlignment = Alignment.End) {
@@ -2886,21 +2854,21 @@ fun CashflowAnalysisScreen(
                                 (if (net >= 0) "+" else "") + formatMoney(cur, net),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = if (net >= 0) IncomeGreen else ExpenseRed
+                                color = if (net >= 0) ledgerColors.income else ledgerColors.expense
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("+" + formatMoney(cur, inSum), fontSize = 11.sp, color = IncomeGreen, fontWeight = FontWeight.SemiBold)
-                                Text("-" + formatMoney(cur, outSum), fontSize = 11.sp, color = ExpenseRed, fontWeight = FontWeight.SemiBold)
+                                Text("+" + formatMoney(cur, inSum), fontSize = 11.sp, color = ledgerColors.income, fontWeight = FontWeight.SemiBold)
+                                Text("-" + formatMoney(cur, outSum), fontSize = 11.sp, color = ledgerColors.expense, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     } else if (inSum > 0) {
-                        Text("+" + formatMoney(cur, inSum), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = IncomeGreen)
+                        Text("+" + formatMoney(cur, inSum), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ledgerColors.income)
                     } else {
-                        Text("-" + formatMoney(cur, outSum), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ExpenseRed)
+                        Text("-" + formatMoney(cur, outSum), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ledgerColors.expense)
                     }
                 }
                 if (txs.isEmpty()) {
-                    Text(stringResource(R.string.cf_empty), fontSize = 13.sp, color = Slate500)
+                    Text(stringResource(R.string.cf_empty), fontSize = 13.sp, color = ledgerColors.textMuted)
                 } else {
                     val sortedTxs = remember(txs) { txs.sortedByDescending { it.optDouble("amount", 0.0) } }
                     val maxTx = remember(sortedTxs) { sortedTxs.firstOrNull()?.optDouble("amount", 0.0) ?: 0.0 }
@@ -2910,21 +2878,21 @@ fun CashflowAnalysisScreen(
                         if (id > 0) "tx_$id" else "idx_${idx}_${tx.optString("date")}_${tx.optDouble("amount")}"
                     }) { _, tx ->
                             val isIncome = tx.optString("type") == "income"
-                            Surface(shape = RoundedCornerShape(12.dp), color = Slate50, border = BorderStroke(1.dp, Slate200)) {
+                            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
-                                            Text(tx.optString("note").ifEmpty { CategoryUiHelper.getLocalizedCategoryName(context, tx.optString("category")) }, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Slate900)
-                                            Text(tx.optString("date"), fontSize = 11.sp, color = Slate500)
+                                            Text(tx.optString("note").ifEmpty { CategoryUiHelper.getLocalizedCategoryName(context, tx.optString("category")) }, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                                            Text(tx.optString("date"), fontSize = 11.sp, color = ledgerColors.textMuted)
                                         }
                                         Text(
                                             (if (isIncome) "+" else "-") + formatMoney(cur, tx.optDouble("amount", 0.0)),
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (isIncome) IncomeGreen else ExpenseRed
+                                            color = if (isIncome) ledgerColors.income else ledgerColors.expense
                                         )
                                     }
-                                    BarTrack(if (maxTx > 0) (tx.optDouble("amount", 0.0) / maxTx).toFloat() else 0f, if (isIncome) IncomeGreen else ExpenseRed, height = 4.dp, track = Slate200)
+                                    BarTrack(if (maxTx > 0) (tx.optDouble("amount", 0.0) / maxTx).toFloat() else 0f, if (isIncome) ledgerColors.income else ledgerColors.expense, height = 4.dp, track = MaterialTheme.colorScheme.surfaceVariant)
                                 }
                             }
                         }
@@ -2942,7 +2910,7 @@ fun CashflowAnalysisScreen(
         val paid = bill.optDouble("paid", 0.0)
         val pending = bill.optDouble("pending", 0.0)
 
-        ModalBottomSheet(onDismissRequest = { if (!busy) selectedBill = null }, containerColor = Color.White) {
+        ModalBottomSheet(onDismissRequest = { if (!busy) selectedBill = null }, containerColor = MaterialTheme.colorScheme.surface) {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -2950,25 +2918,25 @@ fun CashflowAnalysisScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(bill.optString("title"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Slate900)
+                            Text(bill.optString("title"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(stringResource(R.string.cfu_due) + bill.optString("due_date"), fontSize = 12.sp, color = Slate500)
+                                Text(stringResource(R.string.cfu_due) + bill.optString("due_date"), fontSize = 12.sp, color = ledgerColors.textMuted)
                                 val accName = bill.optString("account_name")
                                 if (accName.isNotBlank() && accName != "null") {
-                                    Text("· $accName", fontSize = 12.sp, color = PrimaryTeal, fontWeight = FontWeight.SemiBold)
+                                    Text("· $accName", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
-                        Text(formatMoney(cur, amount), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Slate900)
+                        Text(formatMoney(cur, amount), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
                     }
                     BillSegmentBar(paid, pending, amount)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.cf_paid) + " " + formatMoney(cur, paid), fontSize = 12.sp, color = IncomeGreen, fontWeight = FontWeight.SemiBold)
-                        Text(stringResource(R.string.cf_pending) + " " + formatMoney(cur, pending), fontSize = 12.sp, color = WarningAmber, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.cf_paid) + " " + formatMoney(cur, paid), fontSize = 12.sp, color = ledgerColors.income, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.cf_pending) + " " + formatMoney(cur, pending), fontSize = 12.sp, color = ledgerColors.warning, fontWeight = FontWeight.SemiBold)
                     }
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = Slate100,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
@@ -2990,7 +2958,7 @@ fun CashflowAnalysisScreen(
                             Icon(
                                 imageVector = Icons.Rounded.CalendarMonth,
                                 contentDescription = null,
-                                tint = PrimaryTeal,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(Modifier.width(5.dp))
@@ -2998,7 +2966,7 @@ fun CashflowAnalysisScreen(
                                 text = stringResource(R.string.cf_add_to_calendar),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Slate700
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -3018,7 +2986,7 @@ fun CashflowAnalysisScreen(
                         val noneSelected = currentAccountId == null && currentAccountName == null
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = if (noneSelected) PrimaryTeal else Slate100,
+                            color = if (noneSelected) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier.clickable(!busy) {
                                 update(
                                     JSONObject()
@@ -3033,7 +3001,7 @@ fun CashflowAnalysisScreen(
                                 text = stringResource(R.string.sub_unbound_account),
                                 fontSize = 11.sp,
                                 fontWeight = if (noneSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (noneSelected) Color.White else Slate700,
+                                color = if (noneSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
@@ -3048,7 +3016,7 @@ fun CashflowAnalysisScreen(
                             }
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (sel) PrimaryTeal else Slate100,
+                                color = if (sel) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
                                 modifier = Modifier.clickable(!busy) {
                                     update(
                                         JSONObject()
@@ -3063,7 +3031,7 @@ fun CashflowAnalysisScreen(
                                     text = "$icon${acc.name}",
                                     fontSize = 11.sp,
                                     fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (sel) Color.White else Slate700,
+                                    color = if (sel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
@@ -3071,7 +3039,7 @@ fun CashflowAnalysisScreen(
                     }
                 }
 
-                if (failed) Text(stringResource(R.string.cf_error), color = ExpenseRed, fontSize = 13.sp)
+                if (failed) Text(stringResource(R.string.cf_error), color = ledgerColors.expense, fontSize = 13.sp)
 
                 val linked = result?.data?.rows("payment_links")?.filter { it.optString("bill_key") == billKey } ?: emptyList()
                 val linkedTxIds = linked.map { it.optLong("transaction_id") }.toSet()
@@ -3149,16 +3117,11 @@ fun CashflowAnalysisScreen(
                             onValueChange = { correctedAmount = it },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = PrimaryTeal,
-                                unfocusedBorderColor = Slate200,
-                                focusedTextColor = Slate900,
-                                unfocusedTextColor = Slate900
-                            )
+                            colors = ledgerInputColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                         )
                         Button(
                             enabled = !busy && correctedAmount.toDoubleOrNull()?.let { it >= 0 && it.isFinite() } == true,
-                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                            colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid, contentColor = Color.White),
                             onClick = { update(JSONObject().put("action", "bill").put("bill_key", billKey).put("amount", correctedAmount)) }
                         ) { Text(stringResource(R.string.cfu_save)) }
                     }
@@ -3178,8 +3141,8 @@ fun CashflowAnalysisScreen(
                 OutlinedButton(
                     enabled = !busy,
                     onClick = { update(JSONObject().put("action", "bill").put("bill_key", billKey).put("cancelled", true)) },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = ExpenseRed),
-                    border = BorderStroke(1.dp, Color(0xFFFECDD3)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = ledgerColors.expense),
+                    border = BorderStroke(1.dp, ledgerColors.expenseBorder),
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(12.dp)
                 ) { Text(stringResource(R.string.cf_cancel)) }
@@ -3191,23 +3154,23 @@ fun CashflowAnalysisScreen(
 @Composable
 private fun SheetSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Slate500)
+        Text(title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = LocalLedgerColors.current.textMuted)
         content()
     }
 }
 
 @Composable
 private fun SheetActionRow(text: String, action: String, enabled: Boolean, sub: String? = null, onClick: () -> Unit) {
-    Surface(shape = RoundedCornerShape(12.dp), color = Slate50, border = BorderStroke(1.dp, Slate200)) {
+    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
         Row(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Slate900, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (sub != null) Text(sub, fontSize = 11.sp, color = Slate500)
+                Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (sub != null) Text(sub, fontSize = 11.sp, color = LocalLedgerColors.current.textMuted)
             }
-            TextButton(enabled = enabled, onClick = onClick) { Text(action, fontSize = 12.sp, color = PrimaryTeal) }
+            TextButton(enabled = enabled, onClick = onClick) { Text(action, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary) }
         }
     }
 }

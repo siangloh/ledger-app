@@ -42,6 +42,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -57,7 +58,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -77,17 +77,7 @@ import com.siangloh.ledger.platform.PlatformReceiptScanner
 import com.siangloh.ledger.platform.readPlatformClipboardText
 import com.siangloh.ledger.platform.showPlatformToast
 import com.siangloh.ledger.ui.i18n.SharedStrings
-import com.siangloh.ledger.ui.theme.ExpenseRed
-import com.siangloh.ledger.ui.theme.PrimaryTeal
-import com.siangloh.ledger.ui.theme.Slate100
-import com.siangloh.ledger.ui.theme.Slate200
-import com.siangloh.ledger.ui.theme.Slate400
-import com.siangloh.ledger.ui.theme.Slate50
-import com.siangloh.ledger.ui.theme.Slate500
-import com.siangloh.ledger.ui.theme.Slate600
-import com.siangloh.ledger.ui.theme.Slate700
-import com.siangloh.ledger.ui.theme.Slate900
-import com.siangloh.ledger.ui.theme.Teal50
+import com.siangloh.ledger.ui.theme.LocalLedgerExtraColors
 
 private const val ME_PARTICIPANT_KEY = "me"
 
@@ -255,10 +245,19 @@ fun SharedSplitBillDialog(
     onLogMyShare: (amount: Double, note: String) -> Unit,
     onPickReceiptImage: (((ByteArray) -> Unit) -> Unit)? = LocalReceiptImagePicker.current
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
     val currentLang by LocaleStateHolder.language.collectAsState()
     val s = remember(currentLang) { splitBillStrings(currentLang) }
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = colorScheme.primary,
+        unfocusedBorderColor = colorScheme.outline,
+        focusedTextColor = colorScheme.onSurface,
+        unfocusedTextColor = colorScheme.onSurface,
+        cursorColor = colorScheme.primary
+    )
 
     var friends by remember { mutableStateOf<List<String>>(emptyList()) }
     var newFriendName by remember { mutableStateOf("") }
@@ -361,14 +360,14 @@ fun SharedSplitBillDialog(
                 .heightIn(max = 760.dp)
                 .testTag("split_bill_dialog"),
             shape = RoundedCornerShape(22.dp),
-            color = Slate50,
-            border = BorderStroke(1.dp, Slate200),
+            color = colorScheme.background,
+            border = BorderStroke(1.dp, colorScheme.outline),
             shadowElevation = 6.dp
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 // Header
                 Surface(
-                    color = Color.White,
+                    color = colorScheme.surface,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -387,13 +386,13 @@ fun SharedSplitBillDialog(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(CircleShape)
-                                    .background(Teal50),
+                                    .background(colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.ReceiptLong,
                                     contentDescription = null,
-                                    tint = PrimaryTeal,
+                                    tint = colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -402,12 +401,12 @@ fun SharedSplitBillDialog(
                                     text = s.title,
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Slate900
+                                    color = colorScheme.onSurface
                                 )
                                 Text(
                                     text = s.subtitle,
                                     fontSize = 12.sp,
-                                    color = Slate500,
+                                    color = extraColors.subtleText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -420,12 +419,12 @@ fun SharedSplitBillDialog(
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = "Close",
-                                tint = Slate600
+                                tint = colorScheme.onSurfaceVariant
                             )
                         }
                     }
                 }
-                HorizontalDivider(color = Slate200)
+                HorizontalDivider(color = colorScheme.outline)
 
                 // Scrollable body
                 Column(
@@ -443,8 +442,8 @@ fun SharedSplitBillDialog(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = Teal50,
-                            border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.28f)),
+                            color = colorScheme.primaryContainer,
+                            border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.28f)),
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(14.dp))
@@ -476,7 +475,7 @@ fun SharedSplitBillDialog(
                             ) {
                                 if (isScanning) {
                                     CircularProgressIndicator(
-                                        color = PrimaryTeal,
+                                        color = colorScheme.primary,
                                         strokeWidth = 2.dp,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -484,7 +483,7 @@ fun SharedSplitBillDialog(
                                     Icon(
                                         imageVector = Icons.Rounded.DocumentScanner,
                                         contentDescription = null,
-                                        tint = PrimaryTeal,
+                                        tint = colorScheme.primary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -493,15 +492,15 @@ fun SharedSplitBillDialog(
                                     text = if (isScanning) s.scanningReceipt else s.scanReceipt,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = PrimaryTeal
+                                    color = colorScheme.primary
                                 )
                             }
                         }
 
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = Color.White,
-                            border = BorderStroke(1.dp, Slate200),
+                            color = colorScheme.surface,
+                            border = BorderStroke(1.dp, colorScheme.outline),
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(14.dp))
@@ -519,7 +518,7 @@ fun SharedSplitBillDialog(
                                 Icon(
                                     imageVector = Icons.Rounded.ContentPaste,
                                     contentDescription = null,
-                                    tint = Slate700,
+                                    tint = colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(17.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
@@ -527,7 +526,7 @@ fun SharedSplitBillDialog(
                                     text = s.pasteReceipt,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Slate700
+                                    color = colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -538,8 +537,8 @@ fun SharedSplitBillDialog(
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            border = BorderStroke(1.dp, Slate200),
+                            colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+                            border = BorderStroke(1.dp, colorScheme.outline),
                             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Column(
@@ -551,14 +550,11 @@ fun SharedSplitBillDialog(
                                 OutlinedTextField(
                                     value = rawReceiptText,
                                     onValueChange = { rawReceiptText = it },
-                                    placeholder = { Text(s.pastePlaceholder, fontSize = 12.sp, color = Slate400) },
+                                    placeholder = { Text(s.pastePlaceholder, fontSize = 12.sp, color = extraColors.subtleText) },
                                     minLines = 3,
                                     maxLines = 6,
                                     shape = RoundedCornerShape(12.dp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = PrimaryTeal,
-                                        unfocusedBorderColor = Slate200
-                                    ),
+                                    colors = fieldColors,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 Row(
@@ -567,8 +563,8 @@ fun SharedSplitBillDialog(
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
-                                        color = Slate100,
-                                        border = BorderStroke(1.dp, Slate200),
+                                        color = colorScheme.surfaceVariant,
+                                        border = BorderStroke(1.dp, colorScheme.outline),
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(10.dp))
                                             .clickable {
@@ -584,14 +580,14 @@ fun SharedSplitBillDialog(
                                             text = s.pasteFromClipboard,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = Slate700,
+                                            color = colorScheme.onSurfaceVariant,
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                                         )
                                     }
                                     Spacer(Modifier.weight(1f))
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
-                                        color = PrimaryTeal,
+                                        color = extraColors.heroTealContainer,
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(10.dp))
                                             .clickable {
@@ -605,7 +601,7 @@ fun SharedSplitBillDialog(
                                             text = s.extractItems,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = Color.White,
+                                            color = extraColors.onHeroTeal,
                                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                         )
                                     }
@@ -618,8 +614,8 @@ fun SharedSplitBillDialog(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        border = BorderStroke(1.dp, Slate200),
+                        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+                        border = BorderStroke(1.dp, colorScheme.outline),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column(
@@ -635,14 +631,14 @@ fun SharedSplitBillDialog(
                                 Icon(
                                     imageVector = Icons.Rounded.Group,
                                     contentDescription = null,
-                                    tint = PrimaryTeal,
+                                    tint = colorScheme.primary,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
                                     text = s.participantsTitle,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Slate700
+                                    color = colorScheme.onSurfaceVariant
                                 )
                             }
 
@@ -653,8 +649,8 @@ fun SharedSplitBillDialog(
                                 // "Me" chip (always present)
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
-                                    color = Teal50,
-                                    border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.35f))
+                                    color = colorScheme.primaryContainer,
+                                    border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.35f))
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -664,14 +660,14 @@ fun SharedSplitBillDialog(
                                         Icon(
                                             imageVector = Icons.Rounded.Person,
                                             contentDescription = null,
-                                            tint = PrimaryTeal,
+                                            tint = colorScheme.primary,
                                             modifier = Modifier.size(14.dp)
                                         )
                                         Text(
                                             text = s.meLabel,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = PrimaryTeal
+                                            color = colorScheme.primary
                                         )
                                     }
                                 }
@@ -680,8 +676,8 @@ fun SharedSplitBillDialog(
                                 friends.forEach { friend ->
                                     Surface(
                                         shape = RoundedCornerShape(999.dp),
-                                        color = Slate100,
-                                        border = BorderStroke(1.dp, Slate200)
+                                        color = extraColors.pillSurface,
+                                        border = BorderStroke(1.dp, colorScheme.outline)
                                     ) {
                                         Row(
                                             modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
@@ -692,12 +688,12 @@ fun SharedSplitBillDialog(
                                                 text = friend,
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Medium,
-                                                color = Slate700
+                                                color = colorScheme.onSurfaceVariant
                                             )
                                             Icon(
                                                 imageVector = Icons.Rounded.Close,
                                                 contentDescription = "Remove $friend",
-                                                tint = Slate500,
+                                                tint = extraColors.subtleText,
                                                 modifier = Modifier
                                                     .size(16.dp)
                                                     .clip(CircleShape)
@@ -725,21 +721,18 @@ fun SharedSplitBillDialog(
                                 OutlinedTextField(
                                     value = newFriendName,
                                     onValueChange = { if (it.length <= 24) newFriendName = it },
-                                    placeholder = { Text(s.addFriendPlaceholder, fontSize = 13.sp, color = Slate400) },
+                                    placeholder = { Text(s.addFriendPlaceholder, fontSize = 13.sp, color = extraColors.subtleText) },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                                     keyboardActions = KeyboardActions(onDone = { addFriend() }),
                                     shape = RoundedCornerShape(12.dp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = PrimaryTeal,
-                                        unfocusedBorderColor = Slate200
-                                    ),
+                                    colors = fieldColors,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = Teal50,
-                                    border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.25f)),
+                                    color = colorScheme.primaryContainer,
+                                    border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.25f)),
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(12.dp))
                                         .clickable { addFriend() }
@@ -752,14 +745,14 @@ fun SharedSplitBillDialog(
                                         Icon(
                                             imageVector = Icons.Rounded.Add,
                                             contentDescription = null,
-                                            tint = PrimaryTeal,
+                                            tint = colorScheme.primary,
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Text(
                                             text = s.addFriendBtn,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = PrimaryTeal
+                                            color = colorScheme.primary
                                         )
                                     }
                                 }
@@ -771,8 +764,8 @@ fun SharedSplitBillDialog(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        border = BorderStroke(1.dp, Slate200),
+                        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+                        border = BorderStroke(1.dp, colorScheme.outline),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column(
@@ -785,7 +778,7 @@ fun SharedSplitBillDialog(
                                 text = s.itemsTitle,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Slate700
+                                color = colorScheme.onSurfaceVariant
                             )
 
                             // Quick-add item row
@@ -797,15 +790,12 @@ fun SharedSplitBillDialog(
                                 OutlinedTextField(
                                     value = newItemName,
                                     onValueChange = { if (it.length <= 48) newItemName = it },
-                                    placeholder = { Text(s.itemNamePlaceholder, fontSize = 12.sp, color = Slate400) },
+                                    placeholder = { Text(s.itemNamePlaceholder, fontSize = 12.sp, color = extraColors.subtleText) },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                                     shape = RoundedCornerShape(12.dp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = PrimaryTeal,
-                                        unfocusedBorderColor = Slate200
-                                    ),
-                                    modifier = Modifier.weight(1.45f)
+                                    colors = fieldColors,
+                                    modifier = Modifier.weight(1.3f)
                                 )
                                 OutlinedTextField(
                                     value = newItemAmount,
@@ -815,7 +805,7 @@ fun SharedSplitBillDialog(
                                             newItemAmount = sanitized
                                         }
                                     },
-                                    placeholder = { Text(s.itemAmountPlaceholder, fontSize = 12.sp, color = Slate400) },
+                                    placeholder = { Text(s.itemAmountPlaceholder, fontSize = 12.sp, color = extraColors.subtleText) },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(
                                         keyboardType = KeyboardType.Decimal,
@@ -824,17 +814,14 @@ fun SharedSplitBillDialog(
                                     keyboardActions = KeyboardActions(onDone = { addManualItem() }),
                                     textStyle = TextStyle(fontFeatureSettings = "tnum"),
                                     shape = RoundedCornerShape(12.dp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = PrimaryTeal,
-                                        unfocusedBorderColor = Slate200
-                                    ),
-                                    modifier = Modifier.weight(0.85f)
+                                    colors = fieldColors,
+                                    modifier = Modifier.weight(0.95f)
                                 )
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = PrimaryTeal,
+                                    color = extraColors.heroTealContainer,
                                     modifier = Modifier
-                                        .size(48.dp)
+                                        .size(44.dp)
                                         .clip(RoundedCornerShape(12.dp))
                                         .testTag("split_bill_btn_add_item")
                                         .clickable { addManualItem() }
@@ -843,7 +830,7 @@ fun SharedSplitBillDialog(
                                         Icon(
                                             imageVector = Icons.Rounded.Add,
                                             contentDescription = s.addItemBtn,
-                                            tint = Color.White,
+                                            tint = extraColors.onHeroTeal,
                                             modifier = Modifier.size(22.dp)
                                         )
                                     }
@@ -854,7 +841,7 @@ fun SharedSplitBillDialog(
                                 Text(
                                     text = s.emptyItemsHint,
                                     fontSize = 12.sp,
-                                    color = Slate500,
+                                    color = extraColors.subtleText,
                                     modifier = Modifier.padding(vertical = 6.dp)
                                 )
                             } else {
@@ -903,8 +890,8 @@ fun SharedSplitBillDialog(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        border = BorderStroke(1.dp, Slate200),
+                        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+                        border = BorderStroke(1.dp, colorScheme.outline),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column(
@@ -917,7 +904,7 @@ fun SharedSplitBillDialog(
                                 text = s.chargesTitle,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Slate700
+                                color = colorScheme.onSurfaceVariant
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -947,8 +934,8 @@ fun SharedSplitBillDialog(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        border = BorderStroke(1.dp, Slate200),
+                        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+                        border = BorderStroke(1.dp, colorScheme.outline),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column(
@@ -961,7 +948,7 @@ fun SharedSplitBillDialog(
                                 text = s.breakdownTitle,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Slate700
+                                color = colorScheme.onSurfaceVariant
                             )
 
                             BreakdownSummaryRow(
@@ -990,7 +977,7 @@ fun SharedSplitBillDialog(
                             )
 
                             HorizontalDivider(
-                                color = Slate200,
+                                color = colorScheme.outline,
                                 modifier = Modifier.padding(vertical = 4.dp)
                             )
 
@@ -998,10 +985,10 @@ fun SharedSplitBillDialog(
                                 val isMe = person == meKey
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (isMe) Teal50 else Slate50,
+                                    color = if (isMe) colorScheme.primaryContainer else colorScheme.background,
                                     border = BorderStroke(
                                         width = 1.dp,
-                                        color = if (isMe) PrimaryTeal.copy(alpha = 0.3f) else Slate200
+                                        color = if (isMe) colorScheme.primary.copy(alpha = 0.3f) else colorScheme.outline
                                     ),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -1019,21 +1006,21 @@ fun SharedSplitBillDialog(
                                             Icon(
                                                 imageVector = Icons.Rounded.Person,
                                                 contentDescription = null,
-                                                tint = if (isMe) PrimaryTeal else Slate500,
+                                                tint = if (isMe) colorScheme.primary else extraColors.subtleText,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Text(
                                                 text = if (isMe) s.meLabel else person,
                                                 fontSize = 14.sp,
                                                 fontWeight = if (isMe) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isMe) PrimaryTeal else Slate900
+                                                color = if (isMe) colorScheme.primary else colorScheme.onSurface
                                             )
                                         }
                                         Text(
                                             text = "RM ${formatMoney(share)}",
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (isMe) PrimaryTeal else Slate900,
+                                            color = if (isMe) colorScheme.primary else colorScheme.onSurface,
                                             style = TextStyle(fontFeatureSettings = "tnum")
                                         )
                                     }
@@ -1044,9 +1031,9 @@ fun SharedSplitBillDialog(
                 }
 
                 // Sticky Primary Action Bar
-                HorizontalDivider(color = Slate200)
+                HorizontalDivider(color = colorScheme.outline)
                 Surface(
-                    color = Color.White,
+                    color = colorScheme.surface,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Button(
@@ -1058,10 +1045,10 @@ fun SharedSplitBillDialog(
                         enabled = myShare > 0.0,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = PrimaryTeal,
-                            contentColor = Color.White,
-                            disabledContainerColor = Slate200,
-                            disabledContentColor = Slate500
+                            containerColor = extraColors.heroTealContainer,
+                            contentColor = extraColors.onHeroTeal,
+                            disabledContainerColor = colorScheme.surfaceVariant,
+                            disabledContentColor = extraColors.subtleText
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1100,10 +1087,12 @@ private fun SplitItemRow(
     onSelectAll: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Slate50,
-        border = BorderStroke(1.dp, Slate200),
+        color = colorScheme.background,
+        border = BorderStroke(1.dp, colorScheme.outline),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -1121,7 +1110,7 @@ private fun SplitItemRow(
                     text = item.name,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Slate900,
+                    color = colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -1131,7 +1120,7 @@ private fun SplitItemRow(
                     text = "RM ${formatMoney(item.amount)}",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900,
+                    color = colorScheme.onSurface,
                     style = TextStyle(fontFeatureSettings = "tnum")
                 )
                 IconButton(
@@ -1141,7 +1130,7 @@ private fun SplitItemRow(
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,
                         contentDescription = "Delete item",
-                        tint = ExpenseRed.copy(alpha = 0.8f),
+                        tint = extraColors.expense.copy(alpha = 0.85f),
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -1178,12 +1167,13 @@ private fun AssigneeMiniChip(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = if (selected) Teal50 else Color.White,
+        color = if (selected) colorScheme.primaryContainer else colorScheme.surface,
         border = BorderStroke(
             width = 1.dp,
-            color = if (selected) PrimaryTeal else Slate200
+            color = if (selected) colorScheme.primary else colorScheme.outline
         ),
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
@@ -1193,7 +1183,7 @@ private fun AssigneeMiniChip(
             text = label,
             fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (selected) PrimaryTeal else Slate600,
+            color = if (selected) colorScheme.primary else colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }
@@ -1206,12 +1196,13 @@ private fun ChargeToggleChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = if (selected) Teal50 else Slate100,
+        color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceVariant,
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) PrimaryTeal else Slate200
+            color = if (selected) colorScheme.primary else colorScheme.outline
         ),
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
@@ -1226,7 +1217,7 @@ private fun ChargeToggleChip(
                 Icon(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = null,
-                    tint = PrimaryTeal,
+                    tint = colorScheme.primary,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(Modifier.width(5.dp))
@@ -1235,7 +1226,7 @@ private fun ChargeToggleChip(
                 text = label,
                 fontSize = 13.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) PrimaryTeal else Slate700
+                color = if (selected) colorScheme.primary else colorScheme.onSurfaceVariant
             )
         }
     }
@@ -1247,6 +1238,8 @@ private fun BreakdownSummaryRow(
     value: String,
     isMuted: Boolean
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -1256,13 +1249,13 @@ private fun BreakdownSummaryRow(
             text = label,
             fontSize = if (isMuted) 13.sp else 14.sp,
             fontWeight = if (isMuted) FontWeight.Normal else FontWeight.Bold,
-            color = if (isMuted) Slate500 else Slate900
+            color = if (isMuted) extraColors.subtleText else colorScheme.onSurface
         )
         Text(
             text = value,
             fontSize = if (isMuted) 13.sp else 15.sp,
             fontWeight = if (isMuted) FontWeight.Medium else FontWeight.Bold,
-            color = if (isMuted) Slate700 else Slate900,
+            color = if (isMuted) colorScheme.onSurfaceVariant else colorScheme.onSurface,
             style = TextStyle(fontFeatureSettings = "tnum")
         )
     }

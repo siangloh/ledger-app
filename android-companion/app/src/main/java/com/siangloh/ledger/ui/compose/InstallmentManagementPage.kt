@@ -43,6 +43,8 @@ fun InstallmentManagementPage(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
     var editingInst by remember { mutableStateOf<InstallmentRecord?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
@@ -57,7 +59,7 @@ fun InstallmentManagementPage(
                         text = stringResource(R.string.inst_title),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate900
+                        color = colorScheme.onSurface
                     )
                 },
                 navigationIcon = {
@@ -65,7 +67,7 @@ fun InstallmentManagementPage(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.common_back),
-                            tint = Slate800
+                            tint = colorScheme.onSurface
                         )
                     }
                 },
@@ -74,14 +76,14 @@ fun InstallmentManagementPage(
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = stringResource(R.string.common_add),
-                            tint = Color(0xFFD97706)
+                            tint = ledgerColors.warning
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = colorScheme.surface)
             )
         },
-        containerColor = Slate50
+        containerColor = colorScheme.background
     ) { paddingValues ->
         val totalRemaining = installments.sumOf { it.remainingAmount }
         LazyColumn(
@@ -95,8 +97,8 @@ fun InstallmentManagementPage(
             item {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Slate200),
+                    color = colorScheme.surface,
+                    border = BorderStroke(1.dp, colorScheme.outline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -107,18 +109,18 @@ fun InstallmentManagementPage(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text(text = stringResource(R.string.inst_total_remaining_label), fontSize = 13.sp, color = Slate600)
+                            Text(text = stringResource(R.string.inst_total_remaining_label), fontSize = 13.sp, color = colorScheme.onSurfaceVariant)
                             Text(
                                 text = stringResource(R.string.inst_count_fmt, installments.size),
                                 fontSize = 11.sp,
-                                color = Slate400
+                                color = ledgerColors.textSubtle
                             )
                         }
                         Text(
                             text = String.format(Locale.getDefault(), "RM %.2f", totalRemaining),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = ExpenseRed
+                            color = ledgerColors.expense
                         )
                     }
                 }
@@ -137,13 +139,13 @@ fun InstallmentManagementPage(
                             modifier = Modifier
                                 .size(64.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFFEF3C7)),
+                                .background(ledgerColors.warningBg),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.DateRange,
                                 contentDescription = null,
-                                tint = Color(0xFFD97706),
+                                tint = ledgerColors.warning,
                                 modifier = Modifier.size(32.dp)
                             )
                         }
@@ -152,19 +154,19 @@ fun InstallmentManagementPage(
                             text = stringResource(R.string.inst_empty_title),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate800
+                            color = colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = stringResource(R.string.inst_empty_desc),
                             fontSize = 12.sp,
-                            color = Slate500,
+                            color = ledgerColors.textMuted,
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Button(
                             onClick = { showAddDialog = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)),
+                            colors = ButtonDefaults.buttonColors(containerColor = WarningAmber, contentColor = Color.White),
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.defaultMinSize(minHeight = 44.dp)
                         ) {
@@ -181,8 +183,8 @@ fun InstallmentManagementPage(
                             .fillMaxWidth()
                             .clickable { editingInst = inst },
                         shape = RoundedCornerShape(10.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        border = BorderStroke(1.dp, Slate200)
+                        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+                        border = BorderStroke(1.dp, colorScheme.outline)
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Row(
@@ -190,12 +192,12 @@ fun InstallmentManagementPage(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(text = inst.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Slate900)
+                                Text(text = inst.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface)
                                 Text(
                                     text = String.format(Locale.getDefault(), "RM %.2f", inst.remainingAmount),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = ExpenseRed
+                                    color = ledgerColors.expense
                                 )
                             }
                             Spacer(modifier = Modifier.height(4.dp))
@@ -207,7 +209,7 @@ fun InstallmentManagementPage(
                                 Text(
                                     text = stringResource(R.string.inst_progress_fmt, inst.paidPeriods, inst.tenureMonths, String.format(Locale.getDefault(), "%.2f", inst.monthlyAmount)),
                                     fontSize = 11.sp,
-                                    color = Slate500
+                                    color = ledgerColors.textMuted
                                 )
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     TextButton(
@@ -226,10 +228,10 @@ fun InstallmentManagementPage(
                                         },
                                         enabled = inst.paidPeriods < inst.tenureMonths && !isSubmitting
                                     ) {
-                                        Text(stringResource(R.string.inst_checkin_btn), fontSize = 12.sp, color = PrimaryTeal, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.inst_checkin_btn), fontSize = 12.sp, color = colorScheme.primary, fontWeight = FontWeight.Bold)
                                     }
                                     IconButton(onClick = { editingInst = inst }, modifier = Modifier.size(36.dp)) {
-                                        Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.common_edit), tint = Slate400, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.common_edit), tint = ledgerColors.textSubtle, modifier = Modifier.size(16.dp))
                                     }
                                 }
                             }
@@ -241,8 +243,8 @@ fun InstallmentManagementPage(
                                     .fillMaxWidth()
                                     .height(5.dp)
                                     .clip(RoundedCornerShape(3.dp)),
-                                color = if (progressPct >= 1f) IncomeGreen else Color(0xFFD97706),
-                                trackColor = Slate100
+                                color = if (progressPct >= 1f) ledgerColors.income else ledgerColors.warning,
+                                trackColor = colorScheme.outlineVariant
                             )
                         }
                     }
@@ -269,13 +271,13 @@ fun InstallmentManagementPage(
                 showAddDialog = false
                 editingInst = null
             },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
             title = {
                 Text(
                     text = if (activeInst != null) stringResource(R.string.inst_dialog_edit_title) else stringResource(R.string.inst_dialog_add_title),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
@@ -283,52 +285,52 @@ fun InstallmentManagementPage(
                     OutlinedTextField(
                         value = titleInput,
                         onValueChange = { titleInput = it },
-                        label = { Text(stringResource(R.string.inst_name_hint), color = Slate600) },
+                        label = { Text(stringResource(R.string.inst_name_hint)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = LocalTextStyle.current.copy(color = Slate900),
+                        textStyle = LocalTextStyle.current.copy(color = colorScheme.onSurface),
                         colors = ledgerInputColors()
                     )
                     OutlinedTextField(
                         value = totalAmountInput,
                         onValueChange = { totalAmountInput = it },
-                        label = { Text(stringResource(R.string.inst_total_amount_label), color = Slate600) },
-                        placeholder = { Text("0.00", color = Slate400) },
+                        label = { Text(stringResource(R.string.inst_total_amount_label)) },
+                        placeholder = { Text("0.00") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = LocalTextStyle.current.copy(color = Slate900),
+                        textStyle = LocalTextStyle.current.copy(color = colorScheme.onSurface),
                         colors = ledgerInputColors()
                     )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = tenureInput,
                             onValueChange = { tenureInput = it },
-                            label = { Text(stringResource(R.string.inst_tenure_label), color = Slate600) },
-                            placeholder = { Text("12", color = Slate400) },
+                            label = { Text(stringResource(R.string.inst_tenure_label)) },
+                            placeholder = { Text("12") },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
-                            textStyle = LocalTextStyle.current.copy(color = Slate900),
+                            textStyle = LocalTextStyle.current.copy(color = colorScheme.onSurface),
                             colors = ledgerInputColors()
                         )
                         OutlinedTextField(
                             value = paidInput,
                             onValueChange = { paidInput = it },
-                            label = { Text(stringResource(R.string.inst_paid_periods_label), color = Slate600) },
-                            placeholder = { Text("0", color = Slate400) },
+                            label = { Text(stringResource(R.string.inst_paid_periods_label)) },
+                            placeholder = { Text("0") },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
-                            textStyle = LocalTextStyle.current.copy(color = Slate900),
+                            textStyle = LocalTextStyle.current.copy(color = colorScheme.onSurface),
                             colors = ledgerInputColors()
                         )
                     }
                     OutlinedTextField(
                         value = monthlyInput,
                         onValueChange = { monthlyInput = it },
-                        label = { Text(stringResource(R.string.inst_monthly_amount_label), color = Slate600) },
-                        placeholder = { Text(stringResource(R.string.inst_optional_placeholder), color = Slate400) },
+                        label = { Text(stringResource(R.string.inst_monthly_amount_label)) },
+                        placeholder = { Text(stringResource(R.string.inst_optional_placeholder)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = LocalTextStyle.current.copy(color = Slate900),
+                        textStyle = LocalTextStyle.current.copy(color = colorScheme.onSurface),
                         colors = ledgerInputColors()
                     )
                 }
@@ -354,7 +356,7 @@ fun InstallmentManagementPage(
                             enabled = !isSubmitting,
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                         ) {
-                            Text(stringResource(R.string.common_delete), color = ExpenseRed)
+                            Text(stringResource(R.string.common_delete), color = ledgerColors.expense)
                         }
                     }
 
@@ -392,7 +394,7 @@ fun InstallmentManagementPage(
                             }
                         },
                         enabled = !isSubmitting,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)),
+                        colors = ButtonDefaults.buttonColors(containerColor = WarningAmber, contentColor = Color.White),
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     ) {
                         Text(stringResource(R.string.common_save), color = Color.White)
@@ -407,7 +409,7 @@ fun InstallmentManagementPage(
                     },
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                    Text(stringResource(R.string.common_cancel), color = colorScheme.onSurfaceVariant)
                 }
             }
         )

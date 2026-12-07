@@ -49,9 +49,6 @@ import com.siangloh.ledger.ui.compose.theme.*
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-private val SavingsBlue = Color(0xFF0284C7)
-private val SavingsBg = Color(0xFFF0F9FF)
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun SubscriptionManagementPage(
@@ -66,6 +63,8 @@ fun SubscriptionManagementPage(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
     var localAccounts by remember { mutableStateOf(accounts) }
     var isSyncing by remember { mutableStateOf(false) }
@@ -123,7 +122,7 @@ fun SubscriptionManagementPage(
                             },
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate900
+                            color = colorScheme.onSurface
                         )
                     },
                     navigationIcon = {
@@ -131,7 +130,7 @@ fun SubscriptionManagementPage(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(R.string.common_back),
-                                tint = Slate800
+                                tint = colorScheme.onSurface
                             )
                         }
                     },
@@ -157,9 +156,9 @@ fun SubscriptionManagementPage(
                                 imageVector = Icons.Default.Sync,
                                 contentDescription = stringResource(R.string.sub_sync_btn_desc),
                                 tint = when (pagerState.currentPage) {
-                                    0 -> PrimaryTeal
-                                    1 -> SavingsBlue
-                                    else -> IncomeGreen
+                                    0 -> colorScheme.primary
+                                    1 -> ledgerColors.info
+                                    else -> ledgerColors.income
                                 }
                             )
                         }
@@ -174,25 +173,25 @@ fun SubscriptionManagementPage(
                                 imageVector = Icons.Default.Add,
                                 contentDescription = stringResource(R.string.common_add),
                                 tint = when (pagerState.currentPage) {
-                                    0 -> PrimaryTeal
-                                    1 -> SavingsBlue
-                                    else -> IncomeGreen
+                                    0 -> colorScheme.primary
+                                    1 -> ledgerColors.info
+                                    else -> ledgerColors.income
                                 }
                             )
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = colorScheme.surface)
                 )
 
                 TabRow(
                     selectedTabIndex = pagerState.currentPage,
-                    containerColor = Color.White,
+                    containerColor = colorScheme.surface,
                     contentColor = when (pagerState.currentPage) {
-                        0 -> PrimaryTeal
-                        1 -> SavingsBlue
-                        else -> IncomeGreen
+                        0 -> colorScheme.primary
+                        1 -> ledgerColors.info
+                        else -> ledgerColors.income
                     },
-                    divider = { HorizontalDivider(color = Slate200) }
+                    divider = { HorizontalDivider(color = colorScheme.outline) }
                 ) {
                     Tab(
                         selected = pagerState.currentPage == 0,
@@ -242,7 +241,7 @@ fun SubscriptionManagementPage(
                 }
             }
         },
-        containerColor = Slate50
+        containerColor = colorScheme.background
     ) { paddingValues ->
         HorizontalPager(
             state = pagerState,
@@ -262,8 +261,8 @@ fun SubscriptionManagementPage(
                 item {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, Slate200),
+                        color = colorScheme.surface,
+                        border = BorderStroke(1.dp, colorScheme.outline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -274,18 +273,18 @@ fun SubscriptionManagementPage(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column {
-                                Text(text = stringResource(R.string.sub_expense_overview), fontSize = 13.sp, color = Slate600)
+                                Text(text = stringResource(R.string.sub_expense_overview), fontSize = 13.sp, color = colorScheme.onSurfaceVariant)
                                 Text(
                                     text = stringResource(R.string.sub_expense_count_fmt, subscriptions.size),
                                     fontSize = 11.sp,
-                                    color = Slate400
+                                    color = ledgerColors.textSubtle
                                 )
                             }
                             Text(
                                 text = stringResource(R.string.sub_amount_monthly_fmt, String.format(Locale.getDefault(), "%.2f", totalCost)),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = PrimaryTeal
+                                color = colorScheme.primary
                             )
                         }
                     }
@@ -304,13 +303,13 @@ fun SubscriptionManagementPage(
                                 modifier = Modifier
                                     .size(64.dp)
                                     .clip(CircleShape)
-                                    .background(PrimaryTealSubtle),
+                                    .background(colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Repeat,
                                     contentDescription = null,
-                                    tint = PrimaryTeal,
+                                    tint = colorScheme.primary,
                                     modifier = Modifier.size(32.dp)
                                 )
                             }
@@ -319,19 +318,19 @@ fun SubscriptionManagementPage(
                                 text = stringResource(R.string.sub_empty_expense_title),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Slate800
+                                color = colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = stringResource(R.string.sub_empty_expense_desc),
                                 fontSize = 12.sp,
-                                color = Slate500,
+                                color = ledgerColors.textMuted,
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             Button(
                                 onClick = { showAddSubDialog = true },
-                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                                colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid, contentColor = Color.White),
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier.defaultMinSize(minHeight = 44.dp)
                             ) {
@@ -348,8 +347,8 @@ fun SubscriptionManagementPage(
                                 .fillMaxWidth()
                                 .clickable { editingSub = sub },
                             shape = RoundedCornerShape(10.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            border = BorderStroke(1.dp, Slate200)
+                            colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+                            border = BorderStroke(1.dp, colorScheme.outline)
                         ) {
                             Column(
                                 modifier = Modifier
@@ -362,24 +361,24 @@ fun SubscriptionManagementPage(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(text = sub.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Slate900)
+                                        Text(text = sub.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface)
                                         Spacer(modifier = Modifier.height(2.dp))
                                         Text(
                                             text = stringResource(R.string.sub_item_cat_date_fmt, CategoryUiHelper.getLocalizedCategoryName(context, sub.category), CategoryUiHelper.formatBillingCycle(context, sub.nextBillingDate)),
                                             fontSize = 11.sp,
-                                            color = Slate500
+                                            color = ledgerColors.textMuted
                                         )
                                     }
                                     Text(
                                         text = String.format(Locale.getDefault(), "RM %.2f", sub.cost),
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Slate900
+                                        color = colorScheme.onSurface
                                     )
                                 }
 
                                 Spacer(modifier = Modifier.height(10.dp))
-                                HorizontalDivider(color = Slate100)
+                                HorizontalDivider(color = colorScheme.outlineVariant)
                                 Spacer(modifier = Modifier.height(8.dp))
 
                                 Row(
@@ -389,7 +388,7 @@ fun SubscriptionManagementPage(
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
-                                        color = if (!sub.accountName.isNullOrBlank()) Teal50 else Slate100
+                                        color = if (!sub.accountName.isNullOrBlank()) colorScheme.primaryContainer else colorScheme.surfaceVariant
                                     ) {
                                         val accText = sub.accountName ?: stringResource(R.string.sub_unbound_account)
                                         val icon = when {
@@ -402,7 +401,7 @@ fun SubscriptionManagementPage(
                                             text = if (!sub.accountName.isNullOrBlank()) "$icon$accText" else stringResource(R.string.sub_unbound_account),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Medium,
-                                            color = if (!sub.accountName.isNullOrBlank()) PrimaryTeal else Slate500,
+                                            color = if (!sub.accountName.isNullOrBlank()) colorScheme.primary else ledgerColors.textMuted,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
                                     }
@@ -423,16 +422,16 @@ fun SubscriptionManagementPage(
                                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                                             modifier = Modifier.height(30.dp),
                                             shape = RoundedCornerShape(6.dp),
-                                            border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.5f))
+                                            border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.5f))
                                         ) {
-                                            Icon(Icons.Default.Check, contentDescription = null, tint = PrimaryTeal, modifier = Modifier.size(14.dp))
+                                            Icon(Icons.Default.Check, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(14.dp))
                                             Spacer(Modifier.width(4.dp))
-                                            Text(stringResource(R.string.sub_quick_record_btn), fontSize = 11.sp, color = PrimaryTeal, fontWeight = FontWeight.Bold)
+                                            Text(stringResource(R.string.sub_quick_record_btn), fontSize = 11.sp, color = colorScheme.primary, fontWeight = FontWeight.Bold)
                                         }
 
                                         Spacer(modifier = Modifier.width(6.dp))
                                         IconButton(onClick = { editingSub = sub }, modifier = Modifier.size(30.dp)) {
-                                            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.common_edit), tint = Slate400, modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.common_edit), tint = ledgerColors.textSubtle, modifier = Modifier.size(16.dp))
                                         }
                                     }
                                 }
@@ -453,8 +452,8 @@ fun SubscriptionManagementPage(
                 item {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, Slate200),
+                        color = colorScheme.surface,
+                        border = BorderStroke(1.dp, colorScheme.outline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -465,18 +464,18 @@ fun SubscriptionManagementPage(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column {
-                                Text(text = stringResource(R.string.sub_savings_overview), fontSize = 13.sp, color = Slate600)
+                                Text(text = stringResource(R.string.sub_savings_overview), fontSize = 13.sp, color = colorScheme.onSurfaceVariant)
                                 Text(
                                     text = stringResource(R.string.sub_savings_count_fmt, fixedSavings.size),
                                     fontSize = 11.sp,
-                                    color = Slate400
+                                    color = ledgerColors.textSubtle
                                 )
                             }
                             Text(
                                 text = stringResource(R.string.sub_amount_monthly_fmt, String.format(Locale.getDefault(), "%.2f", totalSavings)),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = SavingsBlue
+                                color = ledgerColors.info
                             )
                         }
                     }
@@ -495,13 +494,13 @@ fun SubscriptionManagementPage(
                                 modifier = Modifier
                                     .size(64.dp)
                                     .clip(CircleShape)
-                                    .background(SavingsBlue.copy(alpha = 0.1f)),
+                                    .background(ledgerColors.infoBg),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Savings,
                                     contentDescription = null,
-                                    tint = SavingsBlue,
+                                    tint = ledgerColors.info,
                                     modifier = Modifier.size(32.dp)
                                 )
                             }
@@ -510,19 +509,19 @@ fun SubscriptionManagementPage(
                                 text = stringResource(R.string.sub_empty_savings_title),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Slate700
+                                color = colorScheme.onSurface
                             )
                             Text(
                                 text = stringResource(R.string.sub_empty_savings_desc),
                                 fontSize = 12.sp,
-                                color = Slate400,
+                                color = ledgerColors.textMuted,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(top = 4.dp, start = 32.dp, end = 32.dp)
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             Button(
                                 onClick = { showAddSavingsDialog = true },
-                                colors = ButtonDefaults.buttonColors(containerColor = SavingsBlue),
+                                colors = ButtonDefaults.buttonColors(containerColor = Sky700, contentColor = Color.White),
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -536,8 +535,8 @@ fun SubscriptionManagementPage(
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            border = BorderStroke(1.dp, Slate200)
+                            colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+                            border = BorderStroke(1.dp, colorScheme.outline)
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
                                 Row(
@@ -553,13 +552,13 @@ fun SubscriptionManagementPage(
                                             modifier = Modifier
                                                 .size(36.dp)
                                                 .clip(CircleShape)
-                                                .background(SavingsBlue.copy(alpha = 0.12f)),
+                                                .background(ledgerColors.infoBg),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Savings,
                                                 contentDescription = null,
-                                                tint = SavingsBlue,
+                                                tint = ledgerColors.info,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
@@ -569,12 +568,12 @@ fun SubscriptionManagementPage(
                                                 text = saving.name,
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Slate900
+                                                color = colorScheme.onSurface
                                             )
                                             Text(
                                                 text = stringResource(R.string.sub_saving_item_fmt, CategoryUiHelper.formatBillingCycle(context, saving.arrivalDay), CategoryUiHelper.getLocalizedCategoryName(context, saving.category)),
                                                 fontSize = 11.sp,
-                                                color = Slate500
+                                                color = ledgerColors.textMuted
                                             )
                                         }
                                     }
@@ -583,12 +582,12 @@ fun SubscriptionManagementPage(
                                         text = String.format(Locale.getDefault(), "RM %.2f", saving.amount),
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = SavingsBlue
+                                        color = ledgerColors.info
                                     )
                                 }
 
                                 Spacer(modifier = Modifier.height(10.dp))
-                                HorizontalDivider(color = Slate100)
+                                HorizontalDivider(color = colorScheme.outlineVariant)
                                 Spacer(modifier = Modifier.height(8.dp))
 
                                 Row(
@@ -605,13 +604,13 @@ fun SubscriptionManagementPage(
                                     }
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
-                                        color = if (!saving.accountName.isNullOrBlank()) SavingsBg else Slate100
+                                        color = if (!saving.accountName.isNullOrBlank()) ledgerColors.infoBg else colorScheme.surfaceVariant
                                     ) {
                                         Text(
                                             text = if (!saving.accountName.isNullOrBlank()) "$icon$accText" else stringResource(R.string.sub_unbound_account),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Medium,
-                                            color = if (!saving.accountName.isNullOrBlank()) SavingsBlue else Slate500,
+                                            color = if (!saving.accountName.isNullOrBlank()) ledgerColors.info else ledgerColors.textMuted,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
                                     }
@@ -619,13 +618,13 @@ fun SubscriptionManagementPage(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
-                                            color = if (saving.isActive) SavingsBg else Slate100
+                                            color = if (saving.isActive) ledgerColors.infoBg else colorScheme.surfaceVariant
                                         ) {
                                             Text(
                                                 text = if (saving.isActive) stringResource(R.string.sub_status_active) else stringResource(R.string.sub_status_paused),
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Medium,
-                                                color = if (saving.isActive) SavingsBlue else Slate500,
+                                                color = if (saving.isActive) ledgerColors.info else ledgerColors.textMuted,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                             )
                                         }
@@ -647,16 +646,16 @@ fun SubscriptionManagementPage(
                                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                                             modifier = Modifier.height(30.dp),
                                             shape = RoundedCornerShape(6.dp),
-                                            border = BorderStroke(1.dp, SavingsBlue.copy(alpha = 0.5f))
+                                            border = BorderStroke(1.dp, ledgerColors.info.copy(alpha = 0.5f))
                                         ) {
-                                            Icon(Icons.Default.Check, contentDescription = null, tint = SavingsBlue, modifier = Modifier.size(14.dp))
+                                            Icon(Icons.Default.Check, contentDescription = null, tint = ledgerColors.info, modifier = Modifier.size(14.dp))
                                             Spacer(Modifier.width(4.dp))
-                                            Text(stringResource(R.string.sub_quick_deposit_btn), fontSize = 11.sp, color = SavingsBlue, fontWeight = FontWeight.Bold)
+                                            Text(stringResource(R.string.sub_quick_deposit_btn), fontSize = 11.sp, color = ledgerColors.info, fontWeight = FontWeight.Bold)
                                         }
 
                                         Spacer(modifier = Modifier.width(6.dp))
                                         IconButton(onClick = { editingSavings = saving }, modifier = Modifier.size(30.dp)) {
-                                            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.common_edit), tint = Slate400, modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.common_edit), tint = ledgerColors.textSubtle, modifier = Modifier.size(16.dp))
                                         }
                                     }
                                 }
@@ -677,8 +676,8 @@ fun SubscriptionManagementPage(
                 item {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, Slate200),
+                        color = colorScheme.surface,
+                        border = BorderStroke(1.dp, colorScheme.outline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -689,18 +688,18 @@ fun SubscriptionManagementPage(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column {
-                                Text(text = stringResource(R.string.sub_income_overview), fontSize = 13.sp, color = Slate600)
+                                Text(text = stringResource(R.string.sub_income_overview), fontSize = 13.sp, color = colorScheme.onSurfaceVariant)
                                 Text(
                                     text = stringResource(R.string.sub_income_count_fmt, fixedIncomes.size),
                                     fontSize = 11.sp,
-                                    color = Slate400
+                                    color = ledgerColors.textSubtle
                                 )
                             }
                             Text(
                                 text = stringResource(R.string.sub_income_monthly_fmt, String.format(Locale.getDefault(), "%.2f", totalIncome)),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = IncomeGreen
+                                color = ledgerColors.income
                             )
                         }
                     }
@@ -719,13 +718,13 @@ fun SubscriptionManagementPage(
                                 modifier = Modifier
                                     .size(64.dp)
                                     .clip(CircleShape)
-                                    .background(IncomeGreen.copy(alpha = 0.12f)),
+                                    .background(ledgerColors.incomeBg),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.AccountBalanceWallet,
                                     contentDescription = null,
-                                    tint = IncomeGreen,
+                                    tint = ledgerColors.income,
                                     modifier = Modifier.size(32.dp)
                                 )
                             }
@@ -734,19 +733,19 @@ fun SubscriptionManagementPage(
                                 text = stringResource(R.string.sub_empty_income_title),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Slate800
+                                color = colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = stringResource(R.string.sub_empty_income_desc),
                                 fontSize = 12.sp,
-                                color = Slate500,
+                                color = ledgerColors.textMuted,
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             Button(
                                 onClick = { showAddIncomeDialog = true },
-                                colors = ButtonDefaults.buttonColors(containerColor = IncomeGreen),
+                                colors = ButtonDefaults.buttonColors(containerColor = IncomeGreen, contentColor = Color.White),
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier.defaultMinSize(minHeight = 44.dp)
                             ) {
@@ -763,8 +762,8 @@ fun SubscriptionManagementPage(
                                 .fillMaxWidth()
                                 .clickable { editingIncome = income },
                             shape = RoundedCornerShape(10.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            border = BorderStroke(1.dp, Slate200)
+                            colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+                            border = BorderStroke(1.dp, colorScheme.outline)
                         ) {
                             Column(
                                 modifier = Modifier
@@ -784,13 +783,13 @@ fun SubscriptionManagementPage(
                                             modifier = Modifier
                                                 .size(36.dp)
                                                 .clip(CircleShape)
-                                                .background(IncomeGreen.copy(alpha = 0.12f)),
+                                                .background(ledgerColors.incomeBg),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.AccountBalanceWallet,
                                                 contentDescription = null,
-                                                tint = IncomeGreen,
+                                                tint = ledgerColors.income,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
@@ -800,12 +799,12 @@ fun SubscriptionManagementPage(
                                                 text = income.name,
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Slate900
+                                                color = colorScheme.onSurface
                                             )
                                             Text(
                                                 text = stringResource(R.string.sub_saving_item_fmt, CategoryUiHelper.formatBillingCycle(context, income.arrivalDay), CategoryUiHelper.getLocalizedCategoryName(context, income.category)),
                                                 fontSize = 11.sp,
-                                                color = Slate500
+                                                color = ledgerColors.textMuted
                                             )
                                         }
                                     }
@@ -814,12 +813,12 @@ fun SubscriptionManagementPage(
                                         text = String.format(Locale.getDefault(), "+RM %.2f", income.amount),
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = IncomeGreen
+                                        color = ledgerColors.income
                                     )
                                 }
 
                                 Spacer(modifier = Modifier.height(10.dp))
-                                HorizontalDivider(color = Slate100)
+                                HorizontalDivider(color = colorScheme.outlineVariant)
                                 Spacer(modifier = Modifier.height(8.dp))
 
                                 Row(
@@ -829,13 +828,13 @@ fun SubscriptionManagementPage(
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
-                                        color = if (income.isActive) Teal50 else Slate100
+                                        color = if (income.isActive) ledgerColors.incomeBg else colorScheme.surfaceVariant
                                     ) {
                                         Text(
                                             text = if (income.isActive) stringResource(R.string.sub_status_active) else stringResource(R.string.sub_status_paused),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Medium,
-                                            color = if (income.isActive) PrimaryTeal else Slate500,
+                                            color = if (income.isActive) ledgerColors.income else ledgerColors.textMuted,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
                                     }
@@ -856,16 +855,16 @@ fun SubscriptionManagementPage(
                                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                                             modifier = Modifier.height(30.dp),
                                             shape = RoundedCornerShape(6.dp),
-                                            border = BorderStroke(1.dp, IncomeGreen.copy(alpha = 0.5f))
+                                            border = BorderStroke(1.dp, ledgerColors.income.copy(alpha = 0.5f))
                                         ) {
-                                            Icon(Icons.Default.Check, contentDescription = null, tint = IncomeGreen, modifier = Modifier.size(14.dp))
+                                            Icon(Icons.Default.Check, contentDescription = null, tint = ledgerColors.income, modifier = Modifier.size(14.dp))
                                             Spacer(Modifier.width(4.dp))
-                                            Text(stringResource(R.string.sub_quick_record_btn), fontSize = 11.sp, color = IncomeGreen, fontWeight = FontWeight.Bold)
+                                            Text(stringResource(R.string.sub_quick_record_btn), fontSize = 11.sp, color = ledgerColors.income, fontWeight = FontWeight.Bold)
                                         }
 
                                         Spacer(modifier = Modifier.width(6.dp))
                                         IconButton(onClick = { editingIncome = income }, modifier = Modifier.size(30.dp)) {
-                                            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.common_edit), tint = Slate400, modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.common_edit), tint = ledgerColors.textSubtle, modifier = Modifier.size(16.dp))
                                         }
                                     }
                                 }
@@ -894,14 +893,14 @@ fun SubscriptionManagementPage(
                 showAddSubDialog = false
                 editingSub = null
             },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
             tonalElevation = 0.dp,
             title = {
                 Text(
                     text = if (activeSub != null) stringResource(R.string.sub_dialog_edit_expense) else stringResource(R.string.sub_dialog_add_expense),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
@@ -909,35 +908,35 @@ fun SubscriptionManagementPage(
                     OutlinedTextField(
                         value = nameInput,
                         onValueChange = { nameInput = it },
-                        label = { Text(stringResource(R.string.sub_name_expense_hint), color = Slate600) },
+                        label = { Text(stringResource(R.string.sub_name_expense_hint)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = LocalTextStyle.current.copy(color = Slate900),
+                        textStyle = LocalTextStyle.current.copy(color = colorScheme.onSurface),
                         colors = ledgerInputColors()
                     )
                     OutlinedTextField(
                         value = costInput,
                         onValueChange = { costInput = it },
-                        label = { Text(stringResource(R.string.sub_amount_expense_label), color = Slate600) },
-                        placeholder = { Text("0.00", color = Slate400) },
+                        label = { Text(stringResource(R.string.sub_amount_expense_label)) },
+                        placeholder = { Text("0.00") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = LocalTextStyle.current.copy(color = Slate900),
+                        textStyle = LocalTextStyle.current.copy(color = colorScheme.onSurface),
                         colors = ledgerInputColors()
                     )
                     OutlinedTextField(
                         value = categoryInput,
                         onValueChange = { categoryInput = it },
-                        label = { Text(stringResource(R.string.sub_cat_label), color = Slate600) },
+                        label = { Text(stringResource(R.string.sub_cat_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = LocalTextStyle.current.copy(color = Slate900),
+                        textStyle = LocalTextStyle.current.copy(color = colorScheme.onSurface),
                         colors = ledgerInputColors()
                     )
 
                     // 支出分类快捷点选
                     Column {
-                        Text(stringResource(R.string.sub_quick_cat_label), fontSize = 12.sp, color = Slate600)
+                        Text(stringResource(R.string.sub_quick_cat_label), fontSize = 12.sp, color = colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(4.dp))
                         Row(
                             modifier = Modifier
@@ -950,14 +949,14 @@ fun SubscriptionManagementPage(
                                 val sel = categoryInput == opt
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = if (sel) PrimaryTeal else Slate100,
+                                    color = if (sel) ledgerColors.brandSolid else colorScheme.surfaceVariant,
                                     modifier = Modifier.clickable { categoryInput = opt }
                                 ) {
                                     Text(
                                         text = CategoryUiHelper.getLocalizedCategoryName(context, opt),
                                         fontSize = 11.sp,
                                         fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (sel) Color.White else Slate700,
+                                        color = if (sel) Color.White else colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
                                 }
@@ -967,7 +966,7 @@ fun SubscriptionManagementPage(
 
                     // 扣款/支付账户选择
                     Column {
-                        Text(stringResource(R.string.sub_account_label), fontSize = 12.sp, color = Slate600)
+                        Text(stringResource(R.string.sub_account_label), fontSize = 12.sp, color = colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(4.dp))
                         Row(
                             modifier = Modifier
@@ -978,7 +977,7 @@ fun SubscriptionManagementPage(
                             val noneSelected = selectedAccountId == null && selectedAccountName == null
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (noneSelected) PrimaryTeal else Slate100,
+                                color = if (noneSelected) ledgerColors.brandSolid else colorScheme.surfaceVariant,
                                 modifier = Modifier.clickable {
                                     selectedAccountId = null
                                     selectedAccountName = null
@@ -988,7 +987,7 @@ fun SubscriptionManagementPage(
                                     text = stringResource(R.string.sub_unbound_account),
                                     fontSize = 11.sp,
                                     fontWeight = if (noneSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (noneSelected) Color.White else Slate700,
+                                    color = if (noneSelected) Color.White else colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
@@ -1002,7 +1001,7 @@ fun SubscriptionManagementPage(
                                 }
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = if (sel) PrimaryTeal else Slate100,
+                                    color = if (sel) ledgerColors.brandSolid else colorScheme.surfaceVariant,
                                     modifier = Modifier.clickable {
                                         selectedAccountId = acc.id
                                         selectedAccountName = acc.name
@@ -1012,7 +1011,7 @@ fun SubscriptionManagementPage(
                                         text = "$icon${acc.name}",
                                         fontSize = 11.sp,
                                         fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (sel) Color.White else Slate700,
+                                        color = if (sel) Color.White else colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
                                 }
@@ -1025,20 +1024,20 @@ fun SubscriptionManagementPage(
                             value = dateInput,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text(stringResource(R.string.sub_billing_cycle_label), color = Slate600) },
+                            label = { Text(stringResource(R.string.sub_billing_cycle_label)) },
                             trailingIcon = {
                                 IconButton(onClick = { showDayPicker = true }) {
                                     Icon(
                                         imageVector = Icons.Default.CalendarToday,
                                         contentDescription = stringResource(R.string.sub_pick_billing_date_desc),
-                                        tint = PrimaryTeal,
+                                        tint = colorScheme.primary,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
                             },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
-                            textStyle = LocalTextStyle.current.copy(color = Slate900),
+                            textStyle = LocalTextStyle.current.copy(color = colorScheme.onSurface),
                             colors = ledgerInputColors()
                         )
                         Box(
@@ -1066,7 +1065,7 @@ fun SubscriptionManagementPage(
                             },
                             enabled = !isSubmitting
                         ) {
-                            Text(stringResource(R.string.common_delete), color = ExpenseRed)
+                            Text(stringResource(R.string.common_delete), color = ledgerColors.expense)
                         }
                     }
                     Button(
@@ -1102,7 +1101,7 @@ fun SubscriptionManagementPage(
                                 }
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                        colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid, contentColor = Color.White),
                         shape = RoundedCornerShape(8.dp),
                         enabled = !isSubmitting
                     ) {
@@ -1117,7 +1116,7 @@ fun SubscriptionManagementPage(
                         editingSub = null
                     }
                 ) {
-                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                    Text(stringResource(R.string.common_cancel), color = colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -1126,7 +1125,7 @@ fun SubscriptionManagementPage(
             MonthlyDayPickerDialog(
                 title = stringResource(R.string.sub_pick_monthly_day_title),
                 currentValue = dateInput,
-                accentColor = PrimaryTeal,
+                accentColor = colorScheme.primary,
                 onDaySelected = { selected ->
                     dateInput = selected
                     showDayPicker = false
@@ -1154,14 +1153,14 @@ fun SubscriptionManagementPage(
                 showAddIncomeDialog = false
                 editingIncome = null
             },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
             tonalElevation = 0.dp,
             title = {
                 Text(
                     text = if (activeIncome != null) stringResource(R.string.sub_dialog_edit_income) else stringResource(R.string.sub_dialog_add_income),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
@@ -1169,36 +1168,36 @@ fun SubscriptionManagementPage(
                     OutlinedTextField(
                         value = nameInput,
                         onValueChange = { nameInput = it },
-                        label = { Text(stringResource(R.string.sub_income_name_hint), color = Slate600) },
+                        label = { Text(stringResource(R.string.sub_income_name_hint)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = LocalTextStyle.current.copy(color = Slate900),
+                        textStyle = LocalTextStyle.current.copy(color = colorScheme.onSurface),
                         colors = ledgerInputColors()
                     )
                     OutlinedTextField(
                         value = amountInput,
                         onValueChange = { amountInput = it },
-                        label = { Text(stringResource(R.string.sub_income_amount_label), color = Slate600) },
-                        placeholder = { Text("0.00", color = Slate400) },
+                        label = { Text(stringResource(R.string.sub_income_amount_label)) },
+                        placeholder = { Text("0.00") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = LocalTextStyle.current.copy(color = Slate900),
+                        textStyle = LocalTextStyle.current.copy(color = colorScheme.onSurface),
                         colors = ledgerInputColors()
                     )
 
                     OutlinedTextField(
                         value = categoryInput,
                         onValueChange = { categoryInput = it },
-                        label = { Text(stringResource(R.string.sub_income_cat_label), color = Slate600) },
+                        label = { Text(stringResource(R.string.sub_income_cat_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = LocalTextStyle.current.copy(color = Slate900),
+                        textStyle = LocalTextStyle.current.copy(color = colorScheme.onSurface),
                         colors = ledgerInputColors()
                     )
 
                     // 收入分类快捷点选
                     Column {
-                        Text(stringResource(R.string.sub_income_quick_cat), fontSize = 12.sp, color = Slate600)
+                        Text(stringResource(R.string.sub_income_quick_cat), fontSize = 12.sp, color = colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(4.dp))
                         Row(
                             modifier = Modifier
@@ -1211,14 +1210,14 @@ fun SubscriptionManagementPage(
                                 val sel = categoryInput == opt
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = if (sel) IncomeGreen else Slate100,
+                                    color = if (sel) IncomeGreen else colorScheme.surfaceVariant,
                                     modifier = Modifier.clickable { categoryInput = opt }
                                 ) {
                                     Text(
                                         text = CategoryUiHelper.getLocalizedCategoryName(context, opt),
                                         fontSize = 11.sp,
                                         fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (sel) Color.White else Slate700,
+                                        color = if (sel) Color.White else colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
                                 }
@@ -1228,7 +1227,7 @@ fun SubscriptionManagementPage(
 
                     // 入账/收款账户选择
                     Column {
-                        Text(stringResource(R.string.sub_income_account_label), fontSize = 12.sp, color = Slate600)
+                        Text(stringResource(R.string.sub_income_account_label), fontSize = 12.sp, color = colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(4.dp))
                         Row(
                             modifier = Modifier
@@ -1239,7 +1238,7 @@ fun SubscriptionManagementPage(
                             val noneSelected = selectedAccountId == null && selectedAccountName == null
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (noneSelected) IncomeGreen else Slate100,
+                                color = if (noneSelected) IncomeGreen else colorScheme.surfaceVariant,
                                 modifier = Modifier.clickable {
                                     selectedAccountId = null
                                     selectedAccountName = null
@@ -1249,7 +1248,7 @@ fun SubscriptionManagementPage(
                                     text = stringResource(R.string.sub_unbound_account),
                                     fontSize = 11.sp,
                                     fontWeight = if (noneSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (noneSelected) Color.White else Slate700,
+                                    color = if (noneSelected) Color.White else colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
@@ -1263,7 +1262,7 @@ fun SubscriptionManagementPage(
                                 }
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = if (sel) IncomeGreen else Slate100,
+                                    color = if (sel) IncomeGreen else colorScheme.surfaceVariant,
                                     modifier = Modifier.clickable {
                                         selectedAccountId = acc.id
                                         selectedAccountName = acc.name
@@ -1273,7 +1272,7 @@ fun SubscriptionManagementPage(
                                         text = "$icon${acc.name}",
                                         fontSize = 11.sp,
                                         fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (sel) Color.White else Slate700,
+                                        color = if (sel) Color.White else colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
                                 }
@@ -1286,20 +1285,20 @@ fun SubscriptionManagementPage(
                             value = dayInput,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text(stringResource(R.string.sub_income_cycle_label), color = Slate600) },
+                            label = { Text(stringResource(R.string.sub_income_cycle_label)) },
                             trailingIcon = {
                                 IconButton(onClick = { showDayPicker = true }) {
                                     Icon(
                                         imageVector = Icons.Default.CalendarToday,
                                         contentDescription = stringResource(R.string.sub_income_pick_date_desc),
-                                        tint = IncomeGreen,
+                                        tint = ledgerColors.income,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
                             },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
-                            textStyle = LocalTextStyle.current.copy(color = Slate900),
+                            textStyle = LocalTextStyle.current.copy(color = colorScheme.onSurface),
                             colors = ledgerInputColors()
                         )
                         Box(
@@ -1320,7 +1319,7 @@ fun SubscriptionManagementPage(
                             colors = CheckboxDefaults.colors(checkedColor = IncomeGreen)
                         )
                         Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.sub_plan_active_switch), fontSize = 13.sp, color = Slate800)
+                        Text(stringResource(R.string.sub_plan_active_switch), fontSize = 13.sp, color = colorScheme.onSurface)
                     }
                 }
             },
@@ -1340,7 +1339,7 @@ fun SubscriptionManagementPage(
                             },
                             enabled = !isSubmitting
                         ) {
-                            Text(stringResource(R.string.common_delete), color = ExpenseRed)
+                            Text(stringResource(R.string.common_delete), color = ledgerColors.expense)
                         }
                     }
                     Button(
@@ -1376,7 +1375,7 @@ fun SubscriptionManagementPage(
                                 }
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = IncomeGreen),
+                        colors = ButtonDefaults.buttonColors(containerColor = IncomeGreen, contentColor = Color.White),
                         shape = RoundedCornerShape(8.dp),
                         enabled = !isSubmitting
                     ) {
@@ -1391,7 +1390,7 @@ fun SubscriptionManagementPage(
                         editingIncome = null
                     }
                 ) {
-                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                    Text(stringResource(R.string.common_cancel), color = colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -1400,7 +1399,7 @@ fun SubscriptionManagementPage(
             MonthlyDayPickerDialog(
                 title = stringResource(R.string.sub_pick_monthly_day_income_title),
                 currentValue = dayInput,
-                accentColor = IncomeGreen,
+                accentColor = ledgerColors.income,
                 onDaySelected = { selected ->
                     dayInput = selected
                     showDayPicker = false
@@ -1427,14 +1426,14 @@ fun SubscriptionManagementPage(
                 showAddSavingsDialog = false
                 editingSavings = null
             },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
             tonalElevation = 0.dp,
             title = {
                 Text(
                     text = if (activeSaving != null) stringResource(R.string.sub_dialog_edit_savings) else stringResource(R.string.sub_dialog_add_savings),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
@@ -1447,36 +1446,36 @@ fun SubscriptionManagementPage(
                     OutlinedTextField(
                         value = nameInput,
                         onValueChange = { nameInput = it },
-                        label = { Text(stringResource(R.string.sub_savings_name_hint), color = Slate600) },
+                        label = { Text(stringResource(R.string.sub_savings_name_hint)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = LocalTextStyle.current.copy(color = Slate900),
+                        textStyle = LocalTextStyle.current.copy(color = colorScheme.onSurface),
                         colors = ledgerInputColors()
                     )
                     OutlinedTextField(
                         value = amountInput,
                         onValueChange = { amountInput = it },
-                        label = { Text(stringResource(R.string.sub_savings_amount_label), color = Slate600) },
-                        placeholder = { Text("0.00", color = Slate400) },
+                        label = { Text(stringResource(R.string.sub_savings_amount_label)) },
+                        placeholder = { Text("0.00") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = LocalTextStyle.current.copy(color = Slate900),
+                        textStyle = LocalTextStyle.current.copy(color = colorScheme.onSurface),
                         colors = ledgerInputColors()
                     )
 
                     OutlinedTextField(
                         value = categoryInput,
                         onValueChange = { categoryInput = it },
-                        label = { Text(stringResource(R.string.sub_savings_cat_label), color = Slate600) },
+                        label = { Text(stringResource(R.string.sub_savings_cat_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = LocalTextStyle.current.copy(color = Slate900),
+                        textStyle = LocalTextStyle.current.copy(color = colorScheme.onSurface),
                         colors = ledgerInputColors()
                     )
 
                     // 储蓄分类快捷点选
                     Column {
-                        Text(stringResource(R.string.sub_savings_quick_cat), fontSize = 12.sp, color = Slate600)
+                        Text(stringResource(R.string.sub_savings_quick_cat), fontSize = 12.sp, color = colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(4.dp))
                         Row(
                             modifier = Modifier
@@ -1489,14 +1488,14 @@ fun SubscriptionManagementPage(
                                 val sel = categoryInput == opt
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = if (sel) SavingsBlue else Slate100,
+                                    color = if (sel) Sky700 else colorScheme.surfaceVariant,
                                     modifier = Modifier.clickable { categoryInput = opt }
                                 ) {
                                     Text(
                                         text = CategoryUiHelper.getLocalizedCategoryName(context, opt),
                                         fontSize = 11.sp,
                                         fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (sel) Color.White else Slate700,
+                                        color = if (sel) Color.White else colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
                                 }
@@ -1506,7 +1505,7 @@ fun SubscriptionManagementPage(
 
                     // 存入账户选择
                     Column {
-                        Text(stringResource(R.string.sub_savings_account_label), fontSize = 12.sp, color = Slate600)
+                        Text(stringResource(R.string.sub_savings_account_label), fontSize = 12.sp, color = colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(4.dp))
                         Row(
                             modifier = Modifier
@@ -1517,7 +1516,7 @@ fun SubscriptionManagementPage(
                             val noneSelected = selectedAccountId == null && selectedAccountName == null
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (noneSelected) SavingsBlue else Slate100,
+                                color = if (noneSelected) Sky700 else colorScheme.surfaceVariant,
                                 modifier = Modifier.clickable {
                                     selectedAccountId = null
                                     selectedAccountName = null
@@ -1527,7 +1526,7 @@ fun SubscriptionManagementPage(
                                     text = stringResource(R.string.sub_unbound_account),
                                     fontSize = 11.sp,
                                     fontWeight = if (noneSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (noneSelected) Color.White else Slate700,
+                                    color = if (noneSelected) Color.White else colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
@@ -1541,7 +1540,7 @@ fun SubscriptionManagementPage(
                                 }
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = if (sel) SavingsBlue else Slate100,
+                                    color = if (sel) Sky700 else colorScheme.surfaceVariant,
                                     modifier = Modifier.clickable {
                                         selectedAccountId = acc.id
                                         selectedAccountName = acc.name
@@ -1551,7 +1550,7 @@ fun SubscriptionManagementPage(
                                         text = "$icon${acc.name}",
                                         fontSize = 11.sp,
                                         fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (sel) Color.White else Slate700,
+                                        color = if (sel) Color.White else colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
                                 }
@@ -1564,20 +1563,20 @@ fun SubscriptionManagementPage(
                             value = dayInput,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text(stringResource(R.string.sub_savings_cycle_label), color = Slate600) },
+                            label = { Text(stringResource(R.string.sub_savings_cycle_label)) },
                             trailingIcon = {
                                 IconButton(onClick = { showDayPicker = true }) {
                                     Icon(
                                         imageVector = Icons.Default.CalendarToday,
                                         contentDescription = stringResource(R.string.sub_savings_pick_date_desc),
-                                        tint = SavingsBlue,
+                                        tint = ledgerColors.info,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
                             },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
-                            textStyle = LocalTextStyle.current.copy(color = Slate900),
+                            textStyle = LocalTextStyle.current.copy(color = colorScheme.onSurface),
                             colors = ledgerInputColors()
                         )
                         Box(
@@ -1595,10 +1594,10 @@ fun SubscriptionManagementPage(
                         Checkbox(
                             checked = isActiveInput,
                             onCheckedChange = { isActiveInput = it },
-                            colors = CheckboxDefaults.colors(checkedColor = SavingsBlue)
+                            colors = CheckboxDefaults.colors(checkedColor = Sky700)
                         )
                         Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.sub_plan_active_switch), fontSize = 13.sp, color = Slate800)
+                        Text(stringResource(R.string.sub_plan_active_switch), fontSize = 13.sp, color = colorScheme.onSurface)
                     }
                 }
             },
@@ -1618,7 +1617,7 @@ fun SubscriptionManagementPage(
                             },
                             enabled = !isSubmitting
                         ) {
-                            Text(stringResource(R.string.common_delete), color = ExpenseRed)
+                            Text(stringResource(R.string.common_delete), color = ledgerColors.expense)
                         }
                     }
                     Button(
@@ -1654,7 +1653,7 @@ fun SubscriptionManagementPage(
                                 }
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = SavingsBlue),
+                        colors = ButtonDefaults.buttonColors(containerColor = Sky700, contentColor = Color.White),
                         shape = RoundedCornerShape(8.dp),
                         enabled = !isSubmitting
                     ) {
@@ -1669,7 +1668,7 @@ fun SubscriptionManagementPage(
                         editingSavings = null
                     }
                 ) {
-                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                    Text(stringResource(R.string.common_cancel), color = colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -1678,7 +1677,7 @@ fun SubscriptionManagementPage(
             MonthlyDayPickerDialog(
                 title = stringResource(R.string.sub_pick_monthly_day_savings_title),
                 currentValue = dayInput,
-                accentColor = SavingsBlue,
+                accentColor = ledgerColors.info,
                 onDaySelected = { selected ->
                     dayInput = selected
                     showDayPicker = false
@@ -1690,17 +1689,20 @@ fun SubscriptionManagementPage(
 }
 
 /**
- * 优雅的纯白无偏色每月周期日期选择弹窗 (1 ~ 31 号 + 月末)
+ * 主题自适应每月周期日期选择弹窗 (1 ~ 31 号 + 月末)
  */
 @Composable
 fun MonthlyDayPickerDialog(
     title: String = stringResource(R.string.sub_cycle_dialog_default_title),
     currentValue: String,
-    accentColor: Color = PrimaryTeal,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
     onDaySelected: (String) -> Unit,
     onDismissRequest: () -> Unit
 ) {
     val context = LocalContext.current
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
+    val onAccentColor = if (ledgerColors.isDark) colorScheme.background else Color.White
     val initialDayNum = remember(currentValue) {
         if (currentValue.contains("底") || currentValue.contains("末") || currentValue.contains("end", ignoreCase = true) || currentValue.contains("akhir", ignoreCase = true)) {
             -1
@@ -1723,7 +1725,7 @@ fun MonthlyDayPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        containerColor = Color.White,
+        containerColor = colorScheme.surface,
         tonalElevation = 0.dp,
         shape = RoundedCornerShape(20.dp),
         title = {
@@ -1750,12 +1752,12 @@ fun MonthlyDayPickerDialog(
                         text = title,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate900
+                        color = colorScheme.onSurface
                     )
                     Text(
                         text = stringResource(R.string.sub_cycle_dialog_hint),
                         fontSize = 11.sp,
-                        color = Slate500
+                        color = ledgerColors.textMuted
                     )
                 }
             }
@@ -1771,7 +1773,7 @@ fun MonthlyDayPickerDialog(
                         text = stringResource(R.string.sub_quick_recommendation),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Slate700
+                        color = colorScheme.onSurfaceVariant
                     )
                     Row(
                         modifier = Modifier
@@ -1783,7 +1785,7 @@ fun MonthlyDayPickerDialog(
                             val isSel = selectedDay == day
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (isSel) accentColor else Slate100,
+                                color = if (isSel) accentColor else colorScheme.surfaceVariant,
                                 modifier = Modifier.clickable {
                                     selectedDay = day
                                     val formatted = if (day == -1) context.getString(R.string.sub_day_end_of_month) else context.getString(R.string.sub_day_fmt, day)
@@ -1794,7 +1796,7 @@ fun MonthlyDayPickerDialog(
                                     text = label,
                                     fontSize = 12.sp,
                                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSel) Color.White else Slate700,
+                                    color = if (isSel) onAccentColor else colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                 )
                             }
@@ -1802,7 +1804,7 @@ fun MonthlyDayPickerDialog(
                     }
                 }
 
-                HorizontalDivider(color = Slate200, thickness = 0.8.dp)
+                HorizontalDivider(color = colorScheme.outline, thickness = 0.8.dp)
 
                 // 1 ~ 31 号 日历网格
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1815,7 +1817,7 @@ fun MonthlyDayPickerDialog(
                             text = stringResource(R.string.sub_all_days_label),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Slate700
+                            color = colorScheme.onSurfaceVariant
                         )
                         Text(
                             text = if (selectedDay == -1) stringResource(R.string.sub_current_day_end_of_month) else stringResource(R.string.sub_current_day_fmt, selectedDay),
@@ -1840,7 +1842,7 @@ fun MonthlyDayPickerDialog(
                                             modifier = Modifier
                                                 .size(36.dp)
                                                 .clip(RoundedCornerShape(8.dp))
-                                                .background(if (isSel) accentColor else Slate100)
+                                                .background(if (isSel) accentColor else colorScheme.surfaceVariant)
                                                 .clickable {
                                                     selectedDay = day
                                                     onDaySelected(context.getString(R.string.sub_day_fmt, day))
@@ -1851,7 +1853,7 @@ fun MonthlyDayPickerDialog(
                                                 text = "$day",
                                                 fontSize = 13.sp,
                                                 fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isSel) Color.White else Slate800
+                                                color = if (isSel) onAccentColor else colorScheme.onSurface
                                             )
                                         }
                                     } else {
@@ -1870,7 +1872,7 @@ fun MonthlyDayPickerDialog(
                     val formatted = if (selectedDay == -1) context.getString(R.string.sub_day_end_of_month) else context.getString(R.string.sub_day_fmt, selectedDay)
                     onDaySelected(formatted)
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = accentColor),
+                colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = onAccentColor),
                 shape = RoundedCornerShape(8.dp)
             ) {
                 Text(stringResource(R.string.common_confirm))
@@ -1878,7 +1880,7 @@ fun MonthlyDayPickerDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismissRequest) {
-                Text(stringResource(R.string.common_cancel), color = Slate600)
+                Text(stringResource(R.string.common_cancel), color = colorScheme.onSurfaceVariant)
             }
         }
     )

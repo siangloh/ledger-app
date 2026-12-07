@@ -116,39 +116,46 @@ fun SavingsGoalsScreen(
         if (totalTarget > 0.0) (totalSaved / totalTarget).toFloat().coerceIn(0f, 1f) else 0f
     }
 
+    val ledgerColors = LocalLedgerColors.current
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.savings_goals_title),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Slate900
+            Column {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(R.string.savings_goals_title),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.common_back),
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { showAddDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = stringResource(R.string.savings_goals_add_btn),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface
                     )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.common_back),
-                            tint = Slate800
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { showAddDialog = true }) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = stringResource(R.string.savings_goals_add_btn),
-                            tint = PrimaryTeal
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
-            )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
         },
-        containerColor = Slate50
+        containerColor = MaterialTheme.colorScheme.background
     ) { paddingValues ->
         LazyColumn(
             modifier = Modifier
@@ -163,7 +170,7 @@ fun SavingsGoalsScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = PrimaryTeal)
+                    colors = CardDefaults.cardColors(containerColor = ledgerColors.brandSolid)
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Row(
@@ -245,8 +252,8 @@ fun SavingsGoalsScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        border = BorderStroke(1.dp, Slate200)
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
                         Column(
                             modifier = Modifier
@@ -258,13 +265,13 @@ fun SavingsGoalsScreen(
                                 modifier = Modifier
                                     .size(56.dp)
                                     .clip(CircleShape)
-                                    .background(Teal50),
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Savings,
                                     contentDescription = null,
-                                    tint = PrimaryTeal,
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(28.dp)
                                 )
                             }
@@ -273,19 +280,22 @@ fun SavingsGoalsScreen(
                                 text = stringResource(R.string.savings_goals_empty_title),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Slate800
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = stringResource(R.string.savings_goals_empty_desc),
                                 fontSize = 13.sp,
-                                color = Slate500
+                                color = ledgerColors.textMuted
                             )
                             Spacer(modifier = Modifier.height(18.dp))
                             Button(
                                 onClick = { showAddDialog = true },
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal)
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ledgerColors.brandSolid,
+                                    contentColor = Color.White
+                                )
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Add,
@@ -501,18 +511,18 @@ fun SavingsGoalsScreen(
     deletingGoal?.let { goal ->
         AlertDialog(
             onDismissRequest = { deletingGoal = null },
-            containerColor = Color.White,
+            containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
                     text = stringResource(R.string.savings_goals_delete_title),
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             },
             text = {
                 Text(
                     text = stringResource(R.string.savings_goals_delete_msg_fmt, goal.name),
-                    color = Slate600,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 14.sp
                 )
             },
@@ -533,14 +543,20 @@ fun SavingsGoalsScreen(
                             ).show()
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = ExpenseRed)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
                 ) {
                     Text(stringResource(R.string.common_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deletingGoal = null }) {
-                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                    Text(
+                        stringResource(R.string.common_cancel),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         )
@@ -555,13 +571,17 @@ private fun SavingsGoalCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val progressColor = if (goal.isCompleted) IncomeGreen else PrimaryTeal
+    val ledgerColors = LocalLedgerColors.current
+    val progressColor = if (goal.isCompleted) ledgerColors.income else MaterialTheme.colorScheme.primary
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, if (goal.isCompleted) Emerald200 else Slate200)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(
+            1.dp,
+            if (goal.isCompleted) ledgerColors.incomeBorder else MaterialTheme.colorScheme.outline
+        )
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -572,7 +592,10 @@ private fun SavingsGoalCard(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (goal.isCompleted) Emerald50 else Teal50),
+                        .background(
+                            if (goal.isCompleted) ledgerColors.incomeBg
+                            else MaterialTheme.colorScheme.primaryContainer
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(text = goal.emoji, fontSize = 20.sp)
@@ -584,7 +607,7 @@ private fun SavingsGoalCard(
                             text = goal.name,
                             fontSize = 15.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate900,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
@@ -594,7 +617,7 @@ private fun SavingsGoalCard(
                             Icon(
                                 imageVector = Icons.Rounded.CheckCircle,
                                 contentDescription = null,
-                                tint = IncomeGreen,
+                                tint = ledgerColors.income,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -604,7 +627,7 @@ private fun SavingsGoalCard(
                         Text(
                             text = stringResource(R.string.savings_goals_deadline_fmt, goal.deadline),
                             fontSize = 11.5.sp,
-                            color = Slate500
+                            color = ledgerColors.textMuted
                         )
                     }
                 }
@@ -612,7 +635,7 @@ private fun SavingsGoalCard(
                     Icon(
                         imageVector = Icons.Default.Edit,
                         contentDescription = stringResource(R.string.common_edit),
-                        tint = Slate500,
+                        tint = ledgerColors.textMuted,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -620,7 +643,7 @@ private fun SavingsGoalCard(
                     Icon(
                         imageVector = Icons.Default.DeleteOutline,
                         contentDescription = stringResource(R.string.common_delete),
-                        tint = Slate400,
+                        tint = ledgerColors.textSubtle,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -630,19 +653,24 @@ private fun SavingsGoalCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.Bottom
             ) {
                 Text(
                     text = "RM ${String.format(Locale.US, "%,.2f", goal.currentAmount)}",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Slate900
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = "/ RM ${String.format(Locale.US, "%,.2f", goal.targetAmount)}",
                     fontSize = 12.5.sp,
-                    color = Slate500
+                    color = ledgerColors.textMuted,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 
@@ -655,7 +683,7 @@ private fun SavingsGoalCard(
                     .height(8.dp)
                     .clip(RoundedCornerShape(4.dp)),
                 color = progressColor,
-                trackColor = Slate100
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
             )
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -674,14 +702,20 @@ private fun SavingsGoalCard(
                         )
                     },
                     fontSize = 12.sp,
-                    color = if (goal.isCompleted) IncomeGreen else Slate500,
-                    fontWeight = if (goal.isCompleted) FontWeight.SemiBold else FontWeight.Normal
+                    color = if (goal.isCompleted) ledgerColors.income else ledgerColors.textMuted,
+                    fontWeight = if (goal.isCompleted) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = String.format(Locale.US, "%.0f%%", goal.progress * 100f),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = progressColor
+                    color = progressColor,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 
@@ -695,7 +729,10 @@ private fun SavingsGoalCard(
                     onClick = onDeposit,
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ledgerColors.brandSolid,
+                        contentColor = Color.White
+                    ),
                     contentPadding = PaddingValues(vertical = 8.dp)
                 ) {
                     Icon(
@@ -707,7 +744,8 @@ private fun SavingsGoalCard(
                     Text(
                         text = stringResource(R.string.savings_goals_deposit_btn),
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
                     )
                 }
 
@@ -716,8 +754,14 @@ private fun SavingsGoalCard(
                     enabled = goal.currentAmount > 0.0,
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, if (goal.currentAmount > 0.0) Slate300 else Slate200),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Slate700),
+                    border = BorderStroke(
+                        1.dp,
+                        if (goal.currentAmount > 0.0) MaterialTheme.colorScheme.outline
+                        else MaterialTheme.colorScheme.outlineVariant
+                    ),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    ),
                     contentPadding = PaddingValues(vertical = 8.dp)
                 ) {
                     Icon(
@@ -729,7 +773,8 @@ private fun SavingsGoalCard(
                     Text(
                         text = stringResource(R.string.savings_goals_withdraw_btn),
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
                     )
                 }
             }
@@ -762,9 +807,11 @@ private fun SavingsGoalEditorDialog(
     var emoji by remember { mutableStateOf(existingGoal?.emoji ?: "🎯") }
     var deadline by remember { mutableStateOf(existingGoal?.deadline ?: "") }
 
+    val ledgerColors = LocalLedgerColors.current
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = MaterialTheme.colorScheme.surface,
         title = {
             Text(
                 text = stringResource(
@@ -772,7 +819,7 @@ private fun SavingsGoalEditorDialog(
                     else R.string.savings_goals_dialog_edit_title
                 ),
                 fontWeight = FontWeight.Bold,
-                color = Slate900
+                color = MaterialTheme.colorScheme.onSurface
             )
         },
         text = {
@@ -787,10 +834,12 @@ private fun SavingsGoalEditorDialog(
                         val selected = option == emoji
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (selected) Teal50 else Slate50,
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainerLow,
                             border = BorderStroke(
                                 width = if (selected) 1.5.dp else 1.dp,
-                                color = if (selected) PrimaryTeal else Slate200
+                                color = if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outline
                             ),
                             modifier = Modifier
                                 .size(40.dp)
@@ -810,6 +859,7 @@ private fun SavingsGoalEditorDialog(
                     label = { Text(stringResource(R.string.savings_goals_name_label)) },
                     placeholder = { Text(stringResource(R.string.savings_goals_name_placeholder)) },
                     singleLine = true,
+                    colors = ledgerInputColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -819,6 +869,7 @@ private fun SavingsGoalEditorDialog(
                     label = { Text(stringResource(R.string.savings_goals_target_label)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
+                    colors = ledgerInputColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -828,6 +879,7 @@ private fun SavingsGoalEditorDialog(
                     label = { Text(stringResource(R.string.savings_goals_current_label)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
+                    colors = ledgerInputColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -837,6 +889,7 @@ private fun SavingsGoalEditorDialog(
                     label = { Text(stringResource(R.string.savings_goals_deadline_label)) },
                     placeholder = { Text("2026-12-31") },
                     singleLine = true,
+                    colors = ledgerInputColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -878,14 +931,20 @@ private fun SavingsGoalEditorDialog(
                     }
                     onSave(cleanName, parsedTarget, parsedCurrent, emoji, cleanDeadline)
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ledgerColors.brandSolid,
+                    contentColor = Color.White
+                )
             ) {
                 Text(stringResource(R.string.common_save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_cancel), color = Slate600)
+                Text(
+                    stringResource(R.string.common_cancel),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     )
@@ -900,13 +959,14 @@ private fun SavingsGoalAdjustDialog(
     onConfirm: (amount: Double, note: String, recordTransaction: Boolean) -> Unit
 ) {
     val context = LocalContext.current
+    val ledgerColors = LocalLedgerColors.current
     var amountText by remember { mutableStateOf("") }
     var noteText by remember { mutableStateOf("") }
     var recordTransaction by remember { mutableStateOf(true) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = MaterialTheme.colorScheme.surface,
         title = {
             Text(
                 text = if (isDeposit) {
@@ -915,7 +975,7 @@ private fun SavingsGoalAdjustDialog(
                     stringResource(R.string.savings_goals_withdraw_title_fmt, goal.name)
                 },
                 fontWeight = FontWeight.Bold,
-                color = Slate900
+                color = MaterialTheme.colorScheme.onSurface
             )
         },
         text = {
@@ -926,7 +986,7 @@ private fun SavingsGoalAdjustDialog(
                         String.format(Locale.US, "%,.2f", goal.currentAmount)
                     ),
                     fontSize = 12.5.sp,
-                    color = Slate500
+                    color = ledgerColors.textMuted
                 )
 
                 OutlinedTextField(
@@ -935,6 +995,7 @@ private fun SavingsGoalAdjustDialog(
                     label = { Text(stringResource(R.string.savings_goals_amount_label)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
+                    colors = ledgerInputColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -943,13 +1004,14 @@ private fun SavingsGoalAdjustDialog(
                     onValueChange = { noteText = it },
                     label = { Text(stringResource(R.string.savings_goals_note_label)) },
                     singleLine = true,
+                    colors = ledgerInputColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Slate50,
-                    border = BorderStroke(1.dp, Slate200)
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Row(
                         modifier = Modifier
@@ -965,7 +1027,7 @@ private fun SavingsGoalAdjustDialog(
                                 ),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Slate800
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = stringResource(
@@ -973,7 +1035,7 @@ private fun SavingsGoalAdjustDialog(
                                     else R.string.savings_goals_record_withdraw_tx_desc
                                 ),
                                 fontSize = 11.sp,
-                                color = Slate500
+                                color = ledgerColors.textMuted
                             )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
@@ -982,7 +1044,7 @@ private fun SavingsGoalAdjustDialog(
                             onCheckedChange = { recordTransaction = it },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
-                                checkedTrackColor = PrimaryTeal
+                                checkedTrackColor = ledgerColors.brandSolid
                             )
                         )
                     }
@@ -1013,7 +1075,8 @@ private fun SavingsGoalAdjustDialog(
                     onConfirm(amt, noteText.trim(), recordTransaction)
                 },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isDeposit) PrimaryTeal else Amber600
+                    containerColor = if (isDeposit) ledgerColors.brandSolid else Amber600,
+                    contentColor = Color.White
                 )
             ) {
                 Text(
@@ -1026,7 +1089,10 @@ private fun SavingsGoalAdjustDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isSubmitting) {
-                Text(stringResource(R.string.common_cancel), color = Slate600)
+                Text(
+                    stringResource(R.string.common_cancel),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     )

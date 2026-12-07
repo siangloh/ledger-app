@@ -42,6 +42,11 @@ import com.siangloh.ledger.shared.resources.logo_rhb
 import com.siangloh.ledger.shared.resources.logo_shopee
 import com.siangloh.ledger.shared.resources.logo_tng
 import com.siangloh.ledger.ui.i18n.SharedStrings
+import com.siangloh.ledger.ui.theme.LocalLedgerExtraColors
+import com.siangloh.ledger.ui.theme.Slate100
+import com.siangloh.ledger.ui.theme.Slate200
+import com.siangloh.ledger.ui.theme.Slate600
+import com.siangloh.ledger.ui.theme.Slate700
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
@@ -100,109 +105,152 @@ object SharedSourceBrandHelper {
         else -> null
     }
 
+    private fun brandBadge(
+        key: String,
+        label: String,
+        isDark: Boolean,
+        lightContainer: Color,
+        lightContent: Color,
+        lightBorder: Color,
+        darkAccent: Color,
+        logoRes: DrawableResource? = null,
+        fallbackIcon: ImageVector? = null
+    ): SharedBrandBadgeStyle = SharedBrandBadgeStyle(
+        key = key,
+        label = label,
+        containerColor = if (isDark) darkAccent.copy(alpha = 0.18f) else lightContainer,
+        contentColor = if (isDark) darkAccent else lightContent,
+        borderColor = if (isDark) darkAccent.copy(alpha = 0.35f) else lightBorder,
+        logoRes = logoRes,
+        fallbackIcon = fallbackIcon
+    )
+
     fun resolveBadgeStyle(
         channel: String?,
         accountName: String?,
         source: String,
         note: String,
-        lang: String
+        lang: String,
+        isDark: Boolean = false
     ): SharedBrandBadgeStyle? {
         val key = normalizeChannelKey(channel = channel, accountName = accountName, note = note)
         when (key) {
-            "maybank" -> return SharedBrandBadgeStyle(
+            "maybank" -> return brandBadge(
                 key = "maybank",
                 label = "Maybank",
-                containerColor = Color(0xFFFEF9C3),
-                contentColor = Color(0xFF854D0E),
-                borderColor = Color(0xFFFDE047),
+                isDark = isDark,
+                lightContainer = Color(0xFFFEF9C3),
+                lightContent = Color(0xFF854D0E),
+                lightBorder = Color(0xFFFDE047),
+                darkAccent = Color(0xFFFACC15),
                 logoRes = Res.drawable.logo_maybank
             )
-            "mae" -> return SharedBrandBadgeStyle(
+            "mae" -> return brandBadge(
                 key = "mae",
                 label = "MAE",
-                containerColor = Color(0xFFFEF9C3),
-                contentColor = Color(0xFF854D0E),
-                borderColor = Color(0xFFFDE047),
+                isDark = isDark,
+                lightContainer = Color(0xFFFEF9C3),
+                lightContent = Color(0xFF854D0E),
+                lightBorder = Color(0xFFFDE047),
+                darkAccent = Color(0xFFFACC15),
                 logoRes = Res.drawable.logo_mae
             )
-            "tng" -> return SharedBrandBadgeStyle(
+            "tng" -> return brandBadge(
                 key = "tng",
                 label = "TNG",
-                containerColor = Color(0xFFE0F2FE),
-                contentColor = Color(0xFF0369A1),
-                borderColor = Color(0xFFBAE6FD),
+                isDark = isDark,
+                lightContainer = Color(0xFFE0F2FE),
+                lightContent = Color(0xFF0369A1),
+                lightBorder = Color(0xFFBAE6FD),
+                darkAccent = Color(0xFF38BDF8),
                 logoRes = Res.drawable.logo_tng
             )
-            "public_bank" -> return SharedBrandBadgeStyle(
+            "public_bank" -> return brandBadge(
                 key = "public_bank",
                 label = "PB",
-                containerColor = Color(0xFFFEE2E2),
-                contentColor = Color(0xFFB91C1C),
-                borderColor = Color(0xFFFECACA),
+                isDark = isDark,
+                lightContainer = Color(0xFFFEE2E2),
+                lightContent = Color(0xFFB91C1C),
+                lightBorder = Color(0xFFFECACA),
+                darkAccent = Color(0xFFF87171),
                 logoRes = Res.drawable.logo_public_bank
             )
-            "grab" -> return SharedBrandBadgeStyle(
+            "grab" -> return brandBadge(
                 key = "grab",
                 label = "Grab",
-                containerColor = Color(0xFFDCFCE7),
-                contentColor = Color(0xFF15803D),
-                borderColor = Color(0xFFBBF7D0),
+                isDark = isDark,
+                lightContainer = Color(0xFFDCFCE7),
+                lightContent = Color(0xFF15803D),
+                lightBorder = Color(0xFFBBF7D0),
+                darkAccent = Color(0xFF4ADE80),
                 logoRes = Res.drawable.logo_grab
             )
-            "shopee" -> return SharedBrandBadgeStyle(
+            "shopee" -> return brandBadge(
                 key = "shopee",
                 label = "Shopee",
-                containerColor = Color(0xFFFFEDD5),
-                contentColor = Color(0xFFC2410C),
-                borderColor = Color(0xFFFED7AA),
+                isDark = isDark,
+                lightContainer = Color(0xFFFFEDD5),
+                lightContent = Color(0xFFC2410C),
+                lightBorder = Color(0xFFFED7AA),
+                darkAccent = Color(0xFFFB923C),
                 logoRes = Res.drawable.logo_shopee
             )
-            "cimb" -> return SharedBrandBadgeStyle(
+            "cimb" -> return brandBadge(
                 key = "cimb",
                 label = "CIMB",
-                containerColor = Color(0xFFFFE4E6),
-                contentColor = Color(0xFFBE123C),
-                borderColor = Color(0xFFFECDD3),
+                isDark = isDark,
+                lightContainer = Color(0xFFFFE4E6),
+                lightContent = Color(0xFFBE123C),
+                lightBorder = Color(0xFFFECDD3),
+                darkAccent = Color(0xFFFB7185),
                 logoRes = Res.drawable.logo_cimb
             )
-            "duitnow" -> return SharedBrandBadgeStyle(
+            "duitnow" -> return brandBadge(
                 key = "duitnow",
                 label = "DuitNow",
-                containerColor = Color(0xFFFCE7F3),
-                contentColor = Color(0xFFBE185D),
-                borderColor = Color(0xFFFBCFE8),
+                isDark = isDark,
+                lightContainer = Color(0xFFFCE7F3),
+                lightContent = Color(0xFFBE185D),
+                lightBorder = Color(0xFFFBCFE8),
+                darkAccent = Color(0xFFF472B6),
                 logoRes = Res.drawable.logo_duitnow
             )
-            "rhb" -> return SharedBrandBadgeStyle(
+            "rhb" -> return brandBadge(
                 key = "rhb",
                 label = "RHB",
-                containerColor = Color(0xFFEFF6FF),
-                contentColor = Color(0xFF1D4ED8),
-                borderColor = Color(0xFFBFDBFE),
+                isDark = isDark,
+                lightContainer = Color(0xFFEFF6FF),
+                lightContent = Color(0xFF1D4ED8),
+                lightBorder = Color(0xFFBFDBFE),
+                darkAccent = Color(0xFF60A5FA),
                 logoRes = Res.drawable.logo_rhb
             )
-            "hlb" -> return SharedBrandBadgeStyle(
+            "hlb" -> return brandBadge(
                 key = "hlb",
                 label = "HLB",
-                containerColor = Color(0xFFFEF2F2),
-                contentColor = Color(0xFFB91C1C),
-                borderColor = Color(0xFFFECACA),
+                isDark = isDark,
+                lightContainer = Color(0xFFFEF2F2),
+                lightContent = Color(0xFFB91C1C),
+                lightBorder = Color(0xFFFECACA),
+                darkAccent = Color(0xFFF87171),
                 logoRes = Res.drawable.logo_hlb
             )
-            "setel" -> return SharedBrandBadgeStyle(
+            "setel" -> return brandBadge(
                 key = "setel",
                 label = "Setel",
-                containerColor = Color(0xFFCCFBF1),
-                contentColor = Color(0xFF0F766E),
-                borderColor = Color(0xFF99F6E4),
+                isDark = isDark,
+                lightContainer = Color(0xFFCCFBF1),
+                lightContent = Color(0xFF0F766E),
+                lightBorder = Color(0xFF99F6E4),
+                darkAccent = Color(0xFF2DD4BF),
                 fallbackIcon = Icons.Rounded.AccountBalanceWallet
             )
             "apple_pay" -> return SharedBrandBadgeStyle(
                 key = "apple_pay",
                 label = "Apple Pay",
-                containerColor = Color(0xFFF1F5F9),
-                contentColor = Color(0xFF0F172A),
-                borderColor = Color(0xFFCBD5E1),
+                containerColor = if (isDark) Slate700 else Color(0xFFF1F5F9),
+                contentColor = if (isDark) Slate100 else Color(0xFF0F172A),
+                borderColor = if (isDark) Slate600 else Color(0xFFCBD5E1),
                 fallbackIcon = Icons.Rounded.CreditCard
             )
         }
@@ -218,21 +266,23 @@ object SharedSourceBrandHelper {
             return SharedBrandBadgeStyle(
                 key = "account",
                 label = SharedStrings.localizeAccountName(cleanAccount, lang),
-                containerColor = Color(0xFFF1F5F9),
-                contentColor = Color(0xFF475569),
-                borderColor = Color(0xFFE2E8F0),
+                containerColor = if (isDark) Slate700 else Color(0xFFF1F5F9),
+                contentColor = if (isDark) Slate200 else Color(0xFF475569),
+                borderColor = if (isDark) Slate600 else Color(0xFFE2E8F0),
                 fallbackIcon = icon
             )
         }
 
         val cleanChannel = channel?.trim().orEmpty()
         if (cleanChannel.isNotEmpty() && !cleanChannel.equals("generic", ignoreCase = true)) {
-            return SharedBrandBadgeStyle(
+            return brandBadge(
                 key = "channel",
                 label = cleanChannel,
-                containerColor = Color(0xFFEEF2FF),
-                contentColor = Color(0xFF4338CA),
-                borderColor = Color(0xFFE0E7FF),
+                isDark = isDark,
+                lightContainer = Color(0xFFEEF2FF),
+                lightContent = Color(0xFF4338CA),
+                lightBorder = Color(0xFFE0E7FF),
+                darkAccent = Color(0xFF818CF8),
                 fallbackIcon = Icons.Rounded.CreditCard
             )
         }
@@ -243,12 +293,14 @@ object SharedSourceBrandHelper {
                 "ms" -> "Berulang"
                 else -> "定期"
             }
-            return SharedBrandBadgeStyle(
+            return brandBadge(
                 key = "recurring",
                 label = recurringLabel,
-                containerColor = Color(0xFFCCFBF1),
-                contentColor = Color(0xFF0F766E),
-                borderColor = Color(0xFF99F6E4),
+                isDark = isDark,
+                lightContainer = Color(0xFFCCFBF1),
+                lightContent = Color(0xFF0F766E),
+                lightBorder = Color(0xFF99F6E4),
+                darkAccent = Color(0xFF2DD4BF),
                 fallbackIcon = Icons.Rounded.Repeat
             )
         }
@@ -266,13 +318,15 @@ fun SharedSourceBrandBadge(
     lang: String,
     modifier: Modifier = Modifier
 ) {
-    val style = remember(channel, accountName, source, note, lang) {
+    val isDark = LocalLedgerExtraColors.current.isDark
+    val style = remember(channel, accountName, source, note, lang, isDark) {
         SharedSourceBrandHelper.resolveBadgeStyle(
             channel = channel,
             accountName = accountName,
             source = source,
             note = note,
-            lang = lang
+            lang = lang,
+            isDark = isDark
         )
     } ?: return
 

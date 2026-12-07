@@ -51,6 +51,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -107,16 +108,7 @@ import com.siangloh.ledger.ui.components.SharedMonthSwitcher
 import com.siangloh.ledger.ui.components.SharedSegmentedTabs
 import com.siangloh.ledger.ui.i18n.SharedStrings
 import com.siangloh.ledger.ui.theme.ExpenseRed
-import com.siangloh.ledger.ui.theme.IncomeGreen
-import com.siangloh.ledger.ui.theme.PrimaryTeal
-import com.siangloh.ledger.ui.theme.Slate100
-import com.siangloh.ledger.ui.theme.Slate200
-import com.siangloh.ledger.ui.theme.Slate400
-import com.siangloh.ledger.ui.theme.Slate50
-import com.siangloh.ledger.ui.theme.Slate500
-import com.siangloh.ledger.ui.theme.Slate600
-import com.siangloh.ledger.ui.theme.Slate900
-import com.siangloh.ledger.ui.theme.Teal50
+import com.siangloh.ledger.ui.theme.LocalLedgerExtraColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -231,11 +223,23 @@ fun SharedRecordsTab(
         }
     }
 
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
+    val dialogFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = colorScheme.primary,
+        unfocusedBorderColor = colorScheme.outline,
+        focusedLabelColor = colorScheme.primary,
+        unfocusedLabelColor = colorScheme.onSurfaceVariant,
+        focusedTextColor = colorScheme.onSurface,
+        unfocusedTextColor = colorScheme.onSurface,
+        cursorColor = colorScheme.primary
+    )
+
     Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Slate50)
+            .background(colorScheme.background)
             .testTag("records_root")
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { focusManager.clearFocus() })
@@ -267,8 +271,8 @@ fun SharedRecordsTab(
                     .fillMaxWidth()
                     .testTag("records_selection_bar"),
                 shape = RoundedCornerShape(14.dp),
-                color = Teal50,
-                border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.25f))
+                color = colorScheme.primaryContainer,
+                border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.25f))
             ) {
                 Row(
                     modifier = Modifier
@@ -289,7 +293,7 @@ fun SharedRecordsTab(
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = s.cancel,
-                                tint = Slate900,
+                                tint = colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -297,7 +301,7 @@ fun SharedRecordsTab(
                             text = selectedTitle,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate900,
+                            color = colorScheme.onPrimaryContainer,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -311,7 +315,7 @@ fun SharedRecordsTab(
                             text = selectAllLabel,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = PrimaryTeal
+                            color = colorScheme.primary
                         )
                     }
                 }
@@ -330,17 +334,17 @@ fun SharedRecordsTab(
                         text = s.recordsTitle,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Slate900
+                        color = colorScheme.onBackground
                     )
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = Teal50
+                        color = colorScheme.primaryContainer
                     ) {
                         Text(
                             text = "${filteredTransactions.size}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = PrimaryTeal,
+                            color = colorScheme.primary,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                         )
                     }
@@ -349,14 +353,14 @@ fun SharedRecordsTab(
                 Surface(
                     onClick = onNavigateToAdd,
                     shape = CircleShape,
-                    color = PrimaryTeal,
+                    color = extraColors.heroTealContainer,
                     modifier = Modifier.size(36.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = s.addTransaction,
-                            tint = Color.White,
+                            tint = extraColors.onHeroTeal,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -394,14 +398,14 @@ fun SharedRecordsTab(
                 Text(
                     text = s.searchPlaceholder,
                     fontSize = 14.sp,
-                    color = Slate400
+                    color = extraColors.subtleText
                 )
             },
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Rounded.Search,
                     contentDescription = null,
-                    tint = Slate400,
+                    tint = extraColors.subtleText,
                     modifier = Modifier.size(20.dp)
                 )
             },
@@ -411,7 +415,7 @@ fun SharedRecordsTab(
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = "Clear search",
-                            tint = Slate500,
+                            tint = extraColors.subtleText,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -422,13 +426,13 @@ fun SharedRecordsTab(
             keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
             shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Color.White,
-                unfocusedContainerColor = Color.White,
-                focusedBorderColor = PrimaryTeal,
-                unfocusedBorderColor = Slate200,
-                focusedTextColor = Slate900,
-                unfocusedTextColor = Slate900,
-                cursorColor = PrimaryTeal
+                focusedContainerColor = colorScheme.surface,
+                unfocusedContainerColor = colorScheme.surface,
+                focusedBorderColor = colorScheme.primary,
+                unfocusedBorderColor = colorScheme.outline,
+                focusedTextColor = colorScheme.onSurface,
+                unfocusedTextColor = colorScheme.onSurface,
+                cursorColor = colorScheme.primary
             )
         )
 
@@ -443,8 +447,8 @@ fun SharedRecordsTab(
                         .fillMaxWidth()
                         .padding(top = 6.dp),
                     shape = RoundedCornerShape(18.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Slate200)
+                    color = colorScheme.surface,
+                    border = BorderStroke(1.dp, colorScheme.outline)
                 ) {
                     Column(
                         modifier = Modifier
@@ -454,14 +458,14 @@ fun SharedRecordsTab(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = Teal50,
+                            color = colorScheme.primaryContainer,
                             modifier = Modifier.size(52.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.ReceiptLong,
                                     contentDescription = null,
-                                    tint = PrimaryTeal,
+                                    tint = colorScheme.primary,
                                     modifier = Modifier.size(26.dp)
                                 )
                             }
@@ -471,7 +475,7 @@ fun SharedRecordsTab(
                             text = s.noMatchingRecords,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Slate900
+                            color = colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -481,7 +485,7 @@ fun SharedRecordsTab(
                                 SharedStrings.format1(s.noRecordsForMonthFmt, selectedMonth)
                             },
                             fontSize = 13.sp,
-                            color = Slate500
+                            color = extraColors.subtleText
                         )
                         if (searchQuery.isBlank() && selectedFilterIndex == 0) {
                             Spacer(modifier = Modifier.height(16.dp))
@@ -489,8 +493,8 @@ fun SharedRecordsTab(
                                 onClick = onNavigateToAdd,
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = PrimaryTeal,
-                                    contentColor = Color.White
+                                    containerColor = extraColors.heroTealContainer,
+                                    contentColor = extraColors.onHeroTeal
                                 )
                             ) {
                                 Icon(
@@ -663,8 +667,8 @@ fun SharedRecordsTab(
                     .fillMaxWidth()
                     .testTag("records_batch_bar"),
                 shape = RoundedCornerShape(16.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, Slate200),
+                color = colorScheme.surface,
+                border = BorderStroke(1.dp, colorScheme.outline),
                 shadowElevation = 4.dp
             ) {
                 Row(
@@ -677,7 +681,7 @@ fun SharedRecordsTab(
                     BatchActionButton(
                         icon = Icons.Rounded.Category,
                         label = batchCatLabel,
-                        tint = PrimaryTeal,
+                        tint = colorScheme.primary,
                         enabled = !isBatchRunning,
                         onClick = {
                             val selectedTxs = monthTransactions.filter { it.id in selectedIds }
@@ -698,7 +702,7 @@ fun SharedRecordsTab(
                     BatchActionButton(
                         icon = Icons.Rounded.AccountBalanceWallet,
                         label = batchAccLabel,
-                        tint = PrimaryTeal,
+                        tint = colorScheme.primary,
                         enabled = !isBatchRunning,
                         onClick = { showBatchAccountDialog = true },
                         modifier = Modifier.weight(1f)
@@ -706,7 +710,7 @@ fun SharedRecordsTab(
                     BatchActionButton(
                         icon = Icons.Rounded.CalendarToday,
                         label = batchDateLabel,
-                        tint = PrimaryTeal,
+                        tint = colorScheme.primary,
                         enabled = !isBatchRunning,
                         onClick = {
                             batchDateInput = todayDateString()
@@ -717,7 +721,7 @@ fun SharedRecordsTab(
                     BatchActionButton(
                         icon = Icons.Rounded.LocalOffer,
                         label = batchTagLabel,
-                        tint = PrimaryTeal,
+                        tint = colorScheme.primary,
                         enabled = !isBatchRunning,
                         onClick = {
                             batchTagInput = ""
@@ -728,7 +732,7 @@ fun SharedRecordsTab(
                     BatchActionButton(
                         icon = Icons.Rounded.DeleteOutline,
                         label = s.delete,
-                        tint = ExpenseRed,
+                        tint = extraColors.expense,
                         enabled = !isBatchRunning,
                         onClick = { showBatchDeleteConfirm = true },
                         modifier = Modifier.weight(1f)
@@ -763,7 +767,8 @@ fun SharedRecordsTab(
                 .fillMaxWidth()
                 .testTag("records_undo_banner"),
             shape = RoundedCornerShape(14.dp),
-            color = Slate900,
+            color = colorScheme.inverseSurface,
+            border = if (extraColors.isDark) BorderStroke(1.dp, colorScheme.outline) else null,
             shadowElevation = 6.dp
         ) {
             Row(
@@ -777,7 +782,7 @@ fun SharedRecordsTab(
                     text = deletedText,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
-                    color = Color.White,
+                    color = colorScheme.inverseOnSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -813,7 +818,7 @@ fun SharedRecordsTab(
                         text = undoLabel,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Teal50
+                        color = if (extraColors.isDark) colorScheme.primary else colorScheme.primaryContainer
                     )
                 }
             }
@@ -833,12 +838,14 @@ fun SharedRecordsTab(
         }
         AlertDialog(
             onDismissRequest = { editingTx = null },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
+            titleContentColor = colorScheme.onSurface,
+            textContentColor = colorScheme.onSurfaceVariant,
             title = {
                 Text(
                     text = s.editTransactionTitle,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
@@ -855,11 +862,7 @@ fun SharedRecordsTab(
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryTeal,
-                            unfocusedBorderColor = Slate200,
-                            focusedLabelColor = PrimaryTeal
-                        ),
+                        colors = dialogFieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -868,7 +871,7 @@ fun SharedRecordsTab(
                             text = s.categoryLabel,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Slate600
+                            color = colorScheme.onSurfaceVariant
                         )
                         if (typeCategories.isNotEmpty()) {
                             Row(
@@ -881,8 +884,11 @@ fun SharedRecordsTab(
                                     val selected = editCategory == catName
                                     Surface(
                                         shape = RoundedCornerShape(999.dp),
-                                        color = if (selected) PrimaryTeal else Color.White,
-                                        border = BorderStroke(1.dp, if (selected) PrimaryTeal else Slate200),
+                                        color = if (selected) extraColors.heroTealContainer else colorScheme.surface,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (selected) extraColors.heroTealContainer else colorScheme.outline
+                                        ),
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(999.dp))
                                             .clickable { editCategory = catName }
@@ -891,7 +897,7 @@ fun SharedRecordsTab(
                                             text = SharedStrings.localizeCategory(catName, currentLang),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = if (selected) Color.White else Slate600,
+                                            color = if (selected) extraColors.onHeroTeal else colorScheme.onSurfaceVariant,
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                         )
                                     }
@@ -904,11 +910,7 @@ fun SharedRecordsTab(
                                 label = { Text(s.categoryLabel) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(12.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = PrimaryTeal,
-                                    unfocusedBorderColor = Slate200,
-                                    focusedLabelColor = PrimaryTeal
-                                ),
+                                colors = dialogFieldColors,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -918,14 +920,10 @@ fun SharedRecordsTab(
                         value = editDate,
                         onValueChange = { editDate = it },
                         label = { Text(s.dateLabel) },
-                        placeholder = { Text("YYYY-MM-DD", color = Slate400) },
+                        placeholder = { Text("YYYY-MM-DD", color = extraColors.subtleText) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryTeal,
-                            unfocusedBorderColor = Slate200,
-                            focusedLabelColor = PrimaryTeal
-                        ),
+                        colors = dialogFieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -934,7 +932,7 @@ fun SharedRecordsTab(
                             text = s.accountLabel,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Slate600
+                            color = colorScheme.onSurfaceVariant
                         )
                         Row(
                             modifier = Modifier
@@ -946,8 +944,11 @@ fun SharedRecordsTab(
                                 val selected = editAccountId == acc.id
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
-                                    color = if (selected) PrimaryTeal else Color.White,
-                                    border = BorderStroke(1.dp, if (selected) PrimaryTeal else Slate200),
+                                    color = if (selected) extraColors.heroTealContainer else colorScheme.surface,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (selected) extraColors.heroTealContainer else colorScheme.outline
+                                    ),
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(999.dp))
                                         .clickable { editAccountId = acc.id }
@@ -956,7 +957,7 @@ fun SharedRecordsTab(
                                         text = SharedStrings.localizeAccountName(acc.name, currentLang),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (selected) Color.White else Slate600,
+                                        color = if (selected) extraColors.onHeroTeal else colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                     )
                                 }
@@ -968,14 +969,10 @@ fun SharedRecordsTab(
                         value = editNote,
                         onValueChange = { editNote = it },
                         label = { Text(s.noteLabel) },
-                        placeholder = { Text(s.notePlaceholder, color = Slate400) },
+                        placeholder = { Text(s.notePlaceholder, color = extraColors.subtleText) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryTeal,
-                            unfocusedBorderColor = Slate200,
-                            focusedLabelColor = PrimaryTeal
-                        ),
+                        colors = dialogFieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -992,10 +989,10 @@ fun SharedRecordsTab(
                         }
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (editFromSavings) Teal50 else Slate50,
+                            color = if (editFromSavings) colorScheme.primaryContainer else colorScheme.background,
                             border = BorderStroke(
                                 1.dp,
-                                if (editFromSavings) PrimaryTeal.copy(alpha = 0.35f) else Slate200
+                                if (editFromSavings) colorScheme.primary.copy(alpha = 0.35f) else colorScheme.outline
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1012,7 +1009,7 @@ fun SharedRecordsTab(
                                 Icon(
                                     imageVector = Icons.Rounded.Savings,
                                     contentDescription = null,
-                                    tint = if (editFromSavings) PrimaryTeal else Slate500,
+                                    tint = if (editFromSavings) colorScheme.primary else extraColors.subtleText,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
@@ -1020,12 +1017,12 @@ fun SharedRecordsTab(
                                         text = fromSavingsTitle,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = Slate900
+                                        color = if (editFromSavings) colorScheme.onPrimaryContainer else colorScheme.onSurface
                                     )
                                     Text(
                                         text = fromSavingsSubtitle,
                                         fontSize = 11.sp,
-                                        color = Slate500
+                                        color = extraColors.subtleText
                                     )
                                 }
                                 Switch(
@@ -1033,11 +1030,11 @@ fun SharedRecordsTab(
                                     onCheckedChange = { editFromSavings = it },
                                     modifier = Modifier.testTag("edit_switch_from_savings"),
                                     colors = SwitchDefaults.colors(
-                                        checkedThumbColor = Color.White,
-                                        checkedTrackColor = PrimaryTeal,
-                                        uncheckedThumbColor = Color.White,
-                                        uncheckedTrackColor = Slate200,
-                                        uncheckedBorderColor = Slate200
+                                        checkedThumbColor = extraColors.onHeroTeal,
+                                        checkedTrackColor = extraColors.heroTealContainer,
+                                        uncheckedThumbColor = colorScheme.surface,
+                                        uncheckedTrackColor = colorScheme.outline,
+                                        uncheckedBorderColor = colorScheme.outline
                                     )
                                 )
                             }
@@ -1098,8 +1095,8 @@ fun SharedRecordsTab(
                         }
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = PrimaryTeal,
-                        contentColor = Color.White
+                        containerColor = extraColors.heroTealContainer,
+                        contentColor = extraColors.onHeroTeal
                     ),
                     shape = RoundedCornerShape(10.dp)
                 ) {
@@ -1108,7 +1105,7 @@ fun SharedRecordsTab(
             },
             dismissButton = {
                 TextButton(onClick = { editingTx = null }) {
-                    Text(s.cancel, color = Slate600)
+                    Text(s.cancel, color = colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -1120,12 +1117,14 @@ fun SharedRecordsTab(
         val displayCat = SharedStrings.localizeCategory(cleanCat, currentLang)
         AlertDialog(
             onDismissRequest = { pendingDeleteTx = null },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
+            titleContentColor = colorScheme.onSurface,
+            textContentColor = colorScheme.onSurfaceVariant,
             title = {
                 Text(
                     text = s.deleteTransactionTitle,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
@@ -1136,7 +1135,7 @@ fun SharedRecordsTab(
                         formatMoney(txToDelete.amount),
                         txToDelete.date
                     ),
-                    color = Slate600,
+                    color = colorScheme.onSurfaceVariant,
                     fontSize = 14.sp
                 )
             },
@@ -1172,7 +1171,7 @@ fun SharedRecordsTab(
             },
             dismissButton = {
                 TextButton(onClick = { pendingDeleteTx = null }) {
-                    Text(s.cancel, color = Slate600)
+                    Text(s.cancel, color = colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -1196,8 +1195,10 @@ fun SharedRecordsTab(
         }
         AlertDialog(
             onDismissRequest = { if (!isBatchRunning) showBatchCategoryDialog = false },
-            containerColor = Color.White,
-            title = { Text(dialogTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Slate900) },
+            containerColor = colorScheme.surface,
+            titleContentColor = colorScheme.onSurface,
+            textContentColor = colorScheme.onSurfaceVariant,
+            title = { Text(dialogTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface) },
             text = {
                 LazyColumn(
                     modifier = Modifier.height(260.dp),
@@ -1238,8 +1239,8 @@ fun SharedRecordsTab(
                                     }
                                 },
                             shape = RoundedCornerShape(12.dp),
-                            color = Slate50,
-                            border = BorderStroke(1.dp, Slate200)
+                            color = colorScheme.background,
+                            border = BorderStroke(1.dp, colorScheme.outline)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1251,7 +1252,7 @@ fun SharedRecordsTab(
                                     text = SharedStrings.localizeCategory(cat.name, currentLang),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = Slate900
+                                    color = colorScheme.onSurface
                                 )
                             }
                         }
@@ -1264,7 +1265,7 @@ fun SharedRecordsTab(
                     enabled = !isBatchRunning,
                     onClick = { showBatchCategoryDialog = false }
                 ) {
-                    Text(s.cancel, color = Slate600)
+                    Text(s.cancel, color = colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -1279,8 +1280,10 @@ fun SharedRecordsTab(
         }
         AlertDialog(
             onDismissRequest = { if (!isBatchRunning) showBatchAccountDialog = false },
-            containerColor = Color.White,
-            title = { Text(dialogTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Slate900) },
+            containerColor = colorScheme.surface,
+            titleContentColor = colorScheme.onSurface,
+            textContentColor = colorScheme.onSurfaceVariant,
+            title = { Text(dialogTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface) },
             text = {
                 LazyColumn(
                     modifier = Modifier.height(260.dp),
@@ -1327,8 +1330,8 @@ fun SharedRecordsTab(
                                     }
                                 },
                             shape = RoundedCornerShape(12.dp),
-                            color = Slate50,
-                            border = BorderStroke(1.dp, Slate200)
+                            color = colorScheme.background,
+                            border = BorderStroke(1.dp, colorScheme.outline)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1339,7 +1342,7 @@ fun SharedRecordsTab(
                                     Icon(
                                         imageVector = Icons.Rounded.AccountBalanceWallet,
                                         contentDescription = null,
-                                        tint = PrimaryTeal,
+                                        tint = colorScheme.primary,
                                         modifier = Modifier.size(22.dp)
                                     )
                                 }
@@ -1347,7 +1350,7 @@ fun SharedRecordsTab(
                                     text = SharedStrings.localizeAccountName(acc.name, currentLang),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = Slate900
+                                    color = colorScheme.onSurface
                                 )
                             }
                         }
@@ -1360,7 +1363,7 @@ fun SharedRecordsTab(
                     enabled = !isBatchRunning,
                     onClick = { showBatchAccountDialog = false }
                 ) {
-                    Text(s.cancel, color = Slate600)
+                    Text(s.cancel, color = colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -1380,9 +1383,11 @@ fun SharedRecordsTab(
         }
         AlertDialog(
             onDismissRequest = { if (!isBatchRunning) showBatchDeleteConfirm = false },
-            containerColor = Color.White,
-            title = { Text(confirmTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Slate900) },
-            text = { Text(confirmBody, fontSize = 14.sp, color = Slate600) },
+            containerColor = colorScheme.surface,
+            titleContentColor = colorScheme.onSurface,
+            textContentColor = colorScheme.onSurfaceVariant,
+            title = { Text(confirmTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface) },
+            text = { Text(confirmBody, fontSize = 14.sp, color = colorScheme.onSurfaceVariant) },
             confirmButton = {
                 Button(
                     enabled = !isBatchRunning,
@@ -1421,7 +1426,7 @@ fun SharedRecordsTab(
                     enabled = !isBatchRunning,
                     onClick = { showBatchDeleteConfirm = false }
                 ) {
-                    Text(s.cancel, color = Slate600)
+                    Text(s.cancel, color = colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -1443,22 +1448,20 @@ fun SharedRecordsTab(
         val yesterdayStr = remember(todayStr) { shiftDays(todayStr, -1) }
         AlertDialog(
             onDismissRequest = { if (!isBatchRunning) showBatchDateDialog = false },
-            containerColor = Color.White,
-            title = { Text(dialogTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Slate900) },
+            containerColor = colorScheme.surface,
+            titleContentColor = colorScheme.onSurface,
+            textContentColor = colorScheme.onSurfaceVariant,
+            title = { Text(dialogTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = batchDateInput,
                         onValueChange = { if (it.length <= 10) batchDateInput = it },
                         label = { Text(s.dateLabel) },
-                        placeholder = { Text("YYYY-MM-DD", color = Slate400) },
+                        placeholder = { Text("YYYY-MM-DD", color = extraColors.subtleText) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryTeal,
-                            unfocusedBorderColor = Slate200,
-                            focusedLabelColor = PrimaryTeal
-                        ),
+                        colors = dialogFieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Row(
@@ -1469,8 +1472,8 @@ fun SharedRecordsTab(
                             val selected = batchDateInput.trim() == chipDate
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = if (selected) Teal50 else Slate100,
-                                border = BorderStroke(1.dp, if (selected) PrimaryTeal else Slate200),
+                                color = if (selected) colorScheme.primaryContainer else extraColors.pillSurface,
+                                border = BorderStroke(1.dp, if (selected) colorScheme.primary else colorScheme.outline),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(999.dp))
                                     .clickable { batchDateInput = chipDate }
@@ -1479,7 +1482,7 @@ fun SharedRecordsTab(
                                     text = chipLabel,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (selected) PrimaryTeal else Slate600,
+                                    color = if (selected) colorScheme.primary else colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
                             }
@@ -1522,7 +1525,10 @@ fun SharedRecordsTab(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = extraColors.heroTealContainer,
+                        contentColor = extraColors.onHeroTeal
+                    ),
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Text(s.save, fontWeight = FontWeight.SemiBold)
@@ -1533,7 +1539,7 @@ fun SharedRecordsTab(
                     enabled = !isBatchRunning,
                     onClick = { showBatchDateDialog = false }
                 ) {
-                    Text(s.cancel, color = Slate600)
+                    Text(s.cancel, color = colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -1570,22 +1576,20 @@ fun SharedRecordsTab(
         }
         AlertDialog(
             onDismissRequest = { if (!isBatchRunning) showBatchTagDialog = false },
-            containerColor = Color.White,
-            title = { Text(dialogTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Slate900) },
+            containerColor = colorScheme.surface,
+            titleContentColor = colorScheme.onSurface,
+            textContentColor = colorScheme.onSurfaceVariant,
+            title = { Text(dialogTitle, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = batchTagInput,
                         onValueChange = { if (it.length <= 24) batchTagInput = it },
                         label = { Text(tagFieldLabel) },
-                        placeholder = { Text(tagPlaceholder, color = Slate400) },
+                        placeholder = { Text(tagPlaceholder, color = extraColors.subtleText) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryTeal,
-                            unfocusedBorderColor = Slate200,
-                            focusedLabelColor = PrimaryTeal
-                        ),
+                        colors = dialogFieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Row(
@@ -1598,8 +1602,8 @@ fun SharedRecordsTab(
                             val selected = batchTagInput.trim().equals(chipTag, ignoreCase = true)
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = if (selected) Teal50 else Slate100,
-                                border = BorderStroke(1.dp, if (selected) PrimaryTeal else Slate200),
+                                color = if (selected) colorScheme.primaryContainer else extraColors.pillSurface,
+                                border = BorderStroke(1.dp, if (selected) colorScheme.primary else colorScheme.outline),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(999.dp))
                                     .clickable { batchTagInput = chipTag }
@@ -1608,7 +1612,7 @@ fun SharedRecordsTab(
                                     text = chipTag,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (selected) PrimaryTeal else Slate600,
+                                    color = if (selected) colorScheme.primary else colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                                 )
                             }
@@ -1651,7 +1655,10 @@ fun SharedRecordsTab(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = extraColors.heroTealContainer,
+                        contentColor = extraColors.onHeroTeal
+                    ),
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Text(s.save, fontWeight = FontWeight.SemiBold)
@@ -1662,7 +1669,7 @@ fun SharedRecordsTab(
                     enabled = !isBatchRunning,
                     onClick = { showBatchTagDialog = false }
                 ) {
-                    Text(s.cancel, color = Slate600)
+                    Text(s.cancel, color = colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -1678,6 +1685,7 @@ private fun BatchActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val extraColors = LocalLedgerExtraColors.current
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
@@ -1689,14 +1697,14 @@ private fun BatchActionButton(
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = if (enabled) tint else Slate400,
+            tint = if (enabled) tint else extraColors.subtleText,
             modifier = Modifier.size(20.dp)
         )
         Text(
             text = label,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
-            color = if (enabled) tint else Slate400,
+            color = if (enabled) tint else extraColors.subtleText,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -1716,6 +1724,8 @@ private fun RecordTransactionCard(
     onLongClick: () -> Unit = {},
     onRequestDelete: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
     val cleanCategory = remember(tx.category) { SharedLedgerEngine.cleanCategoryName(tx.category) }
     val displayCategory = remember(cleanCategory, lang) { SharedStrings.localizeCategory(cleanCategory, lang) }
     val amountPrefix = when (tx.type) {
@@ -1724,10 +1734,10 @@ private fun RecordTransactionCard(
         else -> ""
     }
     val amountColor = when (tx.type) {
-        "income" -> IncomeGreen
-        "expense" -> ExpenseRed
-        "savings" -> PrimaryTeal
-        else -> Slate600
+        "income" -> extraColors.income
+        "expense" -> extraColors.expense
+        "savings" -> colorScheme.primary
+        else -> colorScheme.onSurfaceVariant
     }
     val dateLabel = if (tx.time.length >= 5) "${tx.date} ${tx.time.take(5)}" else tx.date
     val subtitle = if (tx.note.isNotBlank()) "${tx.note.trim()} · $dateLabel" else dateLabel
@@ -1741,8 +1751,11 @@ private fun RecordTransactionCard(
                 onLongClick = onLongClick
             ),
         shape = RoundedCornerShape(16.dp),
-        color = if (isSelected) Teal50 else Color.White,
-        border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) PrimaryTeal else Slate200)
+        color = if (isSelected) colorScheme.primaryContainer else colorScheme.surface,
+        border = BorderStroke(
+            if (isSelected) 1.5.dp else 1.dp,
+            if (isSelected) colorScheme.primary else colorScheme.outline
+        )
     ) {
         Row(
             modifier = Modifier
@@ -1754,7 +1767,7 @@ private fun RecordTransactionCard(
                 Icon(
                     imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                     contentDescription = null,
-                    tint = if (isSelected) PrimaryTeal else Slate400,
+                    tint = if (isSelected) colorScheme.primary else extraColors.subtleText,
                     modifier = Modifier.size(22.dp)
                 )
                 Spacer(modifier = Modifier.width(10.dp))
@@ -1777,7 +1790,7 @@ private fun RecordTransactionCard(
                         text = displayCategory,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Slate900,
+                        color = colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -1797,14 +1810,14 @@ private fun RecordTransactionCard(
                         }
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = Teal50,
-                            border = BorderStroke(0.75.dp, PrimaryTeal.copy(alpha = 0.3f))
+                            color = colorScheme.primaryContainer,
+                            border = BorderStroke(0.75.dp, colorScheme.primary.copy(alpha = 0.3f))
                         ) {
                             Text(
                                 text = savingsBadgeLabel,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = PrimaryTeal,
+                                color = colorScheme.primary,
                                 maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
@@ -1815,7 +1828,7 @@ private fun RecordTransactionCard(
                 Text(
                     text = subtitle,
                     fontSize = 12.sp,
-                    color = Slate400,
+                    color = extraColors.subtleText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1832,12 +1845,15 @@ private fun RecordTransactionCard(
             )
 
             if (!isSelectionMode) {
-                IconButton(onClick = onRequestDelete) {
+                IconButton(
+                    onClick = onRequestDelete,
+                    modifier = Modifier.size(34.dp)
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,
                         contentDescription = deleteLabel,
-                        tint = Slate400,
-                        modifier = Modifier.size(20.dp)
+                        tint = extraColors.subtleText,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }

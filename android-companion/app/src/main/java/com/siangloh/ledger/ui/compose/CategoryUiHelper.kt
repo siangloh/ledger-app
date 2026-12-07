@@ -34,14 +34,15 @@ fun CategoryIconBadge(
     iconSize: Dp = 19.dp,
     selected: Boolean = false
 ) {
+    val ledgerColors = LocalLedgerColors.current
     val spec = if (type == "account") {
-        CategoryUiHelper.getAccountTypeIconSpec(category)
+        CategoryUiHelper.getAccountTypeIconSpec(category, isDark = ledgerColors.isDark)
     } else {
-        CategoryUiHelper.getCategoryIconSpec(category, type)
+        CategoryUiHelper.getCategoryIconSpec(category, type, isDark = ledgerColors.isDark)
     }
     Surface(
         shape = CircleShape,
-        color = if (selected) PrimaryTeal else spec.bg,
+        color = if (selected) ledgerColors.brandSolid else spec.bg,
         modifier = Modifier.size(size)
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -138,102 +139,120 @@ object CategoryUiHelper {
         }
     }
 
-    fun getCategoryIconSpec(category: String, type: String = "expense"): CategoryIconSpec {
+    private fun tonalIconSpec(
+        icon: ImageVector,
+        lightTint: Color,
+        lightBg: Color,
+        darkTint: Color,
+        isDark: Boolean,
+        darkBg: Color = darkTint.copy(alpha = 0.18f)
+    ): CategoryIconSpec = if (isDark) {
+        CategoryIconSpec(icon, darkTint, darkBg)
+    } else {
+        CategoryIconSpec(icon, lightTint, lightBg)
+    }
+
+    fun getCategoryIconSpec(
+        category: String,
+        type: String = "expense",
+        isDark: Boolean = false
+    ): CategoryIconSpec {
         val clean = cleanCategoryName(category).trim().lowercase()
+        val darkNeutralBg = Color(0xFF263348)
         if (clean.contains("内部") || clean.contains("划转") || clean.contains("自转") || clean.contains("转账") || clean.contains("transfer") || clean.contains("pindahan")) {
-            return CategoryIconSpec(Icons.Rounded.SwapHoriz, Slate700, Slate100)
+            return tonalIconSpec(Icons.Rounded.SwapHoriz, Slate700, Slate100, Slate300, isDark, darkNeutralBg)
         }
         if (type == "savings") {
             return when {
                 clean.contains("定期") || clean.contains("存款") || clean.contains("fixed") || clean.contains("deposit") ->
-                    CategoryIconSpec(Icons.Rounded.AccountBalance, PrimaryTeal, Teal50)
+                    tonalIconSpec(Icons.Rounded.AccountBalance, PrimaryTeal, Teal50, Teal300, isDark)
                 clean.contains("应急") || clean.contains("备用") || clean.contains("emergency") ->
-                    CategoryIconSpec(Icons.Rounded.Shield, Emerald700, Emerald50)
+                    tonalIconSpec(Icons.Rounded.Shield, Emerald700, Emerald50, Emerald400, isDark)
                 clean.contains("投资") || clean.contains("理财") || clean.contains("基金") || clean.contains("股票") || clean.contains("invest") ->
-                    CategoryIconSpec(Icons.AutoMirrored.Rounded.ShowChart, Sky600, Sky50)
+                    tonalIconSpec(Icons.AutoMirrored.Rounded.ShowChart, Sky600, Sky50, Sky400, isDark)
                 clean.contains("车") || clean.contains("car") ->
-                    CategoryIconSpec(Icons.Rounded.DirectionsCar, Sky600, Sky50)
+                    tonalIconSpec(Icons.Rounded.DirectionsCar, Sky600, Sky50, Sky400, isDark)
                 clean.contains("房") || clean.contains("house") || clean.contains("home") ->
-                    CategoryIconSpec(Icons.Rounded.Home, Teal700, Teal50)
+                    tonalIconSpec(Icons.Rounded.Home, Teal700, Teal50, Teal300, isDark)
                 clean.contains("心愿") || clean.contains("愿望") || clean.contains("wish") || clean.contains("dream") ->
-                    CategoryIconSpec(Icons.Rounded.Star, Amber700, Amber50)
+                    tonalIconSpec(Icons.Rounded.Star, Amber700, Amber50, Color(0xFFFBBF24), isDark)
                 clean.contains("教育") || clean.contains("学费") || clean.contains("edu") ->
-                    CategoryIconSpec(Icons.Rounded.School, Sky700, Sky50)
+                    tonalIconSpec(Icons.Rounded.School, Sky700, Sky50, Sky400, isDark)
                 clean.contains("退休") || clean.contains("养老") || clean.contains("retire") ->
-                    CategoryIconSpec(Icons.Rounded.BeachAccess, Color(0xFFEA580C), Color(0xFFFFF7ED))
+                    tonalIconSpec(Icons.Rounded.BeachAccess, Color(0xFFEA580C), Color(0xFFFFF7ED), Color(0xFFFB923C), isDark)
                 clean.contains("黄金") || clean.contains("gold") ->
-                    CategoryIconSpec(Icons.Rounded.MonetizationOn, Amber700, Amber50)
+                    tonalIconSpec(Icons.Rounded.MonetizationOn, Amber700, Amber50, Color(0xFFFBBF24), isDark)
                 else ->
-                    CategoryIconSpec(Icons.Rounded.Savings, PrimaryTeal, Teal50)
+                    tonalIconSpec(Icons.Rounded.Savings, PrimaryTeal, Teal50, Teal300, isDark)
             }
         }
         if (type == "income") {
             return when {
                 clean.contains("工资") || clean.contains("薪水") || clean.contains("salary") || clean.contains("gaji") ->
-                    CategoryIconSpec(Icons.Rounded.AccountBalanceWallet, IncomeGreen, Emerald50)
+                    tonalIconSpec(Icons.Rounded.AccountBalanceWallet, IncomeGreen, Emerald50, Emerald400, isDark)
                 clean.contains("奖金") || clean.contains("分红") || clean.contains("bonus") ->
-                    CategoryIconSpec(Icons.Rounded.CardGiftcard, Amber700, Amber50)
+                    tonalIconSpec(Icons.Rounded.CardGiftcard, Amber700, Amber50, Color(0xFFFBBF24), isDark)
                 clean.contains("投资") || clean.contains("利息") || clean.contains("invest") || clean.contains("pelaburan") ->
-                    CategoryIconSpec(Icons.AutoMirrored.Rounded.TrendingUp, PrimaryTeal, Teal50)
+                    tonalIconSpec(Icons.AutoMirrored.Rounded.TrendingUp, PrimaryTeal, Teal50, Teal300, isDark)
                 clean.contains("兼职") || clean.contains("副业") || clean.contains("part-time") || clean.contains("sampingan") ->
-                    CategoryIconSpec(Icons.Rounded.Work, Sky600, Sky50)
+                    tonalIconSpec(Icons.Rounded.Work, Sky600, Sky50, Sky400, isDark)
                 clean.contains("退款") || clean.contains("报销") || clean.contains("返现") || clean.contains("回扣") ||
                     clean.contains("refund") || clean.contains("rebate") || clean.contains("cashback") || clean.contains("reimburse") ->
-                    CategoryIconSpec(Icons.Rounded.Receipt, PrimaryTeal, Teal50)
+                    tonalIconSpec(Icons.Rounded.Receipt, PrimaryTeal, Teal50, Teal300, isDark)
                 else ->
-                    CategoryIconSpec(Icons.Rounded.Payments, IncomeGreen, Emerald50)
+                    tonalIconSpec(Icons.Rounded.Payments, IncomeGreen, Emerald50, Emerald400, isDark)
             }
         }
         return when {
             clean.contains("餐") || clean.contains("外卖") || clean.contains("美食") || clean.contains("早餐") || clean.contains("午餐") || clean.contains("晚餐") ||
                 clean.contains("food") || clean.contains("makan") || clean.contains("dining") ->
-                CategoryIconSpec(Icons.Rounded.Restaurant, Color(0xFFEA580C), Color(0xFFFFF7ED))
+                tonalIconSpec(Icons.Rounded.Restaurant, Color(0xFFEA580C), Color(0xFFFFF7ED), Color(0xFFFB923C), isDark)
             clean.contains("交通") || clean.contains("打车") || clean.contains("油费") || clean.contains("停车") || clean.contains("grab") ||
                 clean.contains("transport") || clean.contains("pengangkutan") ->
-                CategoryIconSpec(Icons.Rounded.DirectionsCar, Sky600, Sky50)
+                tonalIconSpec(Icons.Rounded.DirectionsCar, Sky600, Sky50, Sky400, isDark)
             clean.contains("杂货") || clean.contains("超市") || clean.contains("生活") || clean.contains("grocer") || clean.contains("runcit") ->
-                CategoryIconSpec(Icons.Rounded.ShoppingCart, Emerald700, Emerald50)
+                tonalIconSpec(Icons.Rounded.ShoppingCart, Emerald700, Emerald50, Emerald400, isDark)
             clean.contains("通讯") || clean.contains("通信") || clean.contains("话费") || clean.contains("网费") || clean.contains("宽带") ||
                 clean.contains("telecom") || clean.contains("phone") || clean.contains("mobile") || clean.contains("internet") || clean.contains("wifi") ->
-                CategoryIconSpec(Icons.Rounded.PhoneIphone, Color(0xFF4F46E5), Color(0xFFEEF2FF))
+                tonalIconSpec(Icons.Rounded.PhoneIphone, Color(0xFF4F46E5), Color(0xFFEEF2FF), Color(0xFF818CF8), isDark)
             clean.contains("账单") || clean.contains("水费") || clean.contains("电费") ||
                 clean.contains("bill") || clean.contains("bil") || clean.contains("utilit") ->
-                CategoryIconSpec(Icons.Rounded.Bolt, Amber700, Amber50)
+                tonalIconSpec(Icons.Rounded.Bolt, Amber700, Amber50, Color(0xFFFBBF24), isDark)
             clean.contains("购") || clean.contains("衣服") || clean.contains("鞋") || clean.contains("shop") || clean.contains("beli") ->
-                CategoryIconSpec(Icons.Rounded.ShoppingBag, Rose600, Rose50)
+                tonalIconSpec(Icons.Rounded.ShoppingBag, Rose600, Rose50, Color(0xFFFB7185), isDark)
             clean.contains("娱乐") || clean.contains("电影") || clean.contains("游戏") || clean.contains("聚会") ||
                 clean.contains("game") || clean.contains("entertain") || clean.contains("hiburan") ->
-                CategoryIconSpec(Icons.Rounded.SportsEsports, Color(0xFF7C3AED), Color(0xFFF5F3FF))
+                tonalIconSpec(Icons.Rounded.SportsEsports, Color(0xFF7C3AED), Color(0xFFF5F3FF), Color(0xFFA78BFA), isDark)
             clean.contains("医疗") || clean.contains("看病") || clean.contains("药") || clean.contains("保健") ||
                 clean.contains("health") || clean.contains("medic") || clean.contains("perubatan") ->
-                CategoryIconSpec(Icons.Rounded.MedicalServices, ExpenseRed, Rose50)
+                tonalIconSpec(Icons.Rounded.MedicalServices, ExpenseRed, Rose50, Color(0xFFF87171), isDark)
             clean.contains("住") || clean.contains("房租") || clean.contains("物业") || clean.contains("rent") || clean.contains("sewa") || clean.contains("housing") ->
-                CategoryIconSpec(Icons.Rounded.Home, Teal700, Teal50)
+                tonalIconSpec(Icons.Rounded.Home, Teal700, Teal50, Teal300, isDark)
             clean.contains("教") || clean.contains("学") || clean.contains("书") || clean.contains("edu") || clean.contains("pendidikan") ->
-                CategoryIconSpec(Icons.Rounded.School, Sky700, Sky50)
+                tonalIconSpec(Icons.Rounded.School, Sky700, Sky50, Sky400, isDark)
             clean.contains("宠") || clean.contains("pet") ->
-                CategoryIconSpec(Icons.Rounded.Pets, Amber700, Amber50)
+                tonalIconSpec(Icons.Rounded.Pets, Amber700, Amber50, Color(0xFFFBBF24), isDark)
             clean.contains("旅") || clean.contains("酒店") || clean.contains("机票") || clean.contains("travel") || clean.contains("melancong") || clean.contains("cuti") ->
-                CategoryIconSpec(Icons.Rounded.Flight, Sky600, Sky50)
+                tonalIconSpec(Icons.Rounded.Flight, Sky600, Sky50, Sky400, isDark)
             clean.contains("储蓄") || clean.contains("理财") || clean.contains("saving") || clean.contains("simpanan") ->
-                CategoryIconSpec(Icons.Rounded.Savings, PrimaryTeal, Teal50)
+                tonalIconSpec(Icons.Rounded.Savings, PrimaryTeal, Teal50, Teal300, isDark)
             else ->
-                CategoryIconSpec(Icons.Rounded.Category, Slate600, Slate100)
+                tonalIconSpec(Icons.Rounded.Category, Slate600, Slate100, Slate300, isDark, darkNeutralBg)
         }
     }
 
-    fun getCategoryColor(category: String): Color {
+    fun getCategoryColor(category: String, isDark: Boolean = false): Color {
         val clean = cleanCategoryName(category).trim().lowercase()
         return when {
-            clean.contains("餐") || clean.contains("food") || clean.contains("makan") -> Color(0xFFF97316) // Orange
-            clean.contains("交通") || clean.contains("transport") || clean.contains("pengangkutan") -> Sky500
-            clean.contains("杂货") || clean.contains("grocer") || clean.contains("runcit") -> Emerald500
-            clean.contains("账单") || clean.contains("bill") || clean.contains("bil") -> Amber500
-            clean.contains("购") || clean.contains("shop") || clean.contains("beli") -> Rose500
-            clean.contains("娱乐") || clean.contains("entertain") || clean.contains("hiburan") -> Sky500
-            clean.contains("医疗") || clean.contains("health") || clean.contains("perubatan") -> Color(0xFFEF4444) // Red
-            clean.contains("内部") || clean.contains("划转") || clean.contains("自转") || clean.contains("转账") || clean.contains("转") || clean.contains("transfer") || clean.contains("pindahan") -> Slate600
-            else -> Slate500
+            clean.contains("餐") || clean.contains("food") || clean.contains("makan") -> if (isDark) Color(0xFFFB923C) else Color(0xFFF97316)
+            clean.contains("交通") || clean.contains("transport") || clean.contains("pengangkutan") -> if (isDark) Sky400 else Sky500
+            clean.contains("杂货") || clean.contains("grocer") || clean.contains("runcit") -> if (isDark) Emerald400 else Emerald500
+            clean.contains("账单") || clean.contains("bill") || clean.contains("bil") -> if (isDark) Color(0xFFFBBF24) else Amber500
+            clean.contains("购") || clean.contains("shop") || clean.contains("beli") -> if (isDark) Color(0xFFFB7185) else Rose500
+            clean.contains("娱乐") || clean.contains("entertain") || clean.contains("hiburan") -> if (isDark) Sky400 else Sky500
+            clean.contains("医疗") || clean.contains("health") || clean.contains("perubatan") -> if (isDark) Color(0xFFF87171) else Color(0xFFEF4444)
+            clean.contains("内部") || clean.contains("划转") || clean.contains("自转") || clean.contains("转账") || clean.contains("转") || clean.contains("transfer") || clean.contains("pindahan") -> if (isDark) Slate400 else Slate600
+            else -> if (isDark) Slate400 else Slate500
         }
     }
 
@@ -249,15 +268,16 @@ object CategoryUiHelper {
         }
     }
 
-    fun getAccountTypeIconSpec(type: String): CategoryIconSpec {
+    fun getAccountTypeIconSpec(type: String, isDark: Boolean = false): CategoryIconSpec {
+        val darkNeutralBg = Color(0xFF263348)
         return when (type.lowercase()) {
-            "savings" -> CategoryIconSpec(Icons.Rounded.Savings, PrimaryTeal, Teal50)
-            "current" -> CategoryIconSpec(Icons.Rounded.AccountBalance, Sky600, Sky50)
-            "credit_card" -> CategoryIconSpec(Icons.Rounded.CreditCard, Color(0xFF4F46E5), Color(0xFFEEF2FF))
-            "e_wallet" -> CategoryIconSpec(Icons.Rounded.AccountBalanceWallet, Emerald700, Emerald50)
-            "investment" -> CategoryIconSpec(Icons.AutoMirrored.Rounded.TrendingUp, Amber700, Amber50)
-            "cash" -> CategoryIconSpec(Icons.Rounded.Payments, IncomeGreen, Emerald50)
-            else -> CategoryIconSpec(Icons.Rounded.AccountBalanceWallet, Slate600, Slate100)
+            "savings" -> tonalIconSpec(Icons.Rounded.Savings, PrimaryTeal, Teal50, Teal300, isDark)
+            "current" -> tonalIconSpec(Icons.Rounded.AccountBalance, Sky600, Sky50, Sky400, isDark)
+            "credit_card" -> tonalIconSpec(Icons.Rounded.CreditCard, Color(0xFF4F46E5), Color(0xFFEEF2FF), Color(0xFF818CF8), isDark)
+            "e_wallet" -> tonalIconSpec(Icons.Rounded.AccountBalanceWallet, Emerald700, Emerald50, Emerald400, isDark)
+            "investment" -> tonalIconSpec(Icons.AutoMirrored.Rounded.TrendingUp, Amber700, Amber50, Color(0xFFFBBF24), isDark)
+            "cash" -> tonalIconSpec(Icons.Rounded.Payments, IncomeGreen, Emerald50, Emerald400, isDark)
+            else -> tonalIconSpec(Icons.Rounded.AccountBalanceWallet, Slate600, Slate100, Slate300, isDark, darkNeutralBg)
         }
     }
 

@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -39,6 +40,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -77,19 +79,8 @@ import com.siangloh.ledger.platform.LocaleStateHolder
 import com.siangloh.ledger.platform.PlatformBackHandler
 import com.siangloh.ledger.platform.showPlatformToast
 import com.siangloh.ledger.ui.i18n.SharedStrings
-import com.siangloh.ledger.ui.theme.Emerald50
 import com.siangloh.ledger.ui.theme.ExpenseRed
-import com.siangloh.ledger.ui.theme.IncomeGreen
-import com.siangloh.ledger.ui.theme.PrimaryTeal
-import com.siangloh.ledger.ui.theme.Slate100
-import com.siangloh.ledger.ui.theme.Slate200
-import com.siangloh.ledger.ui.theme.Slate400
-import com.siangloh.ledger.ui.theme.Slate50
-import com.siangloh.ledger.ui.theme.Slate500
-import com.siangloh.ledger.ui.theme.Slate600
-import com.siangloh.ledger.ui.theme.Slate700
-import com.siangloh.ledger.ui.theme.Slate900
-import com.siangloh.ledger.ui.theme.Teal50
+import com.siangloh.ledger.ui.theme.LocalLedgerExtraColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -268,6 +259,8 @@ fun SharedSavingsGoalsScreen(
     PlatformBackHandler(enabled = true, onBack = onBack)
 
     val scope = rememberCoroutineScope()
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
     val currentLang by LocaleStateHolder.language.collectAsState()
     val s = remember(currentLang) { SharedStrings.forLanguage(currentLang) }
     val copy = remember(currentLang) { savingsGoalsCopyFor(currentLang) }
@@ -312,10 +305,10 @@ fun SharedSavingsGoalsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Slate50)
+            .background(colorScheme.background)
             .testTag("savings_goals_screen")
     ) {
-        Surface(color = Color.White, shadowElevation = 0.dp) {
+        Surface(color = colorScheme.surface, shadowElevation = 0.dp) {
             Column {
                 Row(
                     modifier = Modifier
@@ -330,7 +323,7 @@ fun SharedSavingsGoalsScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = "Back",
-                            tint = Slate900
+                            tint = colorScheme.onSurface
                         )
                     }
                     Spacer(Modifier.width(4.dp))
@@ -338,15 +331,15 @@ fun SharedSavingsGoalsScreen(
                         text = copy.pageTitle,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate900,
+                        color = colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = Teal50,
-                        border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.3f)),
+                        color = colorScheme.primaryContainer,
+                        border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.3f)),
                         modifier = Modifier
                             .padding(end = 8.dp)
                             .clip(RoundedCornerShape(999.dp))
@@ -364,19 +357,19 @@ fun SharedSavingsGoalsScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Add,
                                 contentDescription = null,
-                                tint = PrimaryTeal,
+                                tint = colorScheme.primary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = copy.addGoalBtn,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = PrimaryTeal
+                                color = colorScheme.primary
                             )
                         }
                     }
                 }
-                HorizontalDivider(color = Slate200)
+                HorizontalDivider(color = colorScheme.outline)
             }
         }
 
@@ -392,7 +385,7 @@ fun SharedSavingsGoalsScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = PrimaryTeal),
+                    colors = CardDefaults.cardColors(containerColor = extraColors.heroTealContainer),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
@@ -409,18 +402,18 @@ fun SharedSavingsGoalsScreen(
                             Text(
                                 text = copy.totalSavedLabel,
                                 fontSize = 13.sp,
-                                color = Color.White.copy(alpha = 0.85f),
+                                color = extraColors.onHeroTeal.copy(alpha = 0.85f),
                                 fontWeight = FontWeight.Medium
                             )
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = Color.White.copy(alpha = 0.18f)
+                                color = extraColors.onHeroTeal.copy(alpha = 0.18f)
                             ) {
                                 Text(
                                     text = "$overallPct%",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White,
+                                    color = extraColors.onHeroTeal,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                                 )
                             }
@@ -430,7 +423,7 @@ fun SharedSavingsGoalsScreen(
                             text = "RM ${formatMoney(totalSaved)}",
                             fontSize = 28.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color.White
+                            color = extraColors.onHeroTeal
                         )
 
                         LinearProgressIndicator(
@@ -439,8 +432,8 @@ fun SharedSavingsGoalsScreen(
                                 .fillMaxWidth()
                                 .height(8.dp)
                                 .clip(RoundedCornerShape(999.dp)),
-                            color = Color.White,
-                            trackColor = Color.White.copy(alpha = 0.25f),
+                            color = extraColors.onHeroTeal,
+                            trackColor = extraColors.onHeroTeal.copy(alpha = 0.25f),
                             strokeCap = StrokeCap.Round
                         )
 
@@ -451,12 +444,12 @@ fun SharedSavingsGoalsScreen(
                             Text(
                                 text = SharedStrings.format1(copy.totalTargetFmt, formatMoney(totalTarget)),
                                 fontSize = 12.sp,
-                                color = Color.White.copy(alpha = 0.9f)
+                                color = extraColors.onHeroTeal.copy(alpha = 0.9f)
                             )
                             Text(
                                 text = SharedStrings.format1(copy.goalCountFmt, goals.size),
                                 fontSize = 12.sp,
-                                color = Color.White.copy(alpha = 0.9f)
+                                color = extraColors.onHeroTeal.copy(alpha = 0.9f)
                             )
                         }
                     }
@@ -468,8 +461,8 @@ fun SharedSavingsGoalsScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        border = BorderStroke(1.dp, Slate200),
+                        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+                        border = BorderStroke(1.dp, colorScheme.outline),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column(
@@ -483,13 +476,13 @@ fun SharedSavingsGoalsScreen(
                                 modifier = Modifier
                                     .size(56.dp)
                                     .clip(CircleShape)
-                                    .background(Teal50),
+                                    .background(colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Savings,
                                     contentDescription = null,
-                                    tint = PrimaryTeal,
+                                    tint = colorScheme.primary,
                                     modifier = Modifier.size(28.dp)
                                 )
                             }
@@ -497,12 +490,12 @@ fun SharedSavingsGoalsScreen(
                                 text = copy.emptyTitle,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Slate900
+                                color = colorScheme.onSurface
                             )
                             Text(
                                 text = copy.emptySubtitle,
                                 fontSize = 13.sp,
-                                color = Slate500
+                                color = extraColors.subtleText
                             )
                             Spacer(Modifier.height(4.dp))
                             Button(
@@ -512,8 +505,8 @@ fun SharedSavingsGoalsScreen(
                                 },
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = PrimaryTeal,
-                                    contentColor = Color.White
+                                    containerColor = extraColors.heroTealContainer,
+                                    contentColor = extraColors.onHeroTeal
                                 )
                             ) {
                                 Icon(
@@ -535,14 +528,14 @@ fun SharedSavingsGoalsScreen(
                     } else {
                         "${formatMoney(prog.ratio * 100.0, decimals = 0, grouping = false)}%"
                     }
-                    val accentColor = if (prog.isCompleted) IncomeGreen else PrimaryTeal
-                    val badgeBg = if (prog.isCompleted) Emerald50 else Teal50
+                    val accentColor = if (prog.isCompleted) extraColors.income else colorScheme.primary
+                    val badgeBg = if (prog.isCompleted) extraColors.incomeContainer else colorScheme.primaryContainer
 
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        border = BorderStroke(1.dp, Slate200),
+                        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+                        border = BorderStroke(1.dp, colorScheme.outline),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column(
@@ -570,7 +563,7 @@ fun SharedSavingsGoalsScreen(
                                         text = goal.name,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Slate900,
+                                        color = colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -578,7 +571,7 @@ fun SharedSavingsGoalsScreen(
                                         Text(
                                             text = SharedStrings.format1(copy.deadlineFmt, goal.deadline),
                                             fontSize = 11.sp,
-                                            color = Slate500,
+                                            color = extraColors.subtleText,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -606,7 +599,7 @@ fun SharedSavingsGoalsScreen(
                                     Icon(
                                         imageVector = Icons.Rounded.Edit,
                                         contentDescription = null,
-                                        tint = Slate500,
+                                        tint = extraColors.subtleText,
                                         modifier = Modifier.size(17.dp)
                                     )
                                 }
@@ -617,7 +610,7 @@ fun SharedSavingsGoalsScreen(
                                     Icon(
                                         imageVector = Icons.Rounded.DeleteOutline,
                                         contentDescription = s.delete,
-                                        tint = Slate400,
+                                        tint = extraColors.subtleText,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -630,7 +623,7 @@ fun SharedSavingsGoalsScreen(
                                     .height(8.dp)
                                     .clip(RoundedCornerShape(999.dp)),
                                 color = accentColor,
-                                trackColor = Slate100,
+                                trackColor = colorScheme.surfaceVariant,
                                 strokeCap = StrokeCap.Round
                             )
 
@@ -647,7 +640,7 @@ fun SharedSavingsGoalsScreen(
                                     ),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Slate700
+                                    color = colorScheme.onSurfaceVariant
                                 )
                                 Text(
                                     text = if (prog.isCompleted) {
@@ -657,7 +650,7 @@ fun SharedSavingsGoalsScreen(
                                     },
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = if (prog.isCompleted) IncomeGreen else Slate500
+                                    color = if (prog.isCompleted) extraColors.income else extraColors.subtleText
                                 )
                             }
 
@@ -669,8 +662,8 @@ fun SharedSavingsGoalsScreen(
                                     onClick = { depositTarget = goal },
                                     shape = RoundedCornerShape(12.dp),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = PrimaryTeal,
-                                        contentColor = Color.White
+                                        containerColor = extraColors.heroTealContainer,
+                                        contentColor = extraColors.onHeroTeal
                                     ),
                                     modifier = Modifier.weight(1f)
                                 ) {
@@ -691,8 +684,8 @@ fun SharedSavingsGoalsScreen(
                                     onClick = { withdrawTarget = goal },
                                     enabled = goal.currentAmount > 0.0,
                                     shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.dp, Slate200),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Slate700),
+                                    border = BorderStroke(1.dp, colorScheme.outline),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colorScheme.onSurfaceVariant),
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Icon(
@@ -743,7 +736,8 @@ fun SharedSavingsGoalsScreen(
             noteLabel = s.noteLabel,
             confirmLabel = copy.depositBtn,
             cancelLabel = s.cancel,
-            confirmColor = PrimaryTeal,
+            confirmColor = extraColors.heroTealContainer,
+            accentColor = colorScheme.primary,
             invalidAmountMsg = s.enterAmountGtZero,
             onDismiss = { depositTarget = null },
             onConfirm = { amount, note, recordInLedger ->
@@ -795,6 +789,7 @@ fun SharedSavingsGoalsScreen(
             confirmLabel = copy.withdrawBtn,
             cancelLabel = s.cancel,
             confirmColor = ExpenseRed,
+            accentColor = extraColors.expense,
             invalidAmountMsg = s.enterAmountGtZero,
             onDismiss = { withdrawTarget = null },
             onConfirm = { amount, note, recordInLedger ->
@@ -844,20 +839,20 @@ fun SharedSavingsGoalsScreen(
     if (pendingDelete != null) {
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
             title = {
                 Text(
                     text = copy.deleteGoalTitle,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
                 Text(
                     text = SharedStrings.format1(copy.deleteGoalConfirmFmt, pendingDelete.name),
                     fontSize = 14.sp,
-                    color = Slate600
+                    color = colorScheme.onSurfaceVariant
                 )
             },
             confirmButton = {
@@ -880,7 +875,7 @@ fun SharedSavingsGoalsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { deleteTarget = null }) {
-                    Text(s.cancel, color = Slate600)
+                    Text(s.cancel, color = colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -896,6 +891,8 @@ private fun GoalEditorDialog(
     onDismiss: () -> Unit,
     onSave: (SavingsGoal) -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
     var name by remember(initialGoal) { mutableStateOf(initialGoal?.name ?: "") }
     var targetInput by remember(initialGoal) {
         mutableStateOf(
@@ -918,24 +915,37 @@ private fun GoalEditorDialog(
     var selectedEmoji by remember(initialGoal) { mutableStateOf(initialGoal?.emoji ?: "🎯") }
     var deadline by remember(initialGoal) { mutableStateOf(initialGoal?.deadline ?: "") }
 
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = colorScheme.primary,
+        unfocusedBorderColor = colorScheme.outline,
+        focusedLabelColor = colorScheme.primary,
+        unfocusedLabelColor = extraColors.subtleText,
+        focusedTextColor = colorScheme.onSurface,
+        unfocusedTextColor = colorScheme.onSurface,
+        cursorColor = colorScheme.primary
+    )
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = colorScheme.surface,
         title = {
             Text(
                 text = if (initialGoal == null) copy.addGoalDialogTitle else copy.editGoalDialogTitle,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
-                color = Slate900
+                color = colorScheme.onSurface
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
                     text = copy.goalEmojiLabel,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Slate600
+                    color = colorScheme.onSurfaceVariant
                 )
                 Row(
                     modifier = Modifier
@@ -947,10 +957,10 @@ private fun GoalEditorDialog(
                         val selected = emoji == selectedEmoji
                         Surface(
                             shape = CircleShape,
-                            color = if (selected) Teal50 else Slate100,
+                            color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceVariant,
                             border = BorderStroke(
                                 width = if (selected) 1.5.dp else 1.dp,
-                                color = if (selected) PrimaryTeal else Slate200
+                                color = if (selected) colorScheme.primary else colorScheme.outline
                             ),
                             modifier = Modifier
                                 .size(38.dp)
@@ -970,10 +980,7 @@ private fun GoalEditorDialog(
                     label = { Text(copy.goalNameLabel) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = PrimaryTeal,
-                        unfocusedBorderColor = Slate200
-                    ),
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -984,10 +991,7 @@ private fun GoalEditorDialog(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = PrimaryTeal,
-                        unfocusedBorderColor = Slate200
-                    ),
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -998,10 +1002,7 @@ private fun GoalEditorDialog(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = PrimaryTeal,
-                        unfocusedBorderColor = Slate200
-                    ),
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -1009,13 +1010,10 @@ private fun GoalEditorDialog(
                     value = deadline,
                     onValueChange = { deadline = it },
                     label = { Text(copy.goalDeadlineLabel) },
-                    placeholder = { Text("2026-12-31", color = Slate400) },
+                    placeholder = { Text("2026-12-31", color = extraColors.subtleText) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = PrimaryTeal,
-                        unfocusedBorderColor = Slate200
-                    ),
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -1061,8 +1059,8 @@ private fun GoalEditorDialog(
                 },
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = PrimaryTeal,
-                    contentColor = Color.White
+                    containerColor = extraColors.heroTealContainer,
+                    contentColor = extraColors.onHeroTeal
                 )
             ) {
                 Text(saveLabel, fontWeight = FontWeight.SemiBold)
@@ -1070,7 +1068,7 @@ private fun GoalEditorDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(cancelLabel, color = Slate600)
+                Text(cancelLabel, color = colorScheme.onSurfaceVariant)
             }
         }
     )
@@ -1085,23 +1083,36 @@ private fun GoalTransferDialog(
     confirmLabel: String,
     cancelLabel: String,
     confirmColor: Color,
+    accentColor: Color = confirmColor,
     invalidAmountMsg: String,
     onDismiss: () -> Unit,
     onConfirm: (amount: Double, note: String, recordInLedger: Boolean) -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
     var amountInput by remember { mutableStateOf("") }
     var noteInput by remember { mutableStateOf("") }
     var recordInLedger by remember { mutableStateOf(true) }
 
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = accentColor,
+        unfocusedBorderColor = colorScheme.outline,
+        focusedLabelColor = accentColor,
+        unfocusedLabelColor = extraColors.subtleText,
+        focusedTextColor = colorScheme.onSurface,
+        unfocusedTextColor = colorScheme.onSurface,
+        cursorColor = accentColor
+    )
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = colorScheme.surface,
         title = {
             Text(
                 text = title,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
-                color = Slate900
+                color = colorScheme.onSurface
             )
         },
         text = {
@@ -1113,10 +1124,7 @@ private fun GoalTransferDialog(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = confirmColor,
-                        unfocusedBorderColor = Slate200
-                    ),
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -1126,10 +1134,7 @@ private fun GoalTransferDialog(
                     label = { Text(noteLabel) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = confirmColor,
-                        unfocusedBorderColor = Slate200
-                    ),
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -1141,18 +1146,18 @@ private fun GoalTransferDialog(
                     Text(
                         text = switchLabel,
                         fontSize = 13.sp,
-                        color = Slate700,
+                        color = colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
                     Switch(
                         checked = recordInLedger,
                         onCheckedChange = { recordInLedger = it },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = PrimaryTeal,
-                            uncheckedThumbColor = Color.White,
-                            uncheckedTrackColor = Slate200,
-                            uncheckedBorderColor = Slate200
+                            checkedThumbColor = colorScheme.onPrimary,
+                            checkedTrackColor = colorScheme.primary,
+                            uncheckedThumbColor = colorScheme.onSurfaceVariant,
+                            uncheckedTrackColor = colorScheme.surfaceVariant,
+                            uncheckedBorderColor = colorScheme.outline
                         )
                     )
                 }
@@ -1179,7 +1184,7 @@ private fun GoalTransferDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(cancelLabel, color = Slate600)
+                Text(cancelLabel, color = colorScheme.onSurfaceVariant)
             }
         }
     )

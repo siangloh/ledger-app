@@ -30,6 +30,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,15 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.siangloh.ledger.R
 import com.siangloh.ledger.data.LocalFinancialAdvisor
-import com.siangloh.ledger.ui.compose.theme.PrimaryTeal
-import com.siangloh.ledger.ui.compose.theme.Slate200
-import com.siangloh.ledger.ui.compose.theme.Slate400
-import com.siangloh.ledger.ui.compose.theme.Slate500
-import com.siangloh.ledger.ui.compose.theme.Slate600
-import com.siangloh.ledger.ui.compose.theme.Slate700
-import com.siangloh.ledger.ui.compose.theme.Slate800
-import com.siangloh.ledger.ui.compose.theme.Slate900
-import com.siangloh.ledger.ui.compose.theme.Teal50
+import com.siangloh.ledger.ui.compose.theme.LocalLedgerColors
 
 @Composable
 fun AiFinancialAdvisorCard(
@@ -64,19 +57,21 @@ fun AiFinancialAdvisorCard(
     modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(true) }
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
 
     val (badgeBg, badgeText) = when {
-        report.score >= 85 -> Pair(Color(0xFFD1FAE5), Color(0xFF059669)) // Emerald Green
-        report.score >= 70 -> Pair(Color(0xFFCCFBF1), Color(0xFF0F766E)) // Teal
-        report.score >= 55 -> Pair(Color(0xFFFEF3C7), Color(0xFFD97706)) // Amber
-        else -> Pair(Color(0xFFFEE2E2), Color(0xFFDC2626))               // Red
+        report.score >= 85 -> Pair(ledgerColors.incomeBg, ledgerColors.income)
+        report.score >= 70 -> Pair(ledgerColors.savingsBg, ledgerColors.savings)
+        report.score >= 55 -> Pair(ledgerColors.warningBg, ledgerColors.warning)
+        else -> Pair(ledgerColors.expenseBg, ledgerColors.expense)
     }
 
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+        border = BorderStroke(1.dp, colorScheme.outline),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.5.dp)
     ) {
         Column(
@@ -98,13 +93,13 @@ fun AiFinancialAdvisorCard(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(Teal50),
+                            .background(colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = androidx.compose.material.icons.Icons.Rounded.AutoAwesome,
                             contentDescription = null,
-                            tint = PrimaryTeal,
+                            tint = colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -113,14 +108,14 @@ fun AiFinancialAdvisorCard(
                             text = stringResource(R.string.ai_advisor_card_title).replace(Regex("^[\\p{So}\\p{Sk}\\uFE0F\\s]+"), ""),
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate900,
+                            color = colorScheme.onSurface,
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                         Text(
                             text = stringResource(R.string.ai_advisor_score_label) + ": ${report.score} / 100",
                             fontSize = 11.sp,
-                            color = Slate500
+                            color = ledgerColors.textMuted
                         )
                     }
                 }
@@ -151,7 +146,7 @@ fun AiFinancialAdvisorCard(
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = stringResource(R.string.ai_advisor_reanalyze_btn),
-                            tint = Slate400,
+                            tint = ledgerColors.textMuted,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -164,7 +159,7 @@ fun AiFinancialAdvisorCard(
                         Icon(
                             imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                             contentDescription = null,
-                            tint = Slate400,
+                            tint = ledgerColors.textMuted,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -175,12 +170,12 @@ fun AiFinancialAdvisorCard(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(10.dp),
-                color = Teal50.copy(alpha = 0.6f)
+                color = colorScheme.primaryContainer.copy(alpha = if (ledgerColors.isDark) 0.55f else 0.7f)
             ) {
                 Text(
                     text = report.summary,
                     fontSize = 12.sp,
-                    color = Slate700,
+                    color = colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Medium,
                     lineHeight = 17.sp,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
@@ -196,7 +191,7 @@ fun AiFinancialAdvisorCard(
                 AdvisorKpiChip(
                     label = stringResource(R.string.ai_advisor_kpi_daily_safe),
                     value = "$currencyLabel ${String.format(java.util.Locale.US, "%.0f", report.dailySafeAllowance)}",
-                    valueColor = PrimaryTeal,
+                    valueColor = colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
                 val projPositive = report.projectedMonthEndNet >= 0.0
@@ -210,7 +205,7 @@ fun AiFinancialAdvisorCard(
                     label = if (report.hasProjection) stringResource(R.string.ai_advisor_kpi_proj_net)
                     else stringResource(R.string.ai_advisor_kpi_savings_rate),
                     value = projValue,
-                    valueColor = if (!report.hasProjection || projPositive) Color(0xFF059669) else Color(0xFFDC2626),
+                    valueColor = if (!report.hasProjection || projPositive) ledgerColors.income else ledgerColors.expense,
                     modifier = Modifier.weight(1f)
                 )
                 val showEstSavedInThird = report.hasProjection
@@ -226,12 +221,12 @@ fun AiFinancialAdvisorCard(
                     else -> String.format(java.util.Locale.US, "%.0f%%", report.wantsPct)
                 }
                 val thirdColor = when {
-                    showEstSavedInThird -> if (report.projectedTotalSaved >= 0.0) PrimaryTeal else Color(0xFFDC2626)
-                    report.runwayMonths == null && showSavingsInThird -> PrimaryTeal
-                    report.runwayMonths == null -> Color(0xFFD97706)
-                    report.runwayMonths >= 6.0 -> Color(0xFF059669)
-                    report.runwayMonths < 3.0 -> Color(0xFFD97706)
-                    else -> PrimaryTeal
+                    showEstSavedInThird -> if (report.projectedTotalSaved >= 0.0) colorScheme.primary else ledgerColors.expense
+                    report.runwayMonths == null && showSavingsInThird -> colorScheme.primary
+                    report.runwayMonths == null -> ledgerColors.warning
+                    report.runwayMonths >= 6.0 -> ledgerColors.income
+                    report.runwayMonths < 3.0 -> ledgerColors.warning
+                    else -> colorScheme.primary
                 }
                 AdvisorKpiChip(
                     label = when {
@@ -250,8 +245,8 @@ fun AiFinancialAdvisorCard(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
-                    color = com.siangloh.ledger.ui.compose.theme.Slate50,
-                    border = BorderStroke(1.dp, Slate200)
+                    color = colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, colorScheme.outline)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
@@ -261,7 +256,7 @@ fun AiFinancialAdvisorCard(
                         Icon(
                             imageVector = Icons.Rounded.Savings,
                             contentDescription = null,
-                            tint = PrimaryTeal,
+                            tint = colorScheme.primary,
                             modifier = Modifier.size(15.dp)
                         )
                         val totalSavedStr = "$currencyLabel ${String.format(java.util.Locale.US, "%,.0f", report.projectedTotalSaved)}"
@@ -271,7 +266,7 @@ fun AiFinancialAdvisorCard(
                             text = stringResource(R.string.ai_advisor_saved_breakdown_fmt, totalSavedStr, depositedStr, remainingStr),
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Slate700,
+                            color = colorScheme.onSurfaceVariant,
                             lineHeight = 16.sp
                         )
                     }
@@ -307,7 +302,7 @@ fun AiFinancialAdvisorCard(
                             text = stringResource(R.string.ai_advisor_cat_health_title),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate800,
+                            color = colorScheme.onSurface,
                             modifier = Modifier.padding(top = 2.dp)
                         )
                         report.categoryHealth.forEach { catItem ->
@@ -322,16 +317,18 @@ fun AiFinancialAdvisorCard(
 
 @Composable
 private fun CategoryHealthRow(item: LocalFinancialAdvisor.CategoryHealthItem) {
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
     val (bg, fg) = when {
-        !item.isOk -> Pair(Color(0xFFFEE2E2), Color(0xFFDC2626))
-        item.isFixed -> Pair(Color(0xFFF1F5F9), Slate600)
-        else -> Pair(Color(0xFFD1FAE5), Color(0xFF059669))
+        !item.isOk -> Pair(ledgerColors.expenseBg, ledgerColors.expense)
+        item.isFixed -> Pair(colorScheme.surfaceVariant, colorScheme.onSurfaceVariant)
+        else -> Pair(ledgerColors.incomeBg, ledgerColors.income)
     }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(10.dp),
-        color = Color(0xFFF8FAFC),
-        border = BorderStroke(1.dp, Color(0xFFF1F5F9))
+        color = colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant)
     ) {
         Row(
             modifier = Modifier
@@ -344,7 +341,7 @@ private fun CategoryHealthRow(item: LocalFinancialAdvisor.CategoryHealthItem) {
                 text = item.localizedName,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Slate800,
+                color = colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
             )
             Row(
@@ -355,7 +352,7 @@ private fun CategoryHealthRow(item: LocalFinancialAdvisor.CategoryHealthItem) {
                     text = "${item.currency} ${String.format(java.util.Locale.US, "%,.2f", item.amount)}",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    color = Slate600
+                    color = colorScheme.onSurfaceVariant
                 )
                 Surface(
                     shape = RoundedCornerShape(6.dp),
@@ -376,17 +373,19 @@ private fun CategoryHealthRow(item: LocalFinancialAdvisor.CategoryHealthItem) {
 
 @Composable
 private fun InsightRow(item: LocalFinancialAdvisor.FinancialInsightItem) {
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
     val (dotColor, tagBg, tagColor) = when (item.type) {
-        LocalFinancialAdvisor.InsightType.WARNING -> Triple(Color(0xFFEF4444), Color(0xFFFEE2E2), Color(0xFFDC2626))
-        LocalFinancialAdvisor.InsightType.POSITIVE -> Triple(Color(0xFF10B981), Color(0xFFD1FAE5), Color(0xFF059669))
-        LocalFinancialAdvisor.InsightType.TIP -> Triple(PrimaryTeal, Teal50, PrimaryTeal)
+        LocalFinancialAdvisor.InsightType.WARNING -> Triple(ledgerColors.expense, ledgerColors.expenseBg, ledgerColors.expense)
+        LocalFinancialAdvisor.InsightType.POSITIVE -> Triple(ledgerColors.income, ledgerColors.incomeBg, ledgerColors.income)
+        LocalFinancialAdvisor.InsightType.TIP -> Triple(colorScheme.primary, colorScheme.primaryContainer, colorScheme.primary)
     }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(10.dp),
-        color = Color(0xFFF8FAFC),
-        border = BorderStroke(1.dp, Color(0xFFF1F5F9))
+        color = colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant)
     ) {
         Row(
             modifier = Modifier.padding(10.dp),
@@ -425,14 +424,14 @@ private fun InsightRow(item: LocalFinancialAdvisor.FinancialInsightItem) {
                         text = item.title,
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Slate800
+                        color = colorScheme.onSurface
                     )
                 }
 
                 Text(
                     text = item.description,
                     fontSize = 11.5.sp,
-                    color = Slate600,
+                    color = colorScheme.onSurfaceVariant,
                     lineHeight = 16.sp
                 )
             }
@@ -447,11 +446,13 @@ private fun AdvisorKpiChip(
     valueColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(10.dp),
-        color = Color(0xFFF8FAFC),
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+        color = colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, colorScheme.outline)
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
@@ -460,7 +461,7 @@ private fun AdvisorKpiChip(
             Text(
                 text = label,
                 fontSize = 10.sp,
-                color = Slate500,
+                color = ledgerColors.textMuted,
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
@@ -482,6 +483,8 @@ private fun SpendStructureBar(
     wantsPct: Double,
     savedPct: Double
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
     val total = (needsPct + wantsPct + savedPct).coerceAtLeast(1.0)
     val needsWeight = (needsPct / total).toFloat().coerceAtLeast(0.01f)
     val wantsWeight = (wantsPct / total).toFloat().coerceAtLeast(0.01f)
@@ -491,7 +494,7 @@ private fun SpendStructureBar(
         Text(
             text = stringResource(R.string.ai_advisor_mix_title),
             fontSize = 10.5.sp,
-            color = Slate500,
+            color = ledgerColors.textMuted,
             fontWeight = FontWeight.Medium
         )
         Row(
@@ -499,25 +502,25 @@ private fun SpendStructureBar(
                 .fillMaxWidth()
                 .height(8.dp)
                 .clip(RoundedCornerShape(4.dp))
-                .background(Slate200)
+                .background(colorScheme.surfaceVariant)
         ) {
             if (needsPct > 0.0) {
-                Box(modifier = Modifier.weight(needsWeight).height(8.dp).background(Color(0xFF64748B)))
+                Box(modifier = Modifier.weight(needsWeight).height(8.dp).background(ledgerColors.textMuted))
             }
             if (wantsPct > 0.0) {
-                Box(modifier = Modifier.weight(wantsWeight).height(8.dp).background(Color(0xFFF59E0B)))
+                Box(modifier = Modifier.weight(wantsWeight).height(8.dp).background(ledgerColors.warning))
             }
             if (savedPct > 0.0) {
-                Box(modifier = Modifier.weight(savedWeight).height(8.dp).background(PrimaryTeal))
+                Box(modifier = Modifier.weight(savedWeight).height(8.dp).background(colorScheme.primary))
             }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            MixLegendDot(Color(0xFF64748B), stringResource(R.string.ai_advisor_mix_needs_fmt, needsPct))
-            MixLegendDot(Color(0xFFF59E0B), stringResource(R.string.ai_advisor_mix_wants_fmt, wantsPct))
-            MixLegendDot(PrimaryTeal, stringResource(R.string.ai_advisor_mix_save_fmt, savedPct))
+            MixLegendDot(ledgerColors.textMuted, stringResource(R.string.ai_advisor_mix_needs_fmt, needsPct))
+            MixLegendDot(ledgerColors.warning, stringResource(R.string.ai_advisor_mix_wants_fmt, wantsPct))
+            MixLegendDot(colorScheme.primary, stringResource(R.string.ai_advisor_mix_save_fmt, savedPct))
         }
     }
 }
@@ -526,7 +529,12 @@ private fun SpendStructureBar(
 private fun MixLegendDot(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(color))
-        Text(text = label, fontSize = 10.5.sp, color = Slate700, fontWeight = FontWeight.SemiBold)
+        Text(
+            text = label,
+            fontSize = 10.5.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }
 

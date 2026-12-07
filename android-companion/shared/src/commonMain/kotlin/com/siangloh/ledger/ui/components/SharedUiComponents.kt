@@ -96,16 +96,16 @@ import com.siangloh.ledger.platform.PlatformBiometricAuth
 import com.siangloh.ledger.ui.i18n.SharedStrings
 import com.siangloh.ledger.ui.theme.Emerald50
 import com.siangloh.ledger.ui.theme.ExpenseRed
+import com.siangloh.ledger.ui.theme.ExpenseRedDark
 import com.siangloh.ledger.ui.theme.IncomeGreen
+import com.siangloh.ledger.ui.theme.LocalLedgerExtraColors
 import com.siangloh.ledger.ui.theme.PrimaryTeal
+import com.siangloh.ledger.ui.theme.PrimaryTealDark
 import com.siangloh.ledger.ui.theme.Rose50
 import com.siangloh.ledger.ui.theme.Slate100
-import com.siangloh.ledger.ui.theme.Slate200
-import com.siangloh.ledger.ui.theme.Slate50
-import com.siangloh.ledger.ui.theme.Slate500
+import com.siangloh.ledger.ui.theme.Slate300
 import com.siangloh.ledger.ui.theme.Slate600
 import com.siangloh.ledger.ui.theme.Slate700
-import com.siangloh.ledger.ui.theme.Slate900
 import com.siangloh.ledger.ui.theme.Teal50
 import com.siangloh.ledger.ui.theme.WarningAmber
 
@@ -186,10 +186,11 @@ fun SharedSegmentedTabs(
                         Text(
                             text = label,
                             color = textColor,
-                            fontSize = 13.sp,
+                            fontSize = if (options.size >= 5) 11.5.sp else 13.sp,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 2.dp)
                         )
                     }
                 }
@@ -206,11 +207,12 @@ fun SharedMonthSwitcher(
     onNext: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Slate200)
+        color = colorScheme.surface,
+        border = BorderStroke(1.dp, colorScheme.outline)
     ) {
         Row(
             modifier = Modifier
@@ -223,7 +225,7 @@ fun SharedMonthSwitcher(
                 Icon(
                     imageVector = Icons.Rounded.ChevronLeft,
                     contentDescription = "Previous month",
-                    tint = Slate700
+                    tint = colorScheme.onSurfaceVariant
                 )
             }
 
@@ -247,14 +249,14 @@ fun SharedMonthSwitcher(
                     Icon(
                         imageVector = Icons.Rounded.CalendarMonth,
                         contentDescription = null,
-                        tint = PrimaryTeal,
+                        tint = colorScheme.primary,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = targetMonth,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate900
+                        color = colorScheme.onSurface
                     )
                 }
             }
@@ -263,7 +265,7 @@ fun SharedMonthSwitcher(
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
                     contentDescription = "Next month",
-                    tint = Slate700
+                    tint = colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -401,7 +403,32 @@ fun SharedCategoryBadge(
     type: String,
     size: Dp = 38.dp
 ) {
-    val spec = remember(category, type) { resolveCategoryVisualSpec(category, type) }
+    val isDark = LocalLedgerExtraColors.current.isDark
+    val spec = remember(category, type, isDark) {
+        val lightSpec = resolveCategoryVisualSpec(category, type)
+        if (!isDark) {
+            lightSpec
+        } else {
+            val darkTint = when (lightSpec.tint) {
+                Slate600, Slate700 -> Slate300
+                PrimaryTeal -> PrimaryTealDark
+                IncomeGreen -> Color(0xFF34D399)
+                ExpenseRed -> ExpenseRedDark
+                WarningAmber -> Color(0xFFFBBF24)
+                SkyTint -> Color(0xFF38BDF8)
+                OrangeTint -> Color(0xFFFB923C)
+                IndigoTint -> Color(0xFF818CF8)
+                VioletTint -> Color(0xFFA78BFA)
+                else -> lightSpec.tint
+            }
+            val darkBg = if (lightSpec.tint == Slate600 || lightSpec.tint == Slate700) {
+                Slate700
+            } else {
+                darkTint.copy(alpha = 0.18f)
+            }
+            lightSpec.copy(tint = darkTint, background = darkBg)
+        }
+    }
     val iconSize = (size.value * 0.52f).dp
 
     Surface(
@@ -422,6 +449,8 @@ fun SharedCategoryBadge(
 
 @Composable
 fun SharedAppLockOverlay(onUnlocked: () -> Unit) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
     val currentLang by LocaleStateHolder.language.collectAsState()
     val s = remember(currentLang) { SharedStrings.forLanguage(currentLang) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
@@ -451,7 +480,7 @@ fun SharedAppLockOverlay(onUnlocked: () -> Unit) {
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = Slate50
+        color = colorScheme.background
     ) {
         Column(
             modifier = Modifier
@@ -464,15 +493,15 @@ fun SharedAppLockOverlay(onUnlocked: () -> Unit) {
         ) {
             Surface(
                 shape = CircleShape,
-                color = Teal50,
-                border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.25f)),
+                color = colorScheme.primaryContainer,
+                border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.25f)),
                 modifier = Modifier.size(84.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.VerifiedUser,
                         contentDescription = null,
-                        tint = PrimaryTeal,
+                        tint = colorScheme.primary,
                         modifier = Modifier.size(42.dp)
                     )
                 }
@@ -484,7 +513,7 @@ fun SharedAppLockOverlay(onUnlocked: () -> Unit) {
                 text = s.privacyLockActive,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = Slate900,
+                color = colorScheme.onSurface,
                 textAlign = TextAlign.Center
             )
 
@@ -493,7 +522,7 @@ fun SharedAppLockOverlay(onUnlocked: () -> Unit) {
             Text(
                 text = s.privacyLockDesc,
                 fontSize = 14.sp,
-                color = Slate500,
+                color = extraColors.subtleText,
                 textAlign = TextAlign.Center
             )
 
@@ -501,13 +530,13 @@ fun SharedAppLockOverlay(onUnlocked: () -> Unit) {
                 Spacer(modifier = Modifier.height(14.dp))
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Rose50,
-                    border = BorderStroke(1.dp, ExpenseRed.copy(alpha = 0.2f))
+                    color = extraColors.expenseContainer,
+                    border = BorderStroke(1.dp, extraColors.expense.copy(alpha = 0.25f))
                 ) {
                     Text(
                         text = statusMessage ?: "",
                         fontSize = 13.sp,
-                        color = ExpenseRed,
+                        color = extraColors.expense,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                     )
@@ -520,8 +549,8 @@ fun SharedAppLockOverlay(onUnlocked: () -> Unit) {
                 onClick = { triggerUnlock() },
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = PrimaryTeal,
-                    contentColor = Color.White
+                    containerColor = extraColors.heroTealContainer,
+                    contentColor = extraColors.onHeroTeal
                 ),
                 modifier = Modifier
                     .fillMaxWidth()

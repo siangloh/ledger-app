@@ -101,20 +101,9 @@ import com.siangloh.ledger.platform.showPlatformToast
 import com.siangloh.ledger.ui.components.SharedSegmentedTabs
 import com.siangloh.ledger.ui.i18n.LedgerUiStrings
 import com.siangloh.ledger.ui.i18n.SharedStrings
-import com.siangloh.ledger.ui.theme.Emerald50
 import com.siangloh.ledger.ui.theme.ExpenseRed
-import com.siangloh.ledger.ui.theme.IncomeGreen
-import com.siangloh.ledger.ui.theme.PrimaryTeal
+import com.siangloh.ledger.ui.theme.LocalLedgerExtraColors
 import com.siangloh.ledger.ui.theme.SharedThemeStateHolder
-import com.siangloh.ledger.ui.theme.Slate100
-import com.siangloh.ledger.ui.theme.Slate200
-import com.siangloh.ledger.ui.theme.Slate400
-import com.siangloh.ledger.ui.theme.Slate50
-import com.siangloh.ledger.ui.theme.Slate500
-import com.siangloh.ledger.ui.theme.Slate600
-import com.siangloh.ledger.ui.theme.Slate700
-import com.siangloh.ledger.ui.theme.Slate900
-import com.siangloh.ledger.ui.theme.Teal50
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -251,6 +240,7 @@ fun SharedMoreTab(
     val currentThemeMode by SharedThemeStateHolder.themeMode.collectAsState()
     val selectedThemeIndex = ThemeModeCodes.indexOf(currentThemeMode).coerceAtLeast(0)
     val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
 
     var isExporting by remember { mutableStateOf(false) }
     var exportDialog by remember { mutableStateOf<ExportDialogInfo?>(null) }
@@ -367,11 +357,11 @@ fun SharedMoreTab(
                         }
                     },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = PrimaryTeal,
-                        uncheckedThumbColor = Color.White,
-                        uncheckedTrackColor = Slate200,
-                        uncheckedBorderColor = Slate200
+                        checkedThumbColor = extraColors.onHeroTeal,
+                        checkedTrackColor = extraColors.heroTealContainer,
+                        uncheckedThumbColor = colorScheme.onSurfaceVariant,
+                        uncheckedTrackColor = colorScheme.surfaceVariant,
+                        uncheckedBorderColor = colorScheme.outline
                     )
                 )
             }
@@ -484,8 +474,8 @@ fun SharedMoreTab(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            border = BorderStroke(1.dp, Slate200),
+            colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+            border = BorderStroke(1.dp, colorScheme.outline),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Column(
@@ -500,20 +490,20 @@ fun SharedMoreTab(
                 ) {
                     SectionIconBadge(
                         icon = Icons.Rounded.Download,
-                        tint = IncomeGreen,
-                        bg = Emerald50
+                        tint = extraColors.income,
+                        bg = extraColors.incomeContainer
                     )
                     Column {
                         Text(
                             text = s.backupExportTitle,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate900
+                            color = colorScheme.onSurface
                         )
                         Text(
                             text = s.backupExportSubtitle,
                             fontSize = 12.sp,
-                            color = Slate500
+                            color = extraColors.subtleText
                         )
                     }
                 }
@@ -566,8 +556,8 @@ fun SharedMoreTab(
                         enabled = !isExporting,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = PrimaryTeal,
-                            contentColor = Color.White
+                            containerColor = extraColors.heroTealContainer,
+                            contentColor = extraColors.onHeroTeal
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -619,9 +609,9 @@ fun SharedMoreTab(
                         },
                         enabled = !isExporting,
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Slate200),
+                        border = BorderStroke(1.dp, colorScheme.outline),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = Slate700
+                            contentColor = colorScheme.onSurfaceVariant
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -659,9 +649,9 @@ fun SharedMoreTab(
                     },
                     enabled = !isExporting,
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Slate200),
+                    border = BorderStroke(1.dp, colorScheme.outline),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = Slate700
+                        contentColor = colorScheme.onSurfaceVariant
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -686,8 +676,8 @@ fun SharedMoreTab(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            border = BorderStroke(1.dp, Slate200),
+            colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+            border = BorderStroke(1.dp, colorScheme.outline),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Column(
@@ -702,25 +692,25 @@ fun SharedMoreTab(
                 ) {
                     SectionIconBadge(
                         icon = Icons.Rounded.AutoAwesome,
-                        tint = PrimaryTeal,
-                        bg = Teal50
+                        tint = colorScheme.primary,
+                        bg = colorScheme.primaryContainer
                     )
                     Column {
                         Text(
                             text = s.smartToolsTitle,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate900
+                            color = colorScheme.onSurface
                         )
                         Text(
                             text = s.smartToolsSubtitle,
                             fontSize = 12.sp,
-                            color = Slate500
+                            color = extraColors.subtleText
                         )
                     }
                 }
 
-                HorizontalDivider(color = Slate100)
+                HorizontalDivider(color = colorScheme.outlineVariant)
 
                 SmartToolActionRow(
                     icon = Icons.Rounded.Repeat,
@@ -730,7 +720,7 @@ fun SharedMoreTab(
                     onClick = { showRecurringDialog = true }
                 )
 
-                HorizontalDivider(color = Slate100)
+                HorizontalDivider(color = colorScheme.outlineVariant)
 
                 SmartToolActionRow(
                     icon = Icons.Rounded.Group,
@@ -740,7 +730,7 @@ fun SharedMoreTab(
                     onClick = { showSplitBillDialog = true }
                 )
 
-                HorizontalDivider(color = Slate100)
+                HorizontalDivider(color = colorScheme.outlineVariant)
 
                 SmartToolActionRow(
                     icon = Icons.Rounded.Category,
@@ -750,7 +740,7 @@ fun SharedMoreTab(
                     onClick = { showCategoriesDialog = true }
                 )
 
-                HorizontalDivider(color = Slate100)
+                HorizontalDivider(color = colorScheme.outlineVariant)
 
                 SmartToolActionRow(
                     icon = Icons.Rounded.Savings,
@@ -760,7 +750,7 @@ fun SharedMoreTab(
                     onClick = { showSavingsGoalsPage = true }
                 )
 
-                HorizontalDivider(color = Slate100)
+                HorizontalDivider(color = colorScheme.outlineVariant)
 
                 SmartToolActionRow(
                     icon = Icons.Rounded.Assessment,
@@ -776,8 +766,8 @@ fun SharedMoreTab(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            border = BorderStroke(1.dp, Slate200),
+            colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+            border = BorderStroke(1.dp, colorScheme.outline),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Column(
@@ -793,8 +783,8 @@ fun SharedMoreTab(
                 ) {
                     SectionIconBadge(
                         icon = Icons.Rounded.Sync,
-                        tint = if (syncState.lastSyncSuccess) IncomeGreen else PrimaryTeal,
-                        bg = if (syncState.lastSyncSuccess) Emerald50 else Teal50
+                        tint = if (syncState.lastSyncSuccess) extraColors.income else colorScheme.primary,
+                        bg = if (syncState.lastSyncSuccess) extraColors.incomeContainer else colorScheme.primaryContainer
                     )
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Row(
@@ -806,20 +796,20 @@ fun SharedMoreTab(
                                 text = extraCopy.syncStatusTitle,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Slate900,
+                                color = colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = if (syncState.lastSyncSuccess) Emerald50 else Slate100
+                                color = if (syncState.lastSyncSuccess) extraColors.incomeContainer else extraColors.pillSurface
                             ) {
                                 Text(
                                     text = if (syncState.lastSyncSuccess) extraCopy.syncedBadge else extraCopy.notSyncedBadge,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (syncState.lastSyncSuccess) IncomeGreen else Slate600,
+                                    color = if (syncState.lastSyncSuccess) extraColors.income else colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -833,7 +823,7 @@ fun SharedMoreTab(
                                 extraCopy.neverSyncedHint
                             },
                             fontSize = 12.sp,
-                            color = Slate500
+                            color = extraColors.subtleText
                         )
                     }
                 }
@@ -878,8 +868,8 @@ fun SharedMoreTab(
                     },
                     enabled = !isSyncing,
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Slate200),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryTeal),
+                    border = BorderStroke(1.dp, colorScheme.outline),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colorScheme.primary),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("more_btn_sync_now")
@@ -915,13 +905,13 @@ fun SharedMoreTab(
     if (info != null) {
         AlertDialog(
             onDismissRequest = { exportDialog = null },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
             title = {
                 Text(
                     text = info.title,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
@@ -930,12 +920,12 @@ fun SharedMoreTab(
                         text = info.summary,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Slate700
+                        color = colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = info.detail,
                         fontSize = 12.sp,
-                        color = Slate500
+                        color = extraColors.subtleText
                     )
                 }
             },
@@ -944,8 +934,8 @@ fun SharedMoreTab(
                     onClick = { exportDialog = null },
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = PrimaryTeal,
-                        contentColor = Color.White
+                        containerColor = extraColors.heroTealContainer,
+                        contentColor = extraColors.onHeroTeal
                     )
                 ) {
                     Text(s.done, fontWeight = FontWeight.SemiBold)
@@ -958,13 +948,13 @@ fun SharedMoreTab(
     if (restorePayload != null) {
         AlertDialog(
             onDismissRequest = { pendingRestorePayload = null },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
             title = {
                 Text(
                     text = s.restoreConfirmTitle,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
@@ -976,7 +966,7 @@ fun SharedMoreTab(
                         restorePayload.transactions.size
                     ),
                     fontSize = 14.sp,
-                    color = Slate600
+                    color = colorScheme.onSurfaceVariant
                 )
             },
             confirmButton = {
@@ -1013,7 +1003,7 @@ fun SharedMoreTab(
             },
             dismissButton = {
                 TextButton(onClick = { pendingRestorePayload = null }) {
-                    Text(s.cancel, color = Slate600)
+                    Text(s.cancel, color = colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -1077,6 +1067,8 @@ private fun SmartToolActionRow(
     testTag: String,
     onClick: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1091,13 +1083,13 @@ private fun SmartToolActionRow(
             modifier = Modifier
                 .size(34.dp)
                 .clip(CircleShape)
-                .background(Slate100),
+                .background(colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = PrimaryTeal,
+                tint = colorScheme.primary,
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -1106,18 +1098,18 @@ private fun SmartToolActionRow(
                 text = title,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Slate900
+                color = colorScheme.onSurface
             )
             Text(
                 text = subtitle,
                 fontSize = 12.sp,
-                color = Slate500
+                color = extraColors.subtleText
             )
         }
         Icon(
             imageVector = Icons.Rounded.ChevronRight,
             contentDescription = null,
-            tint = Slate400,
+            tint = extraColors.subtleText,
             modifier = Modifier.size(20.dp)
         )
     }
@@ -1130,6 +1122,8 @@ private fun RecurringBillsDialog(
     onDataChanged: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
     val scope = rememberCoroutineScope()
     var bills by remember { mutableStateOf(RecurringBillStore.getAll()) }
     var showAddForm by remember { mutableStateOf(false) }
@@ -1141,7 +1135,7 @@ private fun RecurringBillsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = colorScheme.surface,
         title = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1152,12 +1146,12 @@ private fun RecurringBillsDialog(
                     text = s.recurringBillsTitle,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = Teal50,
-                    border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.25f)),
+                    color = colorScheme.primaryContainer,
+                    border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.25f)),
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
                         .clickable { showAddForm = !showAddForm }
@@ -1170,14 +1164,14 @@ private fun RecurringBillsDialog(
                         Icon(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = null,
-                            tint = PrimaryTeal,
+                            tint = colorScheme.primary,
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
                             text = s.addRecurringBillBtn,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = PrimaryTeal
+                            color = colorScheme.primary
                         )
                     }
                 }
@@ -1194,8 +1188,8 @@ private fun RecurringBillsDialog(
                 if (showAddForm) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = Slate50,
-                        border = BorderStroke(1.dp, Slate200),
+                        color = colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, colorScheme.outline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -1209,9 +1203,12 @@ private fun RecurringBillsDialog(
                                 singleLine = true,
                                 shape = RoundedCornerShape(10.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = PrimaryTeal,
-                                    unfocusedBorderColor = Slate200,
-                                    focusedLabelColor = PrimaryTeal
+                                    focusedBorderColor = colorScheme.primary,
+                                    unfocusedBorderColor = colorScheme.outline,
+                                    focusedLabelColor = colorScheme.primary,
+                                    unfocusedLabelColor = colorScheme.onSurfaceVariant,
+                                    focusedTextColor = colorScheme.onSurface,
+                                    unfocusedTextColor = colorScheme.onSurface
                                 ),
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -1227,9 +1224,12 @@ private fun RecurringBillsDialog(
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     shape = RoundedCornerShape(10.dp),
                                     colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = PrimaryTeal,
-                                        unfocusedBorderColor = Slate200,
-                                        focusedLabelColor = PrimaryTeal
+                                        focusedBorderColor = colorScheme.primary,
+                                        unfocusedBorderColor = colorScheme.outline,
+                                        focusedLabelColor = colorScheme.primary,
+                                        unfocusedLabelColor = colorScheme.onSurfaceVariant,
+                                        focusedTextColor = colorScheme.onSurface,
+                                        unfocusedTextColor = colorScheme.onSurface
                                     ),
                                     modifier = Modifier.weight(1.2f)
                                 )
@@ -1241,9 +1241,12 @@ private fun RecurringBillsDialog(
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     shape = RoundedCornerShape(10.dp),
                                     colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = PrimaryTeal,
-                                        unfocusedBorderColor = Slate200,
-                                        focusedLabelColor = PrimaryTeal
+                                        focusedBorderColor = colorScheme.primary,
+                                        unfocusedBorderColor = colorScheme.outline,
+                                        focusedLabelColor = colorScheme.primary,
+                                        unfocusedLabelColor = colorScheme.onSurfaceVariant,
+                                        focusedTextColor = colorScheme.onSurface,
+                                        unfocusedTextColor = colorScheme.onSurface
                                     ),
                                     modifier = Modifier.weight(1f)
                                 )
@@ -1258,8 +1261,11 @@ private fun RecurringBillsDialog(
                                     val selected = categoryInput == cat
                                     Surface(
                                         shape = RoundedCornerShape(999.dp),
-                                        color = if (selected) PrimaryTeal else Color.White,
-                                        border = BorderStroke(1.dp, if (selected) PrimaryTeal else Slate200),
+                                        color = if (selected) extraColors.heroTealContainer else colorScheme.surface,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (selected) extraColors.heroTealContainer else colorScheme.outline
+                                        ),
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(999.dp))
                                             .clickable { categoryInput = cat }
@@ -1268,7 +1274,7 @@ private fun RecurringBillsDialog(
                                             text = SharedStrings.localizeCategory(cat, lang),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = if (selected) Color.White else Slate600,
+                                            color = if (selected) extraColors.onHeroTeal else colorScheme.onSurfaceVariant,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                         )
                                     }
@@ -1317,8 +1323,8 @@ private fun RecurringBillsDialog(
                                 },
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = PrimaryTeal,
-                                    contentColor = Color.White
+                                    containerColor = extraColors.heroTealContainer,
+                                    contentColor = extraColors.onHeroTeal
                                 ),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -1332,15 +1338,15 @@ private fun RecurringBillsDialog(
                     Text(
                         text = s.recurringEmptyHint,
                         fontSize = 13.sp,
-                        color = Slate500,
+                        color = extraColors.subtleText,
                         modifier = Modifier.padding(vertical = 12.dp)
                     )
                 } else {
                     bills.forEach { bill ->
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Slate50,
-                            border = BorderStroke(1.dp, Slate200),
+                            color = colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, colorScheme.outline),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -1355,12 +1361,12 @@ private fun RecurringBillsDialog(
                                         text = bill.title,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = Slate900
+                                        color = colorScheme.onSurface
                                     )
                                     Text(
                                         text = "${SharedStrings.localizeCategory(bill.category, lang)} · RM ${formatMoney(bill.amount)} · ${SharedStrings.format1(s.billDayFmt, bill.dayOfMonth)}",
                                         fontSize = 11.sp,
-                                        color = Slate500
+                                        color = extraColors.subtleText
                                     )
                                 }
                                 Switch(
@@ -1370,11 +1376,11 @@ private fun RecurringBillsDialog(
                                         bills = RecurringBillStore.getAll()
                                     },
                                     colors = SwitchDefaults.colors(
-                                        checkedThumbColor = Color.White,
-                                        checkedTrackColor = PrimaryTeal,
-                                        uncheckedThumbColor = Color.White,
-                                        uncheckedTrackColor = Slate200,
-                                        uncheckedBorderColor = Slate200
+                                        checkedThumbColor = extraColors.onHeroTeal,
+                                        checkedTrackColor = extraColors.heroTealContainer,
+                                        uncheckedThumbColor = colorScheme.onSurfaceVariant,
+                                        uncheckedTrackColor = colorScheme.surface,
+                                        uncheckedBorderColor = colorScheme.outline
                                     )
                                 )
                                 IconButton(
@@ -1388,7 +1394,7 @@ private fun RecurringBillsDialog(
                                     Icon(
                                         imageVector = Icons.Rounded.DeleteOutline,
                                         contentDescription = s.delete,
-                                        tint = Slate400,
+                                        tint = extraColors.subtleText,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -1403,8 +1409,8 @@ private fun RecurringBillsDialog(
                 onClick = onDismiss,
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = PrimaryTeal,
-                    contentColor = Color.White
+                    containerColor = extraColors.heroTealContainer,
+                    contentColor = extraColors.onHeroTeal
                 )
             ) {
                 Text(s.done, fontWeight = FontWeight.SemiBold)
@@ -1415,11 +1421,13 @@ private fun RecurringBillsDialog(
 
 @Composable
 private fun IosShortcutsGuideCard(s: LedgerUiStrings) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+        border = BorderStroke(1.dp, colorScheme.outline),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
@@ -1434,25 +1442,25 @@ private fun IosShortcutsGuideCard(s: LedgerUiStrings) {
             ) {
                 SectionIconBadge(
                     icon = Icons.Rounded.Bolt,
-                    tint = PrimaryTeal,
-                    bg = Teal50
+                    tint = colorScheme.primary,
+                    bg = colorScheme.primaryContainer
                 )
                 Column {
                     Text(
                         text = s.iosShortcutsTitle,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate900
+                        color = colorScheme.onSurface
                     )
                     Text(
                         text = s.iosShortcutsSubtitle,
                         fontSize = 12.sp,
-                        color = Slate500
+                        color = extraColors.subtleText
                     )
                 }
             }
 
-            HorizontalDivider(color = Slate100)
+            HorizontalDivider(color = colorScheme.outlineVariant)
 
             ShortcutStepItem(
                 icon = Icons.Rounded.ContentPaste,
@@ -1460,7 +1468,7 @@ private fun IosShortcutsGuideCard(s: LedgerUiStrings) {
                 description = s.iosSmartPasteSteps
             )
 
-            HorizontalDivider(color = Slate100)
+            HorizontalDivider(color = colorScheme.outlineVariant)
 
             ShortcutStepItem(
                 icon = Icons.Rounded.CreditCard,
@@ -1468,7 +1476,7 @@ private fun IosShortcutsGuideCard(s: LedgerUiStrings) {
                 description = s.iosShortcutApplePayDesc
             )
 
-            HorizontalDivider(color = Slate100)
+            HorizontalDivider(color = colorScheme.outlineVariant)
 
             ShortcutStepItem(
                 icon = Icons.Rounded.Sms,
@@ -1485,8 +1493,8 @@ private fun IosShortcutsGuideCard(s: LedgerUiStrings) {
                 },
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = PrimaryTeal,
-                    contentColor = Color.White
+                    containerColor = extraColors.heroTealContainer,
+                    contentColor = extraColors.onHeroTeal
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1507,8 +1515,8 @@ private fun IosShortcutsGuideCard(s: LedgerUiStrings) {
 
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = Slate50,
-                border = BorderStroke(1.dp, Slate100),
+                color = colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -1519,13 +1527,13 @@ private fun IosShortcutsGuideCard(s: LedgerUiStrings) {
                     Icon(
                         imageVector = Icons.Rounded.Security,
                         contentDescription = null,
-                        tint = PrimaryTeal,
+                        tint = colorScheme.primary,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
                         text = s.iosShortcutsPrivacyNote,
                         fontSize = 12.sp,
-                        color = Slate600
+                        color = colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -1535,11 +1543,13 @@ private fun IosShortcutsGuideCard(s: LedgerUiStrings) {
 
 @Composable
 private fun AndroidAutoTrackGuideCard(s: LedgerUiStrings) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+        border = BorderStroke(1.dp, colorScheme.outline),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
@@ -1554,30 +1564,30 @@ private fun AndroidAutoTrackGuideCard(s: LedgerUiStrings) {
             ) {
                 SectionIconBadge(
                     icon = Icons.Rounded.NotificationsActive,
-                    tint = PrimaryTeal,
-                    bg = Teal50
+                    tint = colorScheme.primary,
+                    bg = colorScheme.primaryContainer
                 )
                 Column {
                     Text(
                         text = s.androidAutoTrackTitle,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate900
+                        color = colorScheme.onSurface
                     )
                     Text(
                         text = s.androidAutoTrackSubtitle,
                         fontSize = 12.sp,
-                        color = Slate500
+                        color = extraColors.subtleText
                     )
                 }
             }
 
-            HorizontalDivider(color = Slate100)
+            HorizontalDivider(color = colorScheme.outlineVariant)
 
             Text(
                 text = s.androidAutoTrackSteps,
                 fontSize = 12.sp,
-                color = Slate600,
+                color = colorScheme.onSurfaceVariant,
                 lineHeight = 18.sp
             )
 
@@ -1590,8 +1600,8 @@ private fun AndroidAutoTrackGuideCard(s: LedgerUiStrings) {
                 },
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = PrimaryTeal,
-                    contentColor = Color.White
+                    containerColor = extraColors.heroTealContainer,
+                    contentColor = extraColors.onHeroTeal
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1619,6 +1629,7 @@ private fun ShortcutStepItem(
     title: String,
     description: String
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Top,
@@ -1628,13 +1639,13 @@ private fun ShortcutStepItem(
             modifier = Modifier
                 .size(30.dp)
                 .clip(CircleShape)
-                .background(Slate100),
+                .background(colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Slate700,
+                tint = colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(16.dp)
             )
         }
@@ -1646,12 +1657,12 @@ private fun ShortcutStepItem(
                 text = title,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = Slate900
+                color = colorScheme.onSurface
             )
             Text(
                 text = description,
                 fontSize = 12.sp,
-                color = Slate600,
+                color = colorScheme.onSurfaceVariant,
                 lineHeight = 17.sp
             )
         }

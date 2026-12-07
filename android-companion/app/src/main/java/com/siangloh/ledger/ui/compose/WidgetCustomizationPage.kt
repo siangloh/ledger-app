@@ -35,6 +35,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -62,6 +63,7 @@ import com.siangloh.ledger.R
 import com.siangloh.ledger.data.AppDatabase
 import com.siangloh.ledger.data.CashflowRepository
 import com.siangloh.ledger.data.LocalLedgerRepository
+import com.siangloh.ledger.ui.compose.theme.*
 import com.siangloh.ledger.util.AppLanguageManager
 import com.siangloh.ledger.widget.LedgerAppWidgetProvider
 import com.siangloh.ledger.widget.WidgetChartRenderer
@@ -258,6 +260,9 @@ fun WidgetCustomizationPage(
         Toast.makeText(context, context.getString(R.string.widget_applied_toast), Toast.LENGTH_SHORT).show()
     }
 
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -266,7 +271,7 @@ fun WidgetCustomizationPage(
                         text = stringResource(R.string.tools_widget_customization),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0F172A)
+                        color = colorScheme.onSurface
                     )
                 },
                 navigationIcon = {
@@ -274,14 +279,14 @@ fun WidgetCustomizationPage(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = Color(0xFF0F172A)
+                            tint = colorScheme.onSurface
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFFF8FAFC))
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = colorScheme.surface)
             )
         },
-        containerColor = Color(0xFFF8FAFC)
+        containerColor = colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -300,12 +305,12 @@ fun WidgetCustomizationPage(
                     text = stringResource(R.string.widget_preview_title),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF334155)
+                    color = colorScheme.onSurface
                 )
                 Text(
                     text = stringResource(R.string.widget_preview_tip),
                     fontSize = 11.sp,
-                    color = Color(0xFF94A3B8)
+                    color = ledgerColors.textSubtle
                 )
             }
 
@@ -336,7 +341,7 @@ fun WidgetCustomizationPage(
                 text = stringResource(R.string.widget_style_select_title),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF334155)
+                color = colorScheme.onSurface
             )
 
             Spacer(Modifier.height(12.dp))
@@ -347,7 +352,7 @@ fun WidgetCustomizationPage(
                 description = stringResource(R.string.widget_style_trend_desc),
                 isSelected = selectedPattern == WidgetChartRenderer.PATTERN_TREND,
                 tagText = stringResource(R.string.widget_tag_recommended),
-                tagColor = Color(0xFF0F766E),
+                tagColor = colorScheme.primary,
                 onClick = { applyPattern(WidgetChartRenderer.PATTERN_TREND) }
             )
 
@@ -359,7 +364,7 @@ fun WidgetCustomizationPage(
                 description = stringResource(R.string.widget_style_bars_desc),
                 isSelected = selectedPattern == WidgetChartRenderer.PATTERN_BARS,
                 tagText = stringResource(R.string.widget_tag_contrast),
-                tagColor = Color(0xFF0284C7),
+                tagColor = ledgerColors.info,
                 onClick = { applyPattern(WidgetChartRenderer.PATTERN_BARS) }
             )
 
@@ -371,7 +376,7 @@ fun WidgetCustomizationPage(
                 description = stringResource(R.string.widget_style_compact_desc),
                 isSelected = selectedPattern == WidgetChartRenderer.PATTERN_COMPACT,
                 tagText = stringResource(R.string.widget_tag_minimal),
-                tagColor = Color(0xFF64748B),
+                tagColor = ledgerColors.textMuted,
                 onClick = { applyPattern(WidgetChartRenderer.PATTERN_COMPACT) }
             )
 
@@ -380,7 +385,7 @@ fun WidgetCustomizationPage(
             // 底部提示信息 (全面多语言自适应)
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = Color(0xFFF1F5F9),
+                color = colorScheme.surfaceVariant,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -390,14 +395,14 @@ fun WidgetCustomizationPage(
                     Icon(
                         imageVector = androidx.compose.material.icons.Icons.Rounded.Lightbulb,
                         contentDescription = null,
-                        tint = Color(0xFFD97706),
+                        tint = ledgerColors.warning,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = stringResource(R.string.widget_customization_tip),
                         fontSize = 12.sp,
-                        color = Color(0xFF475569),
+                        color = colorScheme.onSurfaceVariant,
                         lineHeight = 18.sp
                     )
                 }
@@ -730,13 +735,16 @@ private fun StyleSelectionItem(
     tagColor: Color,
     onClick: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
+
     val borderColor by animateColorAsState(
-        targetValue = if (isSelected) Color(0xFF0F766E) else Color(0xFFE2E8F0),
+        targetValue = if (isSelected) colorScheme.primary else colorScheme.outline,
         animationSpec = tween(200),
         label = "border"
     )
     val bgColor by animateColorAsState(
-        targetValue = if (isSelected) Color(0xFFF0FDFA) else Color.White,
+        targetValue = if (isSelected) colorScheme.primaryContainer else colorScheme.surface,
         animationSpec = tween(200),
         label = "bg"
     )
@@ -758,7 +766,7 @@ private fun StyleSelectionItem(
             Icon(
                 imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
                 contentDescription = null,
-                tint = if (isSelected) Color(0xFF0F766E) else Color(0xFF94A3B8),
+                tint = if (isSelected) colorScheme.primary else ledgerColors.textSubtle,
                 modifier = Modifier.size(22.dp)
             )
 
@@ -770,12 +778,12 @@ private fun StyleSelectionItem(
                         text = title,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1E293B)
+                        color = colorScheme.onSurface
                     )
                     Spacer(Modifier.width(8.dp))
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = tagColor.copy(alpha = 0.12f)
+                        color = tagColor.copy(alpha = if (ledgerColors.isDark) 0.2f else 0.12f)
                     ) {
                         Text(
                             text = tagText,
@@ -792,7 +800,7 @@ private fun StyleSelectionItem(
                 Text(
                     text = description,
                     fontSize = 12.sp,
-                    color = Color(0xFF64748B),
+                    color = ledgerColors.textMuted,
                     lineHeight = 17.sp
                 )
             }

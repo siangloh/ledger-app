@@ -42,6 +42,9 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.Locale
 
+private fun displayAccountCurrency(raw: String): String =
+    if (raw.isBlank() || raw.equals("MYR", ignoreCase = true)) "RM" else raw
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountsScreen(onBack: (() -> Unit)? = null) {
@@ -112,17 +115,21 @@ fun AccountsScreen(onBack: (() -> Unit)? = null) {
         }
     }
 
+    val ledgerColors = LocalLedgerColors.current
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.White)
+                    .background(MaterialTheme.colorScheme.surface)
                     .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -135,7 +142,7 @@ fun AccountsScreen(onBack: (() -> Unit)? = null) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                     contentDescription = stringResource(R.string.cf_back),
-                                    tint = Slate900
+                                    tint = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                             Spacer(modifier = Modifier.width(6.dp))
@@ -144,7 +151,7 @@ fun AccountsScreen(onBack: (() -> Unit)? = null) {
                             text = stringResource(R.string.accounts_title),
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate900
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                     IconButton(
@@ -154,10 +161,11 @@ fun AccountsScreen(onBack: (() -> Unit)? = null) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = stringResource(R.string.common_refresh),
-                            tint = Slate600
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
     ) { paddingVals ->
@@ -168,7 +176,7 @@ fun AccountsScreen(onBack: (() -> Unit)? = null) {
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingVals)
-                    .background(Slate50),
+                    .background(MaterialTheme.colorScheme.background),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -179,8 +187,8 @@ fun AccountsScreen(onBack: (() -> Unit)? = null) {
                 val totalLiabilities = summary?.totalLiabilities ?: 0.0
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Slate200),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     shadowElevation = 1.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -198,7 +206,7 @@ fun AccountsScreen(onBack: (() -> Unit)? = null) {
                                 text = stringResource(R.string.net_assets),
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Slate500
+                                color = ledgerColors.textMuted
                             )
                             IconButton(
                                 onClick = { hideBalances = !hideBalances },
@@ -207,23 +215,23 @@ fun AccountsScreen(onBack: (() -> Unit)? = null) {
                                 Icon(
                                     imageVector = if (hideBalances) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                                     contentDescription = null,
-                                    tint = Slate400,
+                                    tint = ledgerColors.textSubtle,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = if (hideBalances) "MYR ••••••" else "MYR ${String.format(Locale.US, "%,.2f", netWorth)}",
+                            text = if (hideBalances) "RM ••••••" else "RM ${String.format(Locale.US, "%,.2f", netWorth)}",
                             fontSize = 28.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Slate900,
+                            color = MaterialTheme.colorScheme.onSurface,
                             style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                         )
                         Spacer(modifier = Modifier.height(14.dp))
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Slate50,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -234,29 +242,29 @@ fun AccountsScreen(onBack: (() -> Unit)? = null) {
                             ) {
                                 Column {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Box(Modifier.size(7.dp).clip(CircleShape).background(IncomeGreen))
-                                        Text(stringResource(R.string.total_assets), fontSize = 11.sp, color = Slate500)
+                                        Box(Modifier.size(7.dp).clip(CircleShape).background(ledgerColors.income))
+                                        Text(stringResource(R.string.total_assets), fontSize = 11.sp, color = ledgerColors.textMuted)
                                     }
                                     Spacer(modifier = Modifier.height(3.dp))
                                     Text(
-                                        text = if (hideBalances) "••••" else "MYR ${String.format(Locale.US, "%,.2f", totalAssets)}",
+                                        text = if (hideBalances) "••••" else "RM ${String.format(Locale.US, "%,.2f", totalAssets)}",
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = IncomeGreen,
+                                        color = ledgerColors.income,
                                         style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                                     )
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Box(Modifier.size(7.dp).clip(CircleShape).background(ExpenseRed))
-                                        Text(stringResource(R.string.total_liabilities), fontSize = 11.sp, color = Slate500)
+                                        Box(Modifier.size(7.dp).clip(CircleShape).background(ledgerColors.expense))
+                                        Text(stringResource(R.string.total_liabilities), fontSize = 11.sp, color = ledgerColors.textMuted)
                                     }
                                     Spacer(modifier = Modifier.height(3.dp))
                                     Text(
-                                        text = if (hideBalances) "••••" else "MYR ${String.format(Locale.US, "%,.2f", totalLiabilities)}",
+                                        text = if (hideBalances) "••••" else "RM ${String.format(Locale.US, "%,.2f", totalLiabilities)}",
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = ExpenseRed,
+                                        color = ledgerColors.expense,
                                         style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                                     )
                                 }
@@ -289,13 +297,15 @@ fun AccountsScreen(onBack: (() -> Unit)? = null) {
                         },
                         enabled = canTransfer,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = PrimaryTeal,
-                            disabledContainerColor = Slate200
+                            containerColor = ledgerColors.brandSolid,
+                            contentColor = Color.White,
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            disabledContentColor = ledgerColors.textSubtle
                         ),
                         shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(1.35f)
                             .fillMaxHeight()
                             .defaultMinSize(minHeight = 46.dp)
                     ) {
@@ -306,16 +316,17 @@ fun AccountsScreen(onBack: (() -> Unit)? = null) {
                             Icon(
                                 Icons.Rounded.SwapHoriz,
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = if (canTransfer) Color.White else Slate400
+                                modifier = Modifier.size(16.dp),
+                                tint = if (canTransfer) Color.White else ledgerColors.textSubtle
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = stringResource(R.string.transfer_btn),
-                                fontSize = 13.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (canTransfer) Color.White else Slate400,
+                                color = if (canTransfer) Color.White else ledgerColors.textSubtle,
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -327,12 +338,12 @@ fun AccountsScreen(onBack: (() -> Unit)? = null) {
                             showAddAccountDialog = true
                         },
                         shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.2.dp, PrimaryTeal.copy(alpha = 0.5f)),
+                        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = Teal50,
-                            contentColor = PrimaryTeal
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.primary
                         ),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -342,14 +353,20 @@ fun AccountsScreen(onBack: (() -> Unit)? = null) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, tint = PrimaryTeal, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                Icons.Rounded.Add,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = stringResource(R.string.add_account_btn),
-                                fontSize = 13.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = PrimaryTeal,
+                                color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -363,8 +380,8 @@ fun AccountsScreen(onBack: (() -> Unit)? = null) {
                 item {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, Slate200),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -373,22 +390,32 @@ fun AccountsScreen(onBack: (() -> Unit)? = null) {
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = Teal50,
+                                color = MaterialTheme.colorScheme.primaryContainer,
                                 modifier = Modifier.size(58.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Rounded.AccountBalance,
                                         contentDescription = null,
-                                        tint = PrimaryTeal,
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(28.dp)
                                     )
                                 }
                             }
                             Spacer(modifier = Modifier.height(10.dp))
-                            Text(stringResource(R.string.no_accounts_configured), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Slate700)
+                            Text(
+                                stringResource(R.string.no_accounts_configured),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             Spacer(modifier = Modifier.height(4.dp))
-                            Text(stringResource(R.string.no_accounts_help), fontSize = 12.sp, color = Slate400, textAlign = TextAlign.Center)
+                            Text(
+                                stringResource(R.string.no_accounts_help),
+                                fontSize = 12.sp,
+                                color = ledgerColors.textMuted,
+                                textAlign = TextAlign.Center
+                            )
                         }
                     }
                 }
@@ -441,33 +468,33 @@ fun AccountsScreen(onBack: (() -> Unit)? = null) {
                                 Icon(
                                     imageVector = groupIcon,
                                     contentDescription = null,
-                                    tint = PrimaryTeal,
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
                                     text = groupTitle,
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Slate800
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = Slate200.copy(alpha = 0.7f)
+                                    color = MaterialTheme.colorScheme.surfaceVariant
                                 ) {
                                     Text(
                                         text = "${groupAccounts.size}",
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Slate600,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                     )
                                 }
                             }
                             Text(
-                                text = if (hideBalances) "••••" else "MYR ${String.format(Locale.US, "%,.2f", groupTotal)}",
+                                text = if (hideBalances) "••••" else "RM ${String.format(Locale.US, "%,.2f", groupTotal)}",
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Slate600,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                             )
                         }
@@ -584,14 +611,16 @@ fun AccountCard(
     onClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val accountIconSpec = CategoryUiHelper.getAccountTypeIconSpec(account.type)
+    val ledgerColors = LocalLedgerColors.current
+    val currency = displayAccountCurrency(account.currency)
+    val accountIconSpec = CategoryUiHelper.getAccountTypeIconSpec(account.type, isDark = ledgerColors.isDark)
     val typeName = CategoryUiHelper.getAccountTypeName(context, account.type)
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         shadowElevation = 0.5.dp,
-        border = BorderStroke(1.dp, Slate200.copy(alpha = 0.8f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.8f)),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
@@ -611,7 +640,7 @@ fun AccountCard(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f)
                 ) {
-                    val badgeCfg = SourceBrandBadgeHelper.getAccountBrandConfig(account.name, null)
+                    val badgeCfg = SourceBrandBadgeHelper.getAccountBrandConfig(account.name, null, isDark = ledgerColors.isDark)
                     Box(
                         modifier = Modifier
                             .size(44.dp)
@@ -639,7 +668,7 @@ fun AccountCard(
                             text = account.name,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate900,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -651,18 +680,18 @@ fun AccountCard(
                             Text(
                                 text = typeName,
                                 fontSize = 11.sp,
-                                color = Slate500
+                                color = ledgerColors.textMuted
                             )
                             if (account.lastReconciledAt != null) {
                                 Surface(
                                     shape = RoundedCornerShape(4.dp),
-                                    color = IncomeGreen.copy(alpha = 0.1f)
+                                    color = ledgerColors.incomeBg
                                 ) {
                                     Text(
                                         text = "✓ " + stringResource(R.string.reconciled_badge),
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Medium,
-                                        color = IncomeGreen,
+                                        color = ledgerColors.income,
                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                     )
                                 }
@@ -676,17 +705,17 @@ fun AccountCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
-                            text = if (hideBalances) "${account.currency} ••••" else "${account.currency} ${String.format(Locale.US, "%,.2f", account.balance)}",
+                            text = if (hideBalances) "$currency ••••" else "$currency ${String.format(Locale.US, "%,.2f", account.balance)}",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = if (account.type == "credit_card" && account.balance > 0) Rose500 else Slate900,
+                            color = if (account.type == "credit_card" && account.balance > 0) ledgerColors.expense else MaterialTheme.colorScheme.onSurface,
                             style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                         )
                         if (account.type == "credit_card" && account.creditLimit > 0) {
                             Text(
                                 text = "${stringResource(R.string.credit_limit_label)}: ${String.format(Locale.US, "%,.0f", account.creditLimit)}",
                                 fontSize = 10.sp,
-                                color = Slate400
+                                color = ledgerColors.textSubtle
                             )
                         }
                     }
@@ -694,7 +723,7 @@ fun AccountCard(
                     Icon(
                         imageVector = Icons.Rounded.ChevronRight,
                         contentDescription = null,
-                        tint = Slate400,
+                        tint = ledgerColors.textSubtle,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -706,14 +735,14 @@ fun AccountCard(
                 LinearProgressIndicator(
                     progress = { usedRatio },
                     modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
-                    color = if (usedRatio >= 0.7f) ExpenseRed else if (usedRatio >= 0.4f) Amber500 else PrimaryTeal,
-                    trackColor = Slate100
+                    color = if (usedRatio >= 0.7f) ledgerColors.expense else if (usedRatio >= 0.4f) ledgerColors.warning else MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
                 )
             }
 
             // 本月平台出入账统计
             Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(color = Slate100, thickness = 0.8.dp)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.8.dp)
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -723,29 +752,35 @@ fun AccountCard(
                 Text(
                     text = stringResource(R.string.accounts_stat_in_out),
                     fontSize = 11.sp,
-                    color = Slate400
+                    color = ledgerColors.textSubtle
                 )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.accounts_inflow_prefix), fontSize = 11.sp, color = Slate400)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(stringResource(R.string.accounts_inflow_prefix), fontSize = 11.sp, color = ledgerColors.textSubtle)
                         Text(
-                            text = if (hideBalances) "•••" else "+${account.currency} ${String.format(Locale.US, "%,.2f", account.monthlyInflow)}",
+                            text = if (hideBalances) "•••" else "+$currency ${String.format(Locale.US, "%,.2f", account.monthlyInflow)}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = IncomeGreen,
+                            color = ledgerColors.income,
                             style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                         )
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.accounts_outflow_prefix), fontSize = 11.sp, color = Slate400)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(stringResource(R.string.accounts_outflow_prefix), fontSize = 11.sp, color = ledgerColors.textSubtle)
                         Text(
-                            text = if (hideBalances) "•••" else "-${account.currency} ${String.format(Locale.US, "%,.2f", account.monthlyOutflow)}",
+                            text = if (hideBalances) "•••" else "-$currency ${String.format(Locale.US, "%,.2f", account.monthlyOutflow)}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (account.monthlyOutflow > 0) ExpenseRed else Slate600,
+                            color = if (account.monthlyOutflow > 0) ledgerColors.expense else MaterialTheme.colorScheme.onSurfaceVariant,
                             style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                         )
                     }
@@ -767,8 +802,10 @@ private fun AccountDetailSheet(
     onEdit: () -> Unit
 ) {
     val context = LocalContext.current
-    val badgeCfg = SourceBrandBadgeHelper.getAccountBrandConfig(account.name, null)
-    val iconSpec = CategoryUiHelper.getAccountTypeIconSpec(account.type)
+    val ledgerColors = LocalLedgerColors.current
+    val currency = displayAccountCurrency(account.currency)
+    val badgeCfg = SourceBrandBadgeHelper.getAccountBrandConfig(account.name, null, isDark = ledgerColors.isDark)
+    val iconSpec = CategoryUiHelper.getAccountTypeIconSpec(account.type, isDark = ledgerColors.isDark)
     val typeName = CategoryUiHelper.getAccountTypeName(context, account.type)
 
     var recentTxs by remember(account.id) { mutableStateOf<List<com.siangloh.ledger.data.ReconcileTxItem>>(emptyList()) }
@@ -784,7 +821,7 @@ private fun AccountDetailSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
         Column(
@@ -818,15 +855,15 @@ private fun AccountDetailSheet(
                     }
                     Spacer(Modifier.width(12.dp))
                     Column {
-                        Text(account.name, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Slate900)
-                        Text(typeName, fontSize = 12.sp, color = Slate500)
+                        Text(account.name, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
+                        Text(typeName, fontSize = 12.sp, color = ledgerColors.textMuted)
                     }
                 }
                 Text(
-                    text = "${account.currency} ${String.format(Locale.US, "%,.2f", account.balance)}",
+                    text = "$currency ${String.format(Locale.US, "%,.2f", account.balance)}",
                     fontSize = 19.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = if (account.type == "credit_card" && account.balance > 0) Rose500 else PrimaryTeal,
+                    color = if (account.type == "credit_card" && account.balance > 0) ledgerColors.expense else MaterialTheme.colorScheme.primary,
                     style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                 )
             }
@@ -866,14 +903,14 @@ private fun AccountDetailSheet(
             }
 
             Spacer(Modifier.height(18.dp))
-            HorizontalDivider(color = Slate100)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(Modifier.height(12.dp))
 
             Text(
                 text = stringResource(R.string.accounts_recent_tx),
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.Bold,
-                color = Slate900
+                color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(Modifier.height(8.dp))
 
@@ -882,14 +919,14 @@ private fun AccountDetailSheet(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = PrimaryTeal, modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
                 }
             } else if (recentTxs.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(stringResource(R.string.accounts_recent_empty), fontSize = 13.sp, color = Slate400)
+                    Text(stringResource(R.string.accounts_recent_empty), fontSize = 13.sp, color = ledgerColors.textSubtle)
                 }
             } else {
                 LazyColumn(
@@ -903,8 +940,8 @@ private fun AccountDetailSheet(
                         val locCat = CategoryUiHelper.getLocalizedCategoryName(context, tx.category)
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Slate50,
-                            border = BorderStroke(1.dp, Slate200.copy(alpha = 0.7f)),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -920,23 +957,23 @@ private fun AccountDetailSheet(
                                             text = tx.note.ifBlank { locCat },
                                             fontSize = 13.5.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = Slate900,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = "$locCat · ${tx.date}",
                                             fontSize = 11.sp,
-                                            color = Slate500
+                                            color = ledgerColors.textMuted
                                         )
                                     }
                                 }
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = (if (isInc) "+" else if (isTrf) "" else "-") + "${account.currency} ${String.format(Locale.US, "%,.2f", tx.amount)}",
+                                    text = (if (isInc) "+" else if (isTrf) "" else "-") + "$currency ${String.format(Locale.US, "%,.2f", tx.amount)}",
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isInc) IncomeGreen else if (isTrf) Slate700 else Slate900,
+                                    color = if (isInc) ledgerColors.income else if (isTrf) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                                     style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                                 )
                             }
@@ -956,10 +993,14 @@ private fun AccountQuickActionButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val ledgerColors = LocalLedgerColors.current
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = if (enabled) Teal50 else Slate100,
-        border = BorderStroke(1.dp, if (enabled) PrimaryTeal.copy(alpha = 0.25f) else Slate200),
+        color = if (enabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(
+            1.dp,
+            if (enabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else MaterialTheme.colorScheme.outline
+        ),
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)
@@ -971,7 +1012,7 @@ private fun AccountQuickActionButton(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (enabled) PrimaryTeal else Slate400,
+                tint = if (enabled) MaterialTheme.colorScheme.primary else ledgerColors.textSubtle,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(Modifier.height(4.dp))
@@ -979,7 +1020,7 @@ private fun AccountQuickActionButton(
                 text = label,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (enabled) PrimaryTeal else Slate400,
+                color = if (enabled) MaterialTheme.colorScheme.primary else ledgerColors.textSubtle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -995,6 +1036,8 @@ private fun QuickAdjustBalanceDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val ledgerColors = LocalLedgerColors.current
+    val currency = displayAccountCurrency(account.currency)
     var actualText by remember(account.id) { mutableStateOf(String.format(Locale.US, "%.2f", account.balance)) }
     var isSaving by remember { mutableStateOf(false) }
 
@@ -1004,13 +1047,13 @@ private fun QuickAdjustBalanceDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(20.dp),
-        containerColor = Color.White,
+        containerColor = MaterialTheme.colorScheme.surface,
         title = {
             Text(
                 text = "${stringResource(R.string.accounts_adjust_title)} · ${account.name}",
                 fontSize = 16.5.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = Slate900
+                color = MaterialTheme.colorScheme.onSurface
             )
         },
         text = {
@@ -1018,7 +1061,7 @@ private fun QuickAdjustBalanceDialog(
                 Text(
                     text = stringResource(R.string.accounts_adjust_hint),
                     fontSize = 12.sp,
-                    color = Slate500,
+                    color = ledgerColors.textMuted,
                     lineHeight = 17.sp
                 )
                 OutlinedTextField(
@@ -1029,20 +1072,20 @@ private fun QuickAdjustBalanceDialog(
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ledgerInputColors(containerColor = Slate50)
+                    colors = ledgerInputColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                 )
                 if (parsedActual != null && kotlin.math.abs(diff) > 0.005) {
                     val sign = if (diff > 0) "+" else ""
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = if (diff > 0) Emerald50 else Rose50,
+                        color = if (diff > 0) ledgerColors.incomeBg else ledgerColors.expenseBg,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "${account.currency} ${String.format(Locale.US, "%,.2f", account.balance)} → ${account.currency} ${String.format(Locale.US, "%,.2f", parsedActual)} ($sign${String.format(Locale.US, "%,.2f", diff)})",
+                            text = "$currency ${String.format(Locale.US, "%,.2f", account.balance)} → $currency ${String.format(Locale.US, "%,.2f", parsedActual)} ($sign${String.format(Locale.US, "%,.2f", diff)})",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (diff > 0) IncomeGreen else ExpenseRed,
+                            color = if (diff > 0) ledgerColors.income else ledgerColors.expense,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                         )
                     }
@@ -1076,7 +1119,10 @@ private fun QuickAdjustBalanceDialog(
                     }
                 },
                 enabled = !isSaving,
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ledgerColors.brandSolid,
+                    contentColor = Color.White
+                ),
                 shape = RoundedCornerShape(10.dp)
             ) {
                 Text(stringResource(R.string.common_confirm), color = Color.White, fontWeight = FontWeight.Bold)
@@ -1084,7 +1130,7 @@ private fun QuickAdjustBalanceDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_cancel), color = Slate600)
+                Text(stringResource(R.string.common_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     )
@@ -1098,6 +1144,7 @@ fun AddAccountDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val ledgerColors = LocalLedgerColors.current
 
     var name by remember(editingAccount?.id) { mutableStateOf(editingAccount?.name ?: "") }
     var selectedType by remember(editingAccount?.id) { mutableStateOf(editingAccount?.type ?: "savings") }
@@ -1119,15 +1166,15 @@ fun AddAccountDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(20.dp),
-        containerColor = Color.White,
-        titleContentColor = Slate900,
-        textContentColor = Slate800,
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
         title = {
             Text(
                 text = if (editingAccount != null) stringResource(R.string.accounts_edit_title) else stringResource(R.string.add_account_btn),
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp,
-                color = Slate900
+                color = MaterialTheme.colorScheme.onSurface
             )
         },
         text = {
@@ -1138,15 +1185,19 @@ fun AddAccountDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.account_name_label), color = Slate600) },
-                    placeholder = { Text("Maybank, TNG, Cash...", color = Slate400) },
+                    label = { Text(stringResource(R.string.account_name_label)) },
+                    placeholder = { Text("Maybank, TNG, Cash...") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    textStyle = LocalTextStyle.current.copy(color = Slate900),
                     colors = ledgerInputColors()
                 )
 
-                Text(stringResource(R.string.account_type_label), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Slate700)
+                Text(
+                    stringResource(R.string.account_type_label),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1157,14 +1208,14 @@ fun AddAccountDialog(
                         val isSelected = selectedType == typeKey
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = if (isSelected) PrimaryTeal else Slate100,
+                            color = if (isSelected) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier.clickable { selectedType = typeKey }
                         ) {
                             Text(
                                 text = label,
                                 fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) Color.White else Slate700,
+                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                             )
                         }
@@ -1175,11 +1226,10 @@ fun AddAccountDialog(
                     OutlinedTextField(
                         value = creditLimitText,
                         onValueChange = { creditLimitText = it },
-                        label = { Text(stringResource(R.string.credit_limit_label), color = Slate600) },
-                        placeholder = { Text("0", color = Slate400) },
+                        label = { Text(stringResource(R.string.credit_limit_label)) },
+                        placeholder = { Text("0") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = LocalTextStyle.current.copy(color = Slate900),
                         colors = ledgerInputColors()
                     )
                 }
@@ -1212,14 +1262,17 @@ fun AddAccountDialog(
                     }
                 },
                 enabled = !isSaving,
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ledgerColors.brandSolid,
+                    contentColor = Color.White
+                )
             ) {
                 Text(stringResource(R.string.accounts_btn_add), color = Color.White)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_cancel), color = Slate600)
+                Text(stringResource(R.string.common_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     )
@@ -1234,17 +1287,33 @@ fun TransferFundsDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val ledgerColors = LocalLedgerColors.current
 
     if (accounts.size < 2) {
         AlertDialog(
             onDismissRequest = onDismiss,
-            containerColor = Color.White,
-            title = { Text(stringResource(R.string.transfer_funds_title), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Slate900) },
-            text = { Text(stringResource(R.string.cannot_transfer_msg), color = Slate700) },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = {
+                Text(
+                    stringResource(R.string.transfer_funds_title),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Text(
+                    stringResource(R.string.cannot_transfer_msg),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
             confirmButton = {
                 Button(
                     onClick = onDismiss,
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ledgerColors.brandSolid,
+                        contentColor = Color.White
+                    )
                 ) {
                     Text(stringResource(R.string.common_confirm), color = Color.White)
                 }
@@ -1263,16 +1332,23 @@ fun TransferFundsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
-        titleContentColor = Slate900,
-        textContentColor = Slate800,
-        title = { Text(stringResource(R.string.transfer_funds_title), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Slate900) },
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
+        title = {
+            Text(
+                stringResource(R.string.transfer_funds_title),
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(stringResource(R.string.from_account_label), fontSize = 12.sp, color = Slate600)
+                Text(stringResource(R.string.from_account_label), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1281,10 +1357,10 @@ fun TransferFundsDialog(
                 ) {
                     accounts.forEach { acc ->
                         val isSelected = fromId == acc.id
-                        val badgeCfg = SourceBrandBadgeHelper.getAccountBrandConfig(acc.name, null)
+                        val badgeCfg = SourceBrandBadgeHelper.getAccountBrandConfig(acc.name, null, isDark = ledgerColors.isDark)
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = if (isSelected) PrimaryTeal else Slate100,
+                            color = if (isSelected) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier.clickable { fromId = acc.id }
                         ) {
                             Row(
@@ -1296,7 +1372,7 @@ fun TransferFundsDialog(
                                 Text(
                                     text = acc.name,
                                     fontSize = 11.sp,
-                                    color = if (isSelected) Color.White else Slate700
+                                    color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -1304,7 +1380,7 @@ fun TransferFundsDialog(
                 }
 
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(stringResource(R.string.to_account_label), fontSize = 12.sp, color = Slate600)
+                Text(stringResource(R.string.to_account_label), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1313,10 +1389,10 @@ fun TransferFundsDialog(
                 ) {
                     accounts.forEach { acc ->
                         val isSelected = toId == acc.id
-                        val badgeCfg = SourceBrandBadgeHelper.getAccountBrandConfig(acc.name, null)
+                        val badgeCfg = SourceBrandBadgeHelper.getAccountBrandConfig(acc.name, null, isDark = ledgerColors.isDark)
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = if (isSelected) PrimaryTeal else Slate100,
+                            color = if (isSelected) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier.clickable { toId = acc.id }
                         ) {
                             Row(
@@ -1328,7 +1404,7 @@ fun TransferFundsDialog(
                                 Text(
                                     text = acc.name,
                                     fontSize = 11.sp,
-                                    color = if (isSelected) Color.White else Slate700
+                                    color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -1338,21 +1414,19 @@ fun TransferFundsDialog(
                 OutlinedTextField(
                     value = amountStr,
                     onValueChange = { amountStr = it },
-                    label = { Text(stringResource(R.string.amount_label) + " (MYR)", color = Slate600) },
-                    placeholder = { Text("0.00", color = Slate400) },
+                    label = { Text(stringResource(R.string.amount_label) + " (RM)") },
+                    placeholder = { Text("0.00") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    textStyle = LocalTextStyle.current.copy(color = Slate900),
                     colors = ledgerInputColors()
                 )
 
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text(stringResource(R.string.add_note), color = Slate600) },
+                    label = { Text(stringResource(R.string.add_note)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    textStyle = LocalTextStyle.current.copy(color = Slate900),
                     colors = ledgerInputColors()
                 )
             }
@@ -1393,14 +1467,17 @@ fun TransferFundsDialog(
                     }
                 },
                 enabled = !isSaving,
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ledgerColors.brandSolid,
+                    contentColor = Color.White
+                )
             ) {
                 Text(stringResource(R.string.add_save_transfer), color = Color.White)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_cancel), color = Slate500)
+                Text(stringResource(R.string.common_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     )
@@ -1415,6 +1492,8 @@ fun AccountReconcileDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val ledgerColors = LocalLedgerColors.current
+    val currency = displayAccountCurrency(account.currency)
 
     var statementBalanceStr by remember { mutableStateOf(String.format(Locale.US, "%.2f", account.balance)) }
     var autoAdjust by remember { mutableStateOf(true) }
@@ -1445,19 +1524,20 @@ fun AccountReconcileDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
         title = {
             Column {
                 Text(
                     text = "⚖️ " + stringResource(R.string.reconcile_title),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "${account.name} (${CategoryUiHelper.getAccountTypeName(context, account.type)})",
                     fontSize = 13.sp,
-                    color = Slate500
+                    color = ledgerColors.textMuted
                 )
             }
         },
@@ -1471,8 +1551,8 @@ fun AccountReconcileDialog(
                 // Balance comparison card
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Slate50,
-                    border = BorderStroke(1.dp, Slate200),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -1486,29 +1566,29 @@ fun AccountReconcileDialog(
                             Text(
                                 text = stringResource(R.string.accounts_title) + " " + (if (account.type == "credit_card") stringResource(R.string.accounts_reconcile_debt) else stringResource(R.string.accounts_reconcile_balance)),
                                 fontSize = 11.sp,
-                                color = Slate500
+                                color = ledgerColors.textMuted
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "${account.currency} ${String.format(Locale.US, "%,.2f", systemBal)}",
+                                text = "$currency ${String.format(Locale.US, "%,.2f", systemBal)}",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = PrimaryTeal
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
-                        Text("⟷", fontSize = 18.sp, color = Slate400)
+                        Text("⟷", fontSize = 18.sp, color = ledgerColors.textSubtle)
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
                                 text = stringResource(R.string.statement_balance_label),
                                 fontSize = 11.sp,
-                                color = Slate500
+                                color = ledgerColors.textMuted
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "${account.currency} ${String.format(Locale.US, "%,.2f", targetVal)}",
+                                text = "$currency ${String.format(Locale.US, "%,.2f", targetVal)}",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Slate900
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -1518,10 +1598,9 @@ fun AccountReconcileDialog(
                 OutlinedTextField(
                     value = statementBalanceStr,
                     onValueChange = { statementBalanceStr = it },
-                    label = { Text(stringResource(R.string.statement_balance_label), color = Slate600) },
-                    placeholder = { Text(stringResource(R.string.statement_balance_hint), color = Slate400) },
+                    label = { Text(stringResource(R.string.statement_balance_label)) },
+                    placeholder = { Text(stringResource(R.string.statement_balance_hint)) },
                     singleLine = true,
-                    textStyle = LocalTextStyle.current.copy(color = Slate900),
                     colors = ledgerInputColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1529,8 +1608,8 @@ fun AccountReconcileDialog(
                 // Discrepancy indicator card
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = if (isBalanced) IncomeGreen.copy(alpha = 0.08f) else Amber500.copy(alpha = 0.08f),
-                    border = BorderStroke(1.dp, if (isBalanced) IncomeGreen.copy(alpha = 0.3f) else Amber500.copy(alpha = 0.3f)),
+                    color = if (isBalanced) ledgerColors.incomeBg else ledgerColors.warningBg,
+                    border = BorderStroke(1.dp, if (isBalanced) ledgerColors.incomeBorder else ledgerColors.warningBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
@@ -1543,13 +1622,13 @@ fun AccountReconcileDialog(
                                 text = stringResource(R.string.discrepancy_label),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (isBalanced) IncomeGreen else Amber700
+                                color = if (isBalanced) ledgerColors.income else ledgerColors.warning
                             )
                             Text(
-                                text = (if (diff > 0) "+" else "") + String.format(Locale.US, "%.2f", diff) + " " + account.currency,
+                                text = (if (diff > 0) "+" else "") + String.format(Locale.US, "%.2f", diff) + " " + currency,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isBalanced) IncomeGreen else Amber700
+                                color = if (isBalanced) ledgerColors.income else ledgerColors.warning
                             )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
@@ -1557,7 +1636,7 @@ fun AccountReconcileDialog(
                             text = if (isBalanced) stringResource(R.string.balanced_status)
                                    else stringResource(R.string.accounts_reconcile_diff_hint),
                             fontSize = 11.sp,
-                            color = if (isBalanced) IncomeGreen else Amber700
+                            color = if (isBalanced) ledgerColors.income else ledgerColors.warning
                         )
                     }
                 }
@@ -1574,13 +1653,13 @@ fun AccountReconcileDialog(
                     Checkbox(
                         checked = autoAdjust,
                         onCheckedChange = { autoAdjust = it },
-                        colors = CheckboxDefaults.colors(checkedColor = PrimaryTeal)
+                        colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = stringResource(R.string.auto_adjust_label),
                         fontSize = 12.sp,
-                        color = Slate800
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
@@ -1588,9 +1667,8 @@ fun AccountReconcileDialog(
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text(stringResource(R.string.reconcile_note_hint), color = Slate600) },
+                    label = { Text(stringResource(R.string.reconcile_note_hint)) },
                     singleLine = true,
-                    textStyle = LocalTextStyle.current.copy(color = Slate900),
                     colors = ledgerInputColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1598,14 +1676,14 @@ fun AccountReconcileDialog(
                 // Unreconciled transactions preview
                 if (isLoadingData) {
                     Box(modifier = Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp), color = PrimaryTeal, strokeWidth = 2.dp)
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
                     }
                 } else if (reconciliationData != null && reconciliationData!!.transactions.isNotEmpty()) {
                     Text(
                         text = stringResource(R.string.accounts_reconcile_tx_check, reconciliationData!!.transactions.size),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate800,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(top = 4.dp)
                     )
                     reconciliationData!!.transactions.take(15).forEach { tx ->
@@ -1613,8 +1691,8 @@ fun AccountReconcileDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(Color.White)
-                                .border(1.dp, Slate100, RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
@@ -1628,7 +1706,7 @@ fun AccountReconcileDialog(
                                             loadData()
                                         }
                                     },
-                                    colors = CheckboxDefaults.colors(checkedColor = PrimaryTeal),
+                                    colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary),
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -1637,31 +1715,32 @@ fun AccountReconcileDialog(
                                         text = "${CategoryUiHelper.getLocalizedCategoryName(context, tx.category)} ${if (tx.note.isNotBlank()) "- " + tx.note else ""}",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Medium,
-                                        color = Slate800,
-                                        maxLines = 1
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                    Text(text = tx.date, fontSize = 10.sp, color = Slate400)
+                                    Text(text = tx.date, fontSize = 10.sp, color = ledgerColors.textSubtle)
                                 }
                             }
                             Text(
                                 text = (if (tx.type == "expense") "-" else "+") + String.format(Locale.US, "%.2f", tx.amount),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (tx.type == "expense") ExpenseRed else IncomeGreen
+                                color = if (tx.type == "expense") ledgerColors.expense else ledgerColors.income
                             )
                         }
                     }
                 } else if (!isLoadingData) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = Slate50,
-                        border = BorderStroke(1.dp, Slate200),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.accounts_reconcile_no_tx),
                             fontSize = 12.sp,
-                            color = Slate400,
+                            color = ledgerColors.textSubtle,
                             modifier = Modifier.padding(12.dp),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
@@ -1691,7 +1770,7 @@ fun AccountReconcileDialog(
                             val finalBal = it.optDouble("final_balance", targetBal)
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.reconcile_success, "${account.currency} ${String.format(Locale.US, "%.2f", finalBal)}"),
+                                context.getString(R.string.reconcile_success, "$currency ${String.format(Locale.US, "%.2f", finalBal)}"),
                                 Toast.LENGTH_SHORT
                             ).show()
                             onSuccess()
@@ -1701,7 +1780,10 @@ fun AccountReconcileDialog(
                     }
                 },
                 enabled = !isSubmitting,
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ledgerColors.brandSolid,
+                    contentColor = Color.White
+                ),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
@@ -1713,7 +1795,7 @@ fun AccountReconcileDialog(
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text(stringResource(R.string.common_cancel), color = Slate500)
+                Text(stringResource(R.string.common_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     )

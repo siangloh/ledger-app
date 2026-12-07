@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -15,13 +16,10 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.siangloh.ledger.ui.compose.theme.Slate100
-import com.siangloh.ledger.ui.compose.theme.Slate200
-import com.siangloh.ledger.ui.compose.theme.Slate50
+import com.siangloh.ledger.ui.compose.theme.LocalLedgerColors
 
 /**
  * 丝滑线性扫光骨架屏动画修饰符 (Skeleton Shimmer Modifier)
@@ -38,10 +36,11 @@ fun Modifier.shimmerEffect(): Modifier = composed {
         label = "shimmerTranslate"
     )
 
+    val ledgerColors = LocalLedgerColors.current
     val shimmerColors = listOf(
-        Color(0xFFF1F5F9), // Slate 100
-        Color(0xFFF8FAFC), // Slate 50 (柔和微光扫光)
-        Color(0xFFF1F5F9)  // Slate 100
+        ledgerColors.shimmerBase,
+        ledgerColors.shimmerHighlight,
+        ledgerColors.shimmerBase
     )
 
     val brush = Brush.linearGradient(
@@ -86,8 +85,8 @@ fun SpendingHeroCardSkeleton(
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Slate200),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -123,8 +122,8 @@ fun SpendingTrendSkeleton(
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Slate200),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -163,8 +162,8 @@ fun RecentTransactionsSkeleton(
         repeat(3) {
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, Slate100),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -195,7 +194,7 @@ fun OverviewSkeletonScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Slate50)
+            .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -217,8 +216,8 @@ fun OverviewSkeletonScreen(
         // 资产结余总览大卡片骨架
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, Slate200),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
@@ -258,8 +257,8 @@ fun OverviewSkeletonScreen(
         repeat(3) {
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, Slate100),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -296,8 +295,8 @@ fun RecordsSkeletonList(
         // 月度汇总统计条骨架
         Surface(
             shape = RoundedCornerShape(14.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, Slate100),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -321,8 +320,8 @@ fun RecordsSkeletonList(
         repeat(5) {
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, Slate100),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -359,8 +358,8 @@ fun AccountsSkeletonScreen(
         // 净资产主卡片骨架
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, Slate200),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
@@ -394,8 +393,8 @@ fun AccountsSkeletonScreen(
         repeat(4) {
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, Slate100),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(

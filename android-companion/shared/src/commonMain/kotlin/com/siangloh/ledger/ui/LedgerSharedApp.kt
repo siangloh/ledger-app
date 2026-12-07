@@ -1,6 +1,7 @@
 package com.siangloh.ledger.ui
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -76,7 +77,7 @@ import com.siangloh.ledger.ui.screens.SharedMoreTab
 import com.siangloh.ledger.ui.screens.SharedOverviewTab
 import com.siangloh.ledger.ui.screens.SharedRecordsTab
 import com.siangloh.ledger.ui.theme.LedgerSharedTheme
-import com.siangloh.ledger.ui.theme.Slate900
+import com.siangloh.ledger.ui.theme.LocalLedgerExtraColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
@@ -197,6 +198,7 @@ fun LedgerSharedApp(runUiSmokeTest: Boolean = false) {
         }
 
         val colorScheme = MaterialTheme.colorScheme
+        val extraColors = LocalLedgerExtraColors.current
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -219,7 +221,8 @@ fun LedgerSharedApp(runUiSmokeTest: Boolean = false) {
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = Slate900.copy(alpha = 0.94f),
+                                color = colorScheme.inverseSurface.copy(alpha = 0.96f),
+                                border = if (extraColors.isDark) BorderStroke(1.dp, colorScheme.outline) else null,
                                 shadowElevation = 6.dp
                             ) {
                                 Row(
@@ -235,7 +238,7 @@ fun LedgerSharedApp(runUiSmokeTest: Boolean = false) {
                                     )
                                     Text(
                                         text = data.visuals.message,
-                                        color = Color.White,
+                                        color = colorScheme.inverseOnSurface,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Medium,
                                         maxLines = 2,

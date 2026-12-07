@@ -169,25 +169,29 @@ fun AddTransactionScreen(
         ).show()
     }
 
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
+
     val activeAccentColor = when (draft.txType) {
-        "income" -> IncomeGreen
-        "transfer" -> Slate700
-        "savings" -> PrimaryTeal
-        else -> ExpenseRed
+        "income" -> ledgerColors.income
+        "transfer" -> colorScheme.onSurfaceVariant
+        "savings" -> ledgerColors.savings
+        else -> ledgerColors.expense
     }
     val activeAccentSubtle = when (draft.txType) {
-        "income" -> Emerald50
-        "transfer" -> Slate100
-        "savings" -> PrimaryTealSubtle
-        else -> Rose50
+        "income" -> ledgerColors.incomeBg
+        "transfer" -> colorScheme.surfaceVariant
+        "savings" -> ledgerColors.savingsBg
+        else -> ledgerColors.expenseBg
     }
 
     Scaffold(
+        containerColor = colorScheme.background,
         topBar = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.White)
+                    .background(colorScheme.surface)
                     .statusBarsPadding()
             ) {
                 Column(
@@ -204,13 +208,13 @@ fun AddTransactionScreen(
                             text = stringResource(R.string.add_title),
                             fontSize = 21.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Slate900,
+                            color = colorScheme.onSurface,
                             letterSpacing = (-0.3).sp
                         )
                         if (addMode == 0 && (draft.amountText.isNotBlank() || draft.note.isNotBlank() || draft.tags.isNotBlank())) {
                             Surface(
                                 shape = RoundedCornerShape(20.dp),
-                                color = Slate100,
+                                color = colorScheme.surfaceVariant,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(20.dp))
                                     .clickable { draft.clear(context) }
@@ -222,7 +226,7 @@ fun AddTransactionScreen(
                                     Icon(
                                         imageVector = Icons.Default.RestartAlt,
                                         contentDescription = null,
-                                        tint = Slate500,
+                                        tint = ledgerColors.textMuted,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
@@ -230,7 +234,7 @@ fun AddTransactionScreen(
                                         text = stringResource(R.string.clear_draft),
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = Slate600
+                                        color = colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -249,7 +253,7 @@ fun AddTransactionScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(40.dp)
-                            .background(Slate100, RoundedCornerShape(12.dp))
+                            .background(colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
                             .padding(3.dp)
                     ) {
                         val modeTabWidth = maxWidth / modeTabs.size
@@ -263,7 +267,7 @@ fun AddTransactionScreen(
                         )
                         Surface(
                             shape = RoundedCornerShape(9.dp),
-                            color = Color.White,
+                            color = colorScheme.surface,
                             shadowElevation = 1.5.dp,
                             modifier = Modifier
                                 .width(modeTabWidth)
@@ -275,12 +279,12 @@ fun AddTransactionScreen(
                             modeTabs.forEach { (idx, icon, label) ->
                                 val selected = addMode == idx
                                 val iconTint by animateColorAsState(
-                                    targetValue = if (selected) PrimaryTeal else Slate500,
+                                    targetValue = if (selected) colorScheme.primary else ledgerColors.textMuted,
                                     animationSpec = tween(200),
                                     label = "modeTabIconColor"
                                 )
                                 val textColor by animateColorAsState(
-                                    targetValue = if (selected) PrimaryTeal else Slate600,
+                                    targetValue = if (selected) colorScheme.primary else colorScheme.onSurfaceVariant,
                                     animationSpec = tween(200),
                                     label = "modeTabTextColor"
                                 )
@@ -321,18 +325,19 @@ fun AddTransactionScreen(
                     // 四向语义分段器 (支出 / 收入 / 储蓄 / 内部划转) —— 仅保留胶囊滑块动画，不触发布局高度伸缩重排
                     if (addMode == 0) {
                         Spacer(modifier = Modifier.height(8.dp))
+                        val transferSolidColor = if (ledgerColors.isDark) Slate600 else Slate700
                         val types = listOf(
                             Triple("expense", stringResource(R.string.add_expense), ExpenseRed),
                             Triple("income", stringResource(R.string.add_income), IncomeGreen),
-                            Triple("savings", stringResource(R.string.add_savings), PrimaryTeal),
-                            Triple("transfer", stringResource(R.string.add_transfer), Slate700)
+                            Triple("savings", stringResource(R.string.add_savings), ledgerColors.brandSolid),
+                            Triple("transfer", stringResource(R.string.add_transfer), transferSolidColor)
                         )
                         val selectedTypeIdx = types.indexOfFirst { it.first == draft.txType }.coerceAtLeast(0)
                         BoxWithConstraints(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(36.dp)
-                                .background(Slate100, RoundedCornerShape(12.dp))
+                                .background(colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
                                 .padding(3.dp)
                         ) {
                             val typeTabWidth = maxWidth / types.size
@@ -363,7 +368,7 @@ fun AddTransactionScreen(
                                 types.forEach { (typeKey, label, _) ->
                                     val isSelected = draft.txType == typeKey
                                     val labelColor by animateColorAsState(
-                                        targetValue = if (isSelected) Color.White else Slate600,
+                                        targetValue = if (isSelected) Color.White else colorScheme.onSurfaceVariant,
                                         animationSpec = tween(180),
                                         label = "txTypeTextColor"
                                     )
@@ -391,7 +396,7 @@ fun AddTransactionScreen(
                         }
                     }
                 }
-                HorizontalDivider(color = Slate200.copy(alpha = 0.7f), thickness = 1.dp)
+                HorizontalDivider(color = colorScheme.outline, thickness = 1.dp)
             }
         },
         bottomBar = {
@@ -399,9 +404,9 @@ fun AddTransactionScreen(
             val saveBtnColor by animateColorAsState(
                 targetValue = when (draft.txType) {
                     "income" -> IncomeGreen
-                    "transfer" -> Slate800
-                    "savings" -> PrimaryTeal
-                    else -> PrimaryTeal
+                    "transfer" -> if (ledgerColors.isDark) Slate600 else Slate800
+                    "savings" -> ledgerColors.brandSolid
+                    else -> ledgerColors.brandSolid
                 },
                 animationSpec = tween(220),
                 label = "saveBtnColor"
@@ -410,11 +415,11 @@ fun AddTransactionScreen(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.White)
+                    .background(colorScheme.surface)
                     .imePadding()
                     .navigationBarsPadding(),
                 shadowElevation = 8.dp,
-                color = Color.White
+                color = colorScheme.surface
             ) {
                 Box(
                     modifier = Modifier
@@ -584,7 +589,7 @@ fun AddTransactionScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingVals)
-                    .background(Slate50)
+                    .background(colorScheme.background)
                     .padding(16.dp)
             ) {
                 SplitBillTabContent(
@@ -601,17 +606,23 @@ fun AddTransactionScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingVals)
-                .background(Slate50)
+                .background(colorScheme.background)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // 1. Hero 金额录入卡片 (大字号 Tabular Numbers + 币种徽章 + 快捷加额胶囊)
+            val amountTextColor = when (draft.txType) {
+                "income" -> ledgerColors.income
+                "transfer" -> colorScheme.onSurface
+                "savings" -> ledgerColors.savings
+                else -> colorScheme.onSurface
+            }
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = Color.White,
+                color = colorScheme.surface,
                 shadowElevation = 1.dp,
-                border = BorderStroke(1.dp, Slate200),
+                border = BorderStroke(1.dp, colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -628,7 +639,7 @@ fun AddTransactionScreen(
                             text = stringResource(R.string.amount_label),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Slate500
+                            color = ledgerColors.textMuted
                         )
                         Surface(
                             shape = RoundedCornerShape(8.dp),
@@ -669,7 +680,7 @@ fun AddTransactionScreen(
                                     text = "0.00",
                                     fontSize = 32.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = Slate300,
+                                    color = ledgerColors.textSubtle,
                                     style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                                 )
                             },
@@ -684,7 +695,7 @@ fun AddTransactionScreen(
                                         Icon(
                                             imageVector = Icons.Default.Cancel,
                                             contentDescription = null,
-                                            tint = Slate400,
+                                            tint = ledgerColors.textMuted,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -694,27 +705,12 @@ fun AddTransactionScreen(
                                 fontSize = 32.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontFeatureSettings = "tnum",
-                                color = when (draft.txType) {
-                                    "income" -> IncomeGreen
-                                    "transfer" -> Slate800
-                                    "savings" -> PrimaryTeal
-                                    else -> Slate900
-                                }
+                                color = amountTextColor
                             ),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = when (draft.txType) {
-                                    "income" -> IncomeGreen
-                                    "transfer" -> Slate800
-                                    "savings" -> PrimaryTeal
-                                    else -> Slate900
-                                },
-                                unfocusedTextColor = when (draft.txType) {
-                                    "income" -> IncomeGreen
-                                    "transfer" -> Slate800
-                                    "savings" -> PrimaryTeal
-                                    else -> Slate900
-                                },
-                                cursorColor = PrimaryTeal,
+                                focusedTextColor = amountTextColor,
+                                unfocusedTextColor = amountTextColor,
+                                cursorColor = colorScheme.primary,
                                 focusedBorderColor = Color.Transparent,
                                 unfocusedBorderColor = Color.Transparent,
                                 focusedContainerColor = Color.Transparent,
@@ -725,7 +721,7 @@ fun AddTransactionScreen(
                     }
 
                     HorizontalDivider(
-                        color = Slate100,
+                        color = colorScheme.outlineVariant,
                         thickness = 1.dp,
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
@@ -738,8 +734,8 @@ fun AddTransactionScreen(
                         listOf("10", "20", "50", "100").forEach { quickAmt ->
                             Surface(
                                 shape = RoundedCornerShape(20.dp),
-                                color = Slate50,
-                                border = BorderStroke(1.dp, Slate200),
+                                color = colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, colorScheme.outline),
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(20.dp))
@@ -752,7 +748,7 @@ fun AddTransactionScreen(
                                     text = "+$quickAmt",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Slate700,
+                                    color = colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.padding(vertical = 6.dp)
                                 )
@@ -772,9 +768,9 @@ fun AddTransactionScreen(
 
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = Color.White,
+                    color = colorScheme.surface,
                     shadowElevation = 1.dp,
-                    border = BorderStroke(1.dp, Slate200),
+                    border = BorderStroke(1.dp, colorScheme.outline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -791,7 +787,7 @@ fun AddTransactionScreen(
                                 text = stringResource(R.string.add_category),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Slate900
+                                color = colorScheme.onSurface
                             )
                             if (currentCats.size > 8) {
                                 val rawMoreLabel = if (showAllCategories) {
@@ -811,12 +807,12 @@ fun AddTransactionScreen(
                                         text = cleanMoreLabel,
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = PrimaryTeal
+                                        color = colorScheme.primary
                                     )
                                     Icon(
                                         imageVector = if (showAllCategories) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                         contentDescription = null,
-                                        tint = PrimaryTeal,
+                                        tint = colorScheme.primary,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -842,11 +838,19 @@ fun AddTransactionScreen(
                                 ) {
                                     rowCats.forEach { cat ->
                                         val isSelected = draft.selectedCategory == cat.name
-                                        val iconSpec = CategoryUiHelper.getCategoryIconSpec(cat.name, draft.txType)
-                                        val tintBg = if (isSelected) PrimaryTealSubtle else Slate50
+                                        val iconSpec = CategoryUiHelper.getCategoryIconSpec(
+                                            category = cat.name,
+                                            type = draft.txType,
+                                            isDark = ledgerColors.isDark
+                                        )
+                                        val localizedCatLabel = CategoryUiHelper.getLocalizedCategoryName(
+                                            context,
+                                            CategoryUiHelper.cleanCategoryName(cat.name)
+                                        )
+                                        val tintBg = if (isSelected) colorScheme.primaryContainer else colorScheme.surfaceContainerLow
                                         val borderStroke = BorderStroke(
                                             width = if (isSelected) 1.5.dp else 1.dp,
-                                            color = if (isSelected) PrimaryTeal else Slate200.copy(alpha = 0.7f)
+                                            color = if (isSelected) colorScheme.primary else colorScheme.outline
                                         )
 
                                         Surface(
@@ -865,11 +869,11 @@ fun AddTransactionScreen(
                                                 verticalArrangement = Arrangement.Center,
                                                 modifier = Modifier
                                                     .fillMaxSize()
-                                                    .padding(vertical = 6.dp, horizontal = 3.dp)
+                                                    .padding(vertical = 6.dp, horizontal = 6.dp)
                                             ) {
                                                 Surface(
                                                     shape = CircleShape,
-                                                    color = if (isSelected) PrimaryTeal else iconSpec.bg,
+                                                    color = if (isSelected) ledgerColors.brandSolid else iconSpec.bg,
                                                     modifier = Modifier.size(34.dp)
                                                 ) {
                                                     Box(contentAlignment = Alignment.Center) {
@@ -883,11 +887,11 @@ fun AddTransactionScreen(
                                                 }
                                                 Spacer(modifier = Modifier.height(5.dp))
                                                 Text(
-                                                    text = CategoryUiHelper.getLocalizedCategoryName(context, cat.name),
+                                                    text = localizedCatLabel,
                                                     fontSize = 10.5.sp,
                                                     lineHeight = 13.sp,
                                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                    color = if (isSelected) PrimaryTeal else Slate700,
+                                                    color = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
                                                     textAlign = TextAlign.Center,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
@@ -912,7 +916,7 @@ fun AddTransactionScreen(
                                 text = stringResource(R.string.income_group),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Slate700
+                                color = colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Row(
@@ -924,10 +928,10 @@ fun AddTransactionScreen(
                                     val isGrpSelected = draft.incomeGroup == grpKey
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
-                                        color = if (isGrpSelected) Emerald50 else Slate50,
+                                        color = if (isGrpSelected) ledgerColors.incomeBg else colorScheme.surfaceContainerLow,
                                         border = BorderStroke(
                                             width = if (isGrpSelected) 1.5.dp else 1.dp,
-                                            color = if (isGrpSelected) IncomeGreen else Slate200
+                                            color = if (isGrpSelected) ledgerColors.income else colorScheme.outline
                                         ),
                                         modifier = Modifier
                                             .weight(1f)
@@ -938,7 +942,7 @@ fun AddTransactionScreen(
                                             text = grpLabel,
                                             fontSize = 12.sp,
                                             fontWeight = if (isGrpSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isGrpSelected) IncomeGreen else Slate700,
+                                            color = if (isGrpSelected) ledgerColors.income else colorScheme.onSurfaceVariant,
                                             textAlign = TextAlign.Center,
                                             modifier = Modifier.padding(vertical = 8.dp)
                                         )
@@ -953,9 +957,9 @@ fun AddTransactionScreen(
             // 3. 结算账户选择卡片 (带品牌图标与实时余额参考)
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = Color.White,
+                color = colorScheme.surface,
                 shadowElevation = 1.dp,
-                border = BorderStroke(1.dp, Slate200),
+                border = BorderStroke(1.dp, colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -963,12 +967,12 @@ fun AddTransactionScreen(
                         text = if (draft.txType == "transfer") stringResource(R.string.add_account_from) else stringResource(R.string.add_account_settlement),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate900
+                        color = colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(10.dp))
 
                     if (accounts.isEmpty()) {
-                        Text(stringResource(R.string.add_no_accounts_configured), fontSize = 12.sp, color = Slate400)
+                        Text(stringResource(R.string.add_no_accounts_configured), fontSize = 12.sp, color = ledgerColors.textMuted)
                     } else {
                         Row(
                             modifier = Modifier
@@ -995,29 +999,29 @@ fun AddTransactionScreen(
                                 .padding(vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            HorizontalDivider(modifier = Modifier.weight(1f), color = Slate200)
+                            HorizontalDivider(modifier = Modifier.weight(1f), color = colorScheme.outline)
                             Surface(
                                 shape = CircleShape,
-                                color = Teal50,
-                                border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.35f)),
+                                color = colorScheme.primaryContainer,
+                                border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.35f)),
                                 modifier = Modifier.padding(horizontal = 10.dp).size(26.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Default.ArrowDownward,
                                         contentDescription = null,
-                                        tint = PrimaryTeal,
+                                        tint = colorScheme.primary,
                                         modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
-                            HorizontalDivider(modifier = Modifier.weight(1f), color = Slate200)
+                            HorizontalDivider(modifier = Modifier.weight(1f), color = colorScheme.outline)
                         }
                         Text(
                             text = stringResource(R.string.add_account_to),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate900
+                            color = colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Row(
@@ -1043,9 +1047,9 @@ fun AddTransactionScreen(
             if (draft.txType == "expense") {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = if (draft.isFromSavings) Color(0xFFEEF2FF) else Color.White,
+                    color = if (draft.isFromSavings) ledgerColors.savingsBg else colorScheme.surface,
                     shadowElevation = 1.dp,
-                    border = BorderStroke(1.dp, if (draft.isFromSavings) Color(0xFFA5B4FC) else Slate200),
+                    border = BorderStroke(1.dp, if (draft.isFromSavings) ledgerColors.savingsBorder else colorScheme.outline),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
@@ -1065,14 +1069,14 @@ fun AddTransactionScreen(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = if (draft.isFromSavings) Color(0xFFE0E7FF) else Slate100,
+                                color = if (draft.isFromSavings) colorScheme.primaryContainer else colorScheme.surfaceVariant,
                                 modifier = Modifier.size(34.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Default.Savings,
                                         contentDescription = null,
-                                        tint = if (draft.isFromSavings) Color(0xFF4338CA) else Slate500,
+                                        tint = if (draft.isFromSavings) ledgerColors.savings else ledgerColors.textMuted,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -1082,13 +1086,13 @@ fun AddTransactionScreen(
                                     text = stringResource(R.string.tx_from_savings_label),
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Slate900
+                                    color = colorScheme.onSurface
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = stringResource(R.string.tx_from_savings_subtitle),
                                     fontSize = 11.5.sp,
-                                    color = Slate500,
+                                    color = ledgerColors.textMuted,
                                     lineHeight = 15.sp
                                 )
                             }
@@ -1099,9 +1103,9 @@ fun AddTransactionScreen(
                             onCheckedChange = { draft.isFromSavings = it },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
-                                checkedTrackColor = Color(0xFF4F46E5),
-                                uncheckedThumbColor = Color.White,
-                                uncheckedTrackColor = Slate300
+                                checkedTrackColor = ledgerColors.brandSolid,
+                                uncheckedThumbColor = colorScheme.surface,
+                                uncheckedTrackColor = colorScheme.outline
                             )
                         )
                     }
@@ -1112,9 +1116,9 @@ fun AddTransactionScreen(
             val hasDetails = draft.note.isNotBlank() || draft.tags.isNotBlank() || draft.isDetailsExpanded
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = Color.White,
+                color = colorScheme.surface,
                 shadowElevation = 1.dp,
-                border = BorderStroke(1.dp, Slate200),
+                border = BorderStroke(1.dp, colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -1135,12 +1139,12 @@ fun AddTransactionScreen(
                                 text = stringResource(R.string.add_extra_details_title),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Slate900
+                                color = colorScheme.onSurface
                             )
                             if (!hasDetails) {
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = Slate100,
+                                    color = colorScheme.surfaceVariant,
                                     modifier = Modifier.clickable { showDatePicker() }
                                 ) {
                                     Row(
@@ -1150,7 +1154,7 @@ fun AddTransactionScreen(
                                         Icon(
                                             imageVector = Icons.Default.CalendarMonth,
                                             contentDescription = null,
-                                            tint = PrimaryTeal,
+                                            tint = colorScheme.primary,
                                             modifier = Modifier.size(12.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
@@ -1158,7 +1162,7 @@ fun AddTransactionScreen(
                                             text = draft.dateStr,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = Slate700
+                                            color = colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
@@ -1170,12 +1174,12 @@ fun AddTransactionScreen(
                                 text = detailsToggleRaw.replace(Regex("[▾▴▼▲]+$"), "").trim(),
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = PrimaryTeal
+                                color = colorScheme.primary
                             )
                             Icon(
                                 imageVector = if (hasDetails) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                 contentDescription = null,
-                                tint = PrimaryTeal,
+                                tint = colorScheme.primary,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -1188,13 +1192,13 @@ fun AddTransactionScreen(
                             OutlinedTextField(
                                 value = draft.note,
                                 onValueChange = { draft.note = it },
-                                label = { Text(stringResource(R.string.add_tx_note_label), fontSize = 12.sp, color = Slate600) },
-                                placeholder = { Text(stringResource(R.string.add_tx_note_placeholder), fontSize = 12.sp, color = Slate400) },
+                                label = { Text(stringResource(R.string.add_tx_note_label), fontSize = 12.sp) },
+                                placeholder = { Text(stringResource(R.string.add_tx_note_placeholder), fontSize = 12.sp) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.fillMaxWidth(),
-                                textStyle = LocalTextStyle.current.copy(color = Slate900, fontSize = 13.5.sp),
-                                colors = ledgerInputColors(containerColor = Slate50)
+                                textStyle = LocalTextStyle.current.copy(fontSize = 13.5.sp),
+                                colors = ledgerInputColors(containerColor = colorScheme.surfaceContainerLow)
                             )
 
                             Spacer(modifier = Modifier.height(10.dp))
@@ -1202,13 +1206,13 @@ fun AddTransactionScreen(
                             OutlinedTextField(
                                 value = draft.tags,
                                 onValueChange = { draft.tags = it },
-                                label = { Text(stringResource(R.string.add_tx_tags_label), fontSize = 12.sp, color = Slate600) },
-                                placeholder = { Text(stringResource(R.string.add_tx_tags_placeholder), fontSize = 12.sp, color = Slate400) },
+                                label = { Text(stringResource(R.string.add_tx_tags_label), fontSize = 12.sp) },
+                                placeholder = { Text(stringResource(R.string.add_tx_tags_placeholder), fontSize = 12.sp) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.fillMaxWidth(),
-                                textStyle = LocalTextStyle.current.copy(color = Slate900, fontSize = 13.5.sp),
-                                colors = ledgerInputColors(containerColor = Slate50)
+                                textStyle = LocalTextStyle.current.copy(fontSize = 13.5.sp),
+                                colors = ledgerInputColors(containerColor = colorScheme.surfaceContainerLow)
                             )
 
                             Spacer(modifier = Modifier.height(10.dp))
@@ -1216,8 +1220,8 @@ fun AddTransactionScreen(
                             // 日期选择卡片：展示日期并附带日历图标，点击唤出原生日历
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, Slate200),
-                                color = Slate50,
+                                border = BorderStroke(1.dp, colorScheme.outline),
+                                color = colorScheme.surfaceContainerLow,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
@@ -1231,26 +1235,26 @@ fun AddTransactionScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column {
-                                        Text(stringResource(R.string.add_tx_date_label), fontSize = 10.5.sp, color = Slate500)
+                                        Text(stringResource(R.string.add_tx_date_label), fontSize = 10.5.sp, color = ledgerColors.textMuted)
                                         Spacer(modifier = Modifier.height(2.dp))
                                         Text(
                                             text = draft.dateStr,
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Slate900,
+                                            color = colorScheme.onSurface,
                                             style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                                         )
                                     }
                                     Surface(
                                         shape = CircleShape,
-                                        color = Teal50,
+                                        color = colorScheme.primaryContainer,
                                         modifier = Modifier.size(34.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 imageVector = Icons.Default.CalendarMonth,
                                                 contentDescription = stringResource(R.string.add_tx_pick_date),
-                                                tint = PrimaryTeal,
+                                                tint = colorScheme.primary,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
@@ -1274,13 +1278,15 @@ private fun AccountChipPill(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    val badgeCfg = SourceBrandBadgeHelper.getAccountBrandConfig(account.name, null)
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
+    val badgeCfg = SourceBrandBadgeHelper.getAccountBrandConfig(account.name, null, isDark = ledgerColors.isDark)
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = if (isSelected) PrimaryTeal else Slate50,
+        color = if (isSelected) ledgerColors.brandSolid else colorScheme.surfaceContainerLow,
         border = BorderStroke(
             width = if (isSelected) 1.5.dp else 1.dp,
-            color = if (isSelected) PrimaryTeal else Slate200
+            color = if (isSelected) ledgerColors.brandSolid else colorScheme.outline
         ),
         shadowElevation = if (isSelected) 1.5.dp else 0.dp,
         modifier = Modifier
@@ -1298,14 +1304,14 @@ private fun AccountChipPill(
                     text = account.name,
                     fontSize = 12.5.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                    color = if (isSelected) Color.White else Slate800,
+                    color = if (isSelected) Color.White else colorScheme.onSurface,
                     maxLines = 1
                 )
                 Text(
                     text = "${account.currency.ifBlank { "RM" }} ${String.format(Locale.US, "%,.2f", account.balance)}",
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,
-                    color = if (isSelected) Color.White.copy(alpha = 0.85f) else Slate500,
+                    color = if (isSelected) Color.White.copy(alpha = 0.85f) else ledgerColors.textMuted,
                     style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
                     maxLines = 1
                 )

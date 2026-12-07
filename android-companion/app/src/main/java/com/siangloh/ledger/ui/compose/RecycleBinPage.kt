@@ -39,6 +39,8 @@ fun RecycleBinPage(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
     var items by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var totalCount by remember { mutableStateOf(0) }
     var isLoading by remember { mutableStateOf(true) }
@@ -76,19 +78,19 @@ fun RecycleBinPage(
                             text = stringResource(R.string.tools_recycle_bin),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate900
+                            color = colorScheme.onSurface
                         )
                         if (totalCount > 0) {
                             Spacer(modifier = Modifier.width(8.dp))
                             Surface(
                                 shape = CircleShape,
-                                color = Slate100
+                                color = colorScheme.surfaceVariant
                             ) {
                                 Text(
                                     text = "$totalCount",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Slate600,
+                                    color = colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                 )
                             }
@@ -100,7 +102,7 @@ fun RecycleBinPage(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.common_back),
-                            tint = Slate800
+                            tint = colorScheme.onSurface
                         )
                     }
                 },
@@ -115,15 +117,15 @@ fun RecycleBinPage(
                                 text = stringResource(R.string.recycle_bin_empty_btn),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Rose500
+                                color = ledgerColors.expense
                             )
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = colorScheme.surface)
             )
         },
-        containerColor = Slate50
+        containerColor = colorScheme.background
     ) { paddingValues ->
         Box(
             modifier = Modifier
@@ -138,7 +140,7 @@ fun RecycleBinPage(
                     ) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(36.dp),
-                            color = PrimaryTeal,
+                            color = colorScheme.primary,
                             strokeWidth = 3.dp
                         )
                     }
@@ -154,12 +156,12 @@ fun RecycleBinPage(
                         Text(
                             text = errorMessage ?: stringResource(R.string.recycle_bin_load_error),
                             fontSize = 13.sp,
-                            color = ExpenseRed,
+                            color = ledgerColors.expense,
                             modifier = Modifier.padding(bottom = 12.dp)
                         )
                         Button(
                             onClick = { loadItems() },
-                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                            colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid),
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                         ) {
@@ -179,13 +181,13 @@ fun RecycleBinPage(
                             modifier = Modifier
                                 .size(64.dp)
                                 .clip(CircleShape)
-                                .background(Slate100),
+                                .background(colorScheme.surfaceVariant),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.DeleteOutline,
                                 contentDescription = null,
-                                tint = Slate400,
+                                tint = ledgerColors.textSubtle,
                                 modifier = Modifier.size(32.dp)
                             )
                         }
@@ -194,13 +196,13 @@ fun RecycleBinPage(
                             text = stringResource(R.string.recycle_bin_empty_title),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate800
+                            color = colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = stringResource(R.string.recycle_bin_empty_desc),
                             fontSize = 12.sp,
-                            color = Slate500,
+                            color = ledgerColors.textMuted,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -224,8 +226,8 @@ fun RecycleBinPage(
 
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = Color.White,
-                                border = BorderStroke(1.dp, Slate200),
+                                color = colorScheme.surface,
+                                border = BorderStroke(1.dp, colorScheme.outline),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
@@ -239,7 +241,7 @@ fun RecycleBinPage(
                                                 text = note.ifBlank { cat.ifBlank { stringResource(R.string.recycle_bin_deleted_record) } },
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = Slate800,
+                                                color = colorScheme.onSurface,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -247,14 +249,14 @@ fun RecycleBinPage(
                                             Text(
                                                 text = "$date · $cat · $accName",
                                                 fontSize = 11.sp,
-                                                color = Slate500
+                                                color = ledgerColors.textMuted
                                             )
                                         }
                                         Text(
                                             text = String.format(Locale.getDefault(), if (isExpense) "-RM %.2f" else "+RM %.2f", amount),
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (isExpense) ExpenseRed else IncomeGreen
+                                            color = if (isExpense) ledgerColors.expense else ledgerColors.income
                                         )
                                     }
 
@@ -270,8 +272,8 @@ fun RecycleBinPage(
                                             onClick = { itemToDelete = id },
                                             enabled = !isOperating,
                                             shape = RoundedCornerShape(8.dp),
-                                            border = BorderStroke(1.dp, Rose500.copy(alpha = 0.4f)),
-                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Rose500),
+                                            border = BorderStroke(1.dp, ledgerColors.expenseBorder),
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = ledgerColors.expense),
                                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                             modifier = Modifier.defaultMinSize(minHeight = 44.dp)
                                         ) {
@@ -301,7 +303,7 @@ fun RecycleBinPage(
                                             },
                                             enabled = !isOperating,
                                             shape = RoundedCornerShape(8.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal, contentColor = Color.White),
+                                            colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid, contentColor = Color.White),
                                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                                             modifier = Modifier.defaultMinSize(minHeight = 44.dp)
                                         ) {
@@ -325,20 +327,20 @@ fun RecycleBinPage(
     itemToDelete?.let { txId ->
         AlertDialog(
             onDismissRequest = { itemToDelete = null },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
             title = {
                 Text(
                     text = stringResource(R.string.recycle_bin_delete_btn),
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
                 Text(
                     text = stringResource(R.string.recycle_bin_confirm_delete),
                     fontSize = 13.sp,
-                    color = Slate700
+                    color = colorScheme.onSurfaceVariant
                 )
             },
             confirmButton = {
@@ -370,7 +372,7 @@ fun RecycleBinPage(
                     onClick = { itemToDelete = null },
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                    Text(stringResource(R.string.common_cancel), color = colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -380,20 +382,20 @@ fun RecycleBinPage(
     if (showEmptyConfirm) {
         AlertDialog(
             onDismissRequest = { showEmptyConfirm = false },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
             title = {
                 Text(
                     text = stringResource(R.string.recycle_bin_empty_btn),
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
                 Text(
                     text = stringResource(R.string.recycle_bin_confirm_empty),
                     fontSize = 13.sp,
-                    color = Slate700
+                    color = colorScheme.onSurfaceVariant
                 )
             },
             confirmButton = {
@@ -424,7 +426,7 @@ fun RecycleBinPage(
                     onClick = { showEmptyConfirm = false },
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                    Text(stringResource(R.string.common_cancel), color = colorScheme.onSurfaceVariant)
                 }
             }
         )

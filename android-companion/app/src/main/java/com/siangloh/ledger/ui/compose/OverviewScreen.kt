@@ -671,8 +671,11 @@ fun OverviewScreen(
         }
     }
 
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
+
     Scaffold(
-        containerColor = Slate50,
+        containerColor = colorScheme.background,
         bottomBar = {
             if (showBottomBar) {
                 NativeBottomBar(
@@ -695,9 +698,9 @@ fun OverviewScreen(
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.nav_overview), modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Slate900)
+                        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = colorScheme.onSurface)
                     IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.overview_open_settings), tint = Slate600)
+                        Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.overview_open_settings), tint = colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -706,8 +709,8 @@ fun OverviewScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFFFEF3C7),
-                        border = BorderStroke(1.dp, Color(0xFFFDE68A)),
+                        color = ledgerColors.warningBg,
+                        border = BorderStroke(1.dp, ledgerColors.warningBorder),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { refreshData(forceRefresh = true) }
@@ -719,14 +722,14 @@ fun OverviewScreen(
                         ) {
                             Text(
                                 text = stringResource(R.string.network_error_cached),
-                                color = Color(0xFF92400E),
+                                color = ledgerColors.warning,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Icon(
                                 imageVector = Icons.Default.Refresh,
                                 contentDescription = stringResource(R.string.network_retry),
-                                tint = Color(0xFF92400E),
+                                tint = ledgerColors.warning,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -837,13 +840,13 @@ fun OverviewScreen(
                                 text = if (selectedSparklineDate != null) stringResource(R.string.sparkline_date_detail_fmt, selectedSparklineDate!!) else stringResource(R.string.recent_transactions),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Slate900
+                                color = colorScheme.onSurface
                             )
                             if (selectedSparklineDate != null) {
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = PrimaryTeal.copy(alpha = 0.1f),
+                                    color = colorScheme.primaryContainer,
                                     modifier = Modifier.clickable {
                                         selectedSparklineDate = null
                                     }
@@ -856,13 +859,13 @@ fun OverviewScreen(
                                             text = stringResource(R.string.filter_all),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Medium,
-                                            color = PrimaryTeal
+                                            color = colorScheme.primary
                                         )
                                         Spacer(Modifier.width(2.dp))
                                         Icon(
                                             imageVector = Icons.Default.Close,
                                             contentDescription = stringResource(R.string.cancel_filter),
-                                            tint = PrimaryTeal,
+                                            tint = colorScheme.primary,
                                             modifier = Modifier.size(12.dp)
                                         )
                                     }
@@ -880,13 +883,13 @@ fun OverviewScreen(
                                 text = stringResource(R.string.view_all_records),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = PrimaryTeal
+                                color = colorScheme.primary
                             )
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                 contentDescription = null,
                                 modifier = Modifier.size(14.dp),
-                                tint = PrimaryTeal
+                                tint = colorScheme.primary
                             )
                         }
                     }
@@ -911,7 +914,7 @@ fun OverviewScreen(
                                 text = if (isLoading || isLoadingDateTxs) stringResource(R.string.loading)
                                        else if (selectedSparklineDate != null) stringResource(R.string.no_transactions_for_date)
                                        else stringResource(R.string.no_transactions_yet),
-                                color = Slate400,
+                                color = ledgerColors.textMuted,
                                 fontSize = 14.sp
                             )
                         }
@@ -938,20 +941,20 @@ fun OverviewScreen(
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp),
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.3f))
+                            border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.35f))
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ReceiptLong,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
-                                tint = PrimaryTeal
+                                tint = colorScheme.primary
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = if (selectedSparklineDate != null) stringResource(R.string.go_to_detail_page) else stringResource(R.string.view_all_records_detail),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = PrimaryTeal
+                                color = colorScheme.primary
                             )
                         }
                     }
@@ -1077,6 +1080,7 @@ fun PeriodSelector(
     onPrevMonth: () -> Unit,
     onNextMonth: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1090,7 +1094,7 @@ fun PeriodSelector(
         val selectedPeriodIdx = tabs.indexOfFirst { it.first == period }.coerceAtLeast(0)
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = Slate100,
+            color = colorScheme.surfaceVariant,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
@@ -1111,7 +1115,7 @@ fun PeriodSelector(
                 )
                 Surface(
                     shape = RoundedCornerShape(9.dp),
-                    color = Color.White,
+                    color = colorScheme.surface,
                     shadowElevation = 1.5.dp,
                     modifier = Modifier
                         .width(tabWidth)
@@ -1126,7 +1130,7 @@ fun PeriodSelector(
                     tabs.forEach { (key, label) ->
                         val isSelected = period == key
                         val labelColor by animateColorAsState(
-                            targetValue = if (isSelected) PrimaryTeal else Slate600,
+                            targetValue = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
                             animationSpec = tween(200),
                             label = "periodTabLabelColor"
                         )
@@ -1157,8 +1161,8 @@ fun PeriodSelector(
         // Row 2: Independent date range row (min-height 48dp, touch targets >= 48dp)
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, Slate200),
+            color = colorScheme.surface,
+            border = BorderStroke(1.dp, colorScheme.outline),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
@@ -1177,7 +1181,7 @@ fun PeriodSelector(
                     Icon(
                         imageVector = Icons.Default.ChevronLeft,
                         contentDescription = stringResource(R.string.prev_month),
-                        tint = Slate700,
+                        tint = colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -1189,7 +1193,7 @@ fun PeriodSelector(
                         Icon(
                             imageVector = if (period == "3m") Icons.Default.DateRange else Icons.Default.CalendarToday,
                             contentDescription = null,
-                            tint = PrimaryTeal,
+                            tint = colorScheme.primary,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -1207,7 +1211,7 @@ fun PeriodSelector(
                     ) { targetLabel ->
                         Text(
                             text = targetLabel,
-                            color = Slate900,
+                            color = colorScheme.onSurface,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center
@@ -1221,7 +1225,7 @@ fun PeriodSelector(
                     Icon(
                         imageVector = Icons.Default.ChevronRight,
                         contentDescription = stringResource(R.string.next_month),
-                        tint = Slate700,
+                        tint = colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -1229,10 +1233,6 @@ fun PeriodSelector(
         }
     }
 }
-
-private val HeroAvailableColor = Color(0xFF10B981)
-private val HeroExpenseColor = Color(0xFF0F766E)
-private val HeroDangerColor = Color(0xFFEF4444)
 
 @Composable
 fun UnifiedOverviewHeroCard(
@@ -1244,17 +1244,23 @@ fun UnifiedOverviewHeroCard(
     net: Double,
     onOpenDetail: (() -> Unit)? = null
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
     val isPositive = net >= 0
     val expensePct = if (income > 0) (expense / income * 100.0).coerceIn(0.0, 100.0) else (if (expense > 0) 100.0 else 0.0)
     val savingsPct = if (income > 0) (savings / income * 100.0).coerceIn(0.0, 100.0) else 0.0
+    val expenseBarColor = ledgerColors.brandSolid
+    val savingsBarColor = ledgerColors.warning
+    val availableBarColor = ledgerColors.income
+    val dangerBarColor = ledgerColors.expense
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (onOpenDetail != null) Modifier.clickable(onClick = onOpenDetail) else Modifier),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+        border = BorderStroke(1.dp, colorScheme.outline),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
@@ -1275,7 +1281,7 @@ fun UnifiedOverviewHeroCard(
                     },
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
                 if (onOpenDetail != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1283,13 +1289,13 @@ fun UnifiedOverviewHeroCard(
                             text = stringResource(R.string.view_cashflow_detail),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = PrimaryTeal
+                            color = colorScheme.primary
                         )
                         Spacer(Modifier.width(2.dp))
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = null,
-                            tint = PrimaryTeal,
+                            tint = colorScheme.primary,
                             modifier = Modifier.size(13.dp)
                         )
                     }
@@ -1303,7 +1309,7 @@ fun UnifiedOverviewHeroCard(
                     else -> if (savings > 0) stringResource(R.string.overview_month_net_sub_savings) else stringResource(R.string.overview_month_net_sub)
                 },
                 fontSize = 12.sp,
-                color = Slate500
+                color = ledgerColors.textMuted
             )
 
             AnimatedAmountText(
@@ -1311,45 +1317,69 @@ fun UnifiedOverviewHeroCard(
                 currency = "RM",
                 fontSize = 26.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = if (isPositive) PrimaryTeal else ExpenseRed
+                color = if (isPositive) colorScheme.primary else ledgerColors.expense
             )
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.total_actual_income), fontSize = 12.sp, color = Slate500)
+                    Text(
+                        text = stringResource(R.string.total_actual_income),
+                        fontSize = 11.5.sp,
+                        color = ledgerColors.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     AnimatedAmountText(
                         amount = income,
                         currency = "RM",
                         prefix = "+",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Slate900
+                        color = colorScheme.onSurface
                     )
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.total_actual_expense), fontSize = 12.sp, color = Slate500)
+                    Text(
+                        text = stringResource(R.string.total_actual_expense),
+                        fontSize = 11.5.sp,
+                        color = ledgerColors.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     AnimatedAmountText(
                         amount = expense,
                         currency = "RM",
                         prefix = "-",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Slate900
+                        color = colorScheme.onSurface
                     )
                 }
                 if (savings > 0) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.savings_deposited), fontSize = 12.sp, color = Slate500)
+                    Column(
+                        modifier = Modifier
+                            .weight(1.1f)
+                            .padding(end = 4.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.savings_deposited),
+                            fontSize = 11.5.sp,
+                            color = ledgerColors.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         AnimatedAmountText(
                             amount = savings,
                             currency = "RM",
                             prefix = "-",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFFD97706)
+                            color = savingsBarColor
                         )
                     }
                 }
@@ -1371,13 +1401,13 @@ fun UnifiedOverviewHeroCard(
                                 Modifier
                                     .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(HeroExpenseColor)
+                                    .background(expenseBarColor)
                             )
                             Text(
                                 stringResource(R.string.used_amount_fmt, String.format(Locale.getDefault(), "%,.2f", expense)),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Slate800,
+                                color = colorScheme.onSurface,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -1391,13 +1421,13 @@ fun UnifiedOverviewHeroCard(
                                     Modifier
                                         .size(8.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFFD97706))
+                                        .background(savingsBarColor)
                                 )
                                 Text(
                                     stringResource(R.string.savings_amount_fmt, String.format(Locale.getDefault(), "%,.2f", savings)),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFFD97706),
+                                    color = savingsBarColor,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -1411,14 +1441,14 @@ fun UnifiedOverviewHeroCard(
                                 Modifier
                                     .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(if (isPositive) HeroAvailableColor else HeroDangerColor)
+                                    .background(if (isPositive) availableBarColor else dangerBarColor)
                             )
                             Text(
                                 if (isPositive) stringResource(R.string.net_surplus_fmt, String.format(Locale.getDefault(), "%,.2f", net))
                                 else stringResource(R.string.net_deficit_fmt, String.format(Locale.getDefault(), "%,.2f", Math.abs(net))),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isPositive) HeroAvailableColor else ExpenseRed,
+                                color = if (isPositive) availableBarColor else dangerBarColor,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -1431,7 +1461,7 @@ fun UnifiedOverviewHeroCard(
                             .fillMaxWidth()
                             .height(14.dp)
                             .clip(RoundedCornerShape(7.dp))
-                            .background(Slate100)
+                            .background(colorScheme.surfaceVariant)
                     ) {
                         Row(modifier = Modifier.fillMaxSize()) {
                             if (income > 0) {
@@ -1443,7 +1473,7 @@ fun UnifiedOverviewHeroCard(
                                         modifier = Modifier
                                             .weight(expFraction)
                                             .fillMaxHeight()
-                                            .background(HeroExpenseColor)
+                                            .background(expenseBarColor)
                                     )
                                 }
                                 if (savFraction > 0f) {
@@ -1451,7 +1481,7 @@ fun UnifiedOverviewHeroCard(
                                         modifier = Modifier
                                             .weight(savFraction)
                                             .fillMaxHeight()
-                                            .background(Color(0xFFD97706))
+                                            .background(savingsBarColor)
                                     )
                                 }
                                 if (availFraction > 0f) {
@@ -1459,14 +1489,14 @@ fun UnifiedOverviewHeroCard(
                                         modifier = Modifier
                                             .weight(availFraction)
                                             .fillMaxHeight()
-                                            .background(HeroAvailableColor)
+                                            .background(availableBarColor)
                                     )
                                 }
                             } else if (expense > 0 || savings > 0) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .background(HeroDangerColor)
+                                        .background(dangerBarColor)
                                 )
                             }
                         }
@@ -1491,7 +1521,7 @@ fun UnifiedOverviewHeroCard(
                                 )
                             },
                             fontSize = 11.sp,
-                            color = Slate500,
+                            color = ledgerColors.textMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
@@ -1509,7 +1539,7 @@ fun UnifiedOverviewHeroCard(
                         Text(
                             text = "$rateLabel $ratePct",
                             fontSize = 11.sp,
-                            color = if (isPositive) HeroAvailableColor else ExpenseRed,
+                            color = if (isPositive) availableBarColor else dangerBarColor,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false
@@ -1527,10 +1557,12 @@ fun SpendingHeroCard(
     expenseAmount: Double,
     transferAmount: Double
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
     Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+        border = BorderStroke(1.dp, colorScheme.outline),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1546,14 +1578,14 @@ fun SpendingHeroCard(
             ) {
                 Text(
                     text = stringResource(R.string.spending_title),
-                    color = Slate400,
+                    color = ledgerColors.textMuted,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.5.sp
                 )
                 Text(
                     text = stringResource(R.string.spending_subtitle_clean),
-                    color = Slate500,
+                    color = ledgerColors.textMuted,
                     fontSize = 11.sp
                 )
             }
@@ -1561,8 +1593,8 @@ fun SpendingHeroCard(
             Spacer(modifier = Modifier.height(4.dp))
 
             Text(
-                text = "MYR ${String.format(Locale.US, "%,.2f", totalSpending)}",
-                color = Color.White,
+                text = "RM ${String.format(Locale.US, "%,.2f", totalSpending)}",
+                color = colorScheme.onSurface,
                 fontSize = 28.sp,
                 fontWeight = FontWeight.ExtraBold
             )
@@ -1580,12 +1612,12 @@ fun SpendingHeroCard(
                         modifier = Modifier
                             .size(7.dp)
                             .clip(CircleShape)
-                            .background(Emerald400)
+                            .background(ledgerColors.income)
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
-                        text = "${stringResource(R.string.expense_label)}: MYR ${String.format(Locale.US, "%,.2f", expenseAmount)}",
-                        color = Slate200,
+                        text = "${stringResource(R.string.expense_label)}: RM ${String.format(Locale.US, "%,.2f", expenseAmount)}",
+                        color = colorScheme.onSurfaceVariant,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -1596,12 +1628,12 @@ fun SpendingHeroCard(
                         modifier = Modifier
                             .size(7.dp)
                             .clip(CircleShape)
-                            .background(Sky400)
+                            .background(ledgerColors.info)
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
-                        text = "${stringResource(R.string.transfer_label)}: MYR ${String.format(Locale.US, "%,.2f", transferAmount)}",
-                        color = Slate200,
+                        text = "${stringResource(R.string.transfer_label)}: RM ${String.format(Locale.US, "%,.2f", transferAmount)}",
+                        color = colorScheme.onSurfaceVariant,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -1617,10 +1649,11 @@ fun UncategorizedInboxBanner(
     amount: Double,
     onClick: () -> Unit
 ) {
+    val ledgerColors = LocalLedgerColors.current
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = Color(0xFFFEF3C7),
-        border = BorderStroke(1.dp, Color(0xFFFDE68A)),
+        color = ledgerColors.warningBg,
+        border = BorderStroke(1.dp, ledgerColors.warningBorder),
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
@@ -1635,7 +1668,7 @@ fun UncategorizedInboxBanner(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFFBBF24)),
+                        .background(WarningAmber),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -1649,13 +1682,13 @@ fun UncategorizedInboxBanner(
                 Column {
                     Text(
                         text = stringResource(R.string.uncategorized_banner_count, count),
-                        color = Color(0xFF92400E),
+                        color = ledgerColors.warning,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = stringResource(R.string.uncategorized_total_fmt, "MYR ${String.format(Locale.US, "%,.2f", amount)}"),
-                        color = Color(0xFFB45309),
+                        text = stringResource(R.string.uncategorized_total_fmt, "RM ${String.format(Locale.US, "%,.2f", amount)}"),
+                        color = ledgerColors.warning.copy(alpha = 0.85f),
                         fontSize = 11.sp
                     )
                 }
@@ -1663,7 +1696,7 @@ fun UncategorizedInboxBanner(
 
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = Color(0xFFB45309)
+                color = WarningAmber
             ) {
                 Text(
                     text = stringResource(R.string.uncategorized_action_go),
@@ -1684,6 +1717,10 @@ fun SpendingTrendSection(
     selectedDate: String? = null,
     onDateSelected: (String?) -> Unit = {}
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
+    val sparklineColor = colorScheme.primary
+    val sparklineRingColor = colorScheme.surface
     var selectedIndex by remember(selectedDate, sparkline) {
         mutableStateOf(
             selectedDate?.let { d ->
@@ -1695,7 +1732,8 @@ fun SpendingTrendSection(
 
     Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+        border = BorderStroke(1.dp, colorScheme.outline),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1714,18 +1752,18 @@ fun SpendingTrendSection(
                         text = stringResource(R.string.trend_title),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate900
+                        color = colorScheme.onSurface
                     )
                     if (activePoint != null) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = PrimaryTealSubtle
+                            color = colorScheme.primaryContainer
                         ) {
                             Text(
                                 text = activePoint.date,
                                 fontSize = 11.sp,
-                                color = PrimaryTeal,
+                                color = colorScheme.primary,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
@@ -1734,13 +1772,13 @@ fun SpendingTrendSection(
                 }
                 Text(
                     text = if (activePoint != null) {
-                        "MYR ${String.format(Locale.US, "%,.2f", activePoint.amount)}"
+                        "RM ${String.format(Locale.US, "%,.2f", activePoint.amount)}"
                     } else {
-                        stringResource(R.string.trend_total_fmt, "MYR ${String.format(Locale.US, "%,.2f", total)}")
+                        stringResource(R.string.trend_total_fmt, "RM ${String.format(Locale.US, "%,.2f", total)}")
                     },
                     fontSize = if (activePoint != null) 14.sp else 12.sp,
                     fontWeight = if (activePoint != null) FontWeight.ExtraBold else FontWeight.SemiBold,
-                    color = if (activePoint != null) PrimaryTeal else Slate600
+                    color = if (activePoint != null) colorScheme.primary else colorScheme.onSurfaceVariant
                 )
             }
 
@@ -1832,14 +1870,14 @@ fun SpendingTrendSection(
                 drawPath(
                     path = fillPath,
                     brush = Brush.verticalGradient(
-                        colors = listOf(PrimaryTeal.copy(alpha = 0.25f), Color.Transparent)
+                        colors = listOf(sparklineColor.copy(alpha = 0.25f), Color.Transparent)
                     )
                 )
 
                 // Line stroke
                 drawPath(
                     path = path,
-                    color = PrimaryTeal,
+                    color = sparklineColor,
                     style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
 
@@ -1851,7 +1889,7 @@ fun SpendingTrendSection(
                         // 1. Vertical Gradient Glow Beam (微光光柱)
                         drawRect(
                             brush = Brush.horizontalGradient(
-                                colors = listOf(Color.Transparent, PrimaryTeal.copy(alpha = 0.16f), Color.Transparent),
+                                colors = listOf(Color.Transparent, sparklineColor.copy(alpha = 0.16f), Color.Transparent),
                                 startX = pt.x - 14.dp.toPx(),
                                 endX = pt.x + 14.dp.toPx()
                             ),
@@ -1862,7 +1900,7 @@ fun SpendingTrendSection(
                         // 2. Vertical needle guideline
                         drawLine(
                             brush = Brush.verticalGradient(
-                                colors = listOf(PrimaryTeal.copy(alpha = 0.85f), PrimaryTeal.copy(alpha = 0.25f)),
+                                colors = listOf(sparklineColor.copy(alpha = 0.85f), sparklineColor.copy(alpha = 0.25f)),
                                 startY = 0f,
                                 endY = h
                             ),
@@ -1876,8 +1914,8 @@ fun SpendingTrendSection(
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    PrimaryTeal.copy(alpha = 0.45f),
-                                    PrimaryTeal.copy(alpha = 0.12f),
+                                    sparklineColor.copy(alpha = 0.45f),
+                                    sparklineColor.copy(alpha = 0.12f),
                                     Color.Transparent
                                 ),
                                 center = pt,
@@ -1887,23 +1925,23 @@ fun SpendingTrendSection(
                             center = pt
                         )
 
-                        // Outer white ring
+                        // Outer surface ring
                         drawCircle(
-                            color = Color.White,
+                            color = sparklineRingColor,
                             radius = 6.5.dp.toPx(),
                             center = pt
                         )
 
-                        // Solid PrimaryTeal core
+                        // Solid accent core
                         drawCircle(
-                            color = PrimaryTeal,
+                            color = sparklineColor,
                             radius = 4.5.dp.toPx(),
                             center = pt
                         )
 
-                        // Inner white pinpoint
+                        // Inner surface pinpoint
                         drawCircle(
-                            color = Color.White,
+                            color = sparklineRingColor,
                             radius = 1.8.dp.toPx(),
                             center = pt
                         )
@@ -1922,12 +1960,12 @@ fun SpendingTrendSection(
                         text = stringResource(R.string.sparkline_filtered_date_fmt, activePoint.date),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
-                        color = PrimaryTeal
+                        color = colorScheme.primary
                     )
                     Text(
                         text = stringResource(R.string.sparkline_click_to_clear),
                         fontSize = 11.sp,
-                        color = Slate400,
+                        color = ledgerColors.textMuted,
                         modifier = Modifier
                             .clip(RoundedCornerShape(4.dp))
                             .clickable {
@@ -1948,11 +1986,14 @@ fun TransactionCardItem(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
     val localizedCategory = CategoryUiHelper.getLocalizedCategoryName(context, tx.category)
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
+        color = colorScheme.surface,
+        border = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.6f)),
         shadowElevation = 1.dp,
         modifier = Modifier
             .fillMaxWidth()
@@ -1983,7 +2024,7 @@ fun TransactionCardItem(
                         text = tx.note.ifBlank { localizedCategory },
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate900,
+                        color = colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -2006,11 +2047,11 @@ fun TransactionCardItem(
                         // 2. 分类微胶囊
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = Slate100
+                            color = colorScheme.surfaceVariant
                         ) {
                             Text(
                                 text = localizedCategory,
-                                color = Slate600,
+                                color = colorScheme.onSurfaceVariant,
                                 fontSize = 11.sp,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
@@ -2027,7 +2068,7 @@ fun TransactionCardItem(
             ) {
                 Text(
                     text = "${if (tx.type == "income") "+" else "-"}MYR ${String.format(Locale.US, "%,.2f", tx.amount)}",
-                    color = if (tx.type == "income") Emerald600 else Slate900,
+                    color = if (tx.type == "income") ledgerColors.income else colorScheme.onSurface,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
@@ -2035,7 +2076,7 @@ fun TransactionCardItem(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = tx.date,
-                    color = Slate400,
+                    color = ledgerColors.textMuted,
                     fontSize = 11.sp,
                     maxLines = 1
                 )
@@ -2051,9 +2092,10 @@ fun NativeBottomBar(
     onScan: () -> Unit,
     onRecords: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        color = Color.White,
+        color = colorScheme.surface,
         shadowElevation = 16.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -2068,7 +2110,7 @@ fun NativeBottomBar(
             BottomNavItem(
                 icon = Icons.Default.Dashboard,
                 label = stringResource(R.string.nav_overview),
-                tint = PrimaryTeal,
+                tint = colorScheme.primary,
                 selected = true,
                 onClick = onHome,
                 modifier = Modifier.weight(1f)
@@ -2077,7 +2119,7 @@ fun NativeBottomBar(
             BottomNavItem(
                 icon = Icons.Default.AddCircle,
                 label = stringResource(R.string.nav_add),
-                tint = Slate700,
+                tint = colorScheme.onSurfaceVariant,
                 selected = false,
                 onClick = onAdd,
                 modifier = Modifier.weight(1f)
@@ -2086,7 +2128,7 @@ fun NativeBottomBar(
             BottomNavItem(
                 icon = Icons.Default.CameraAlt,
                 label = stringResource(R.string.nav_scan_receipt),
-                tint = Slate700,
+                tint = colorScheme.onSurfaceVariant,
                 selected = false,
                 onClick = onScan,
                 modifier = Modifier.weight(1f)
@@ -2095,7 +2137,7 @@ fun NativeBottomBar(
             BottomNavItem(
                 icon = Icons.Default.ReceiptLong,
                 label = stringResource(R.string.nav_records),
-                tint = Slate700,
+                tint = colorScheme.onSurfaceVariant,
                 selected = false,
                 onClick = onRecords,
                 modifier = Modifier.weight(1f)
@@ -2171,9 +2213,12 @@ fun QuickCategoryBottomSheet(
         list.distinct()
     }
 
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color.White
+        containerColor = colorScheme.surface
     ) {
         Column(
             modifier = Modifier
@@ -2184,13 +2229,13 @@ fun QuickCategoryBottomSheet(
                 text = stringResource(R.string.category_dialog_title),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = Slate900
+                color = colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "${transaction.note.ifBlank { stringResource(R.string.unknown_merchant) }} · MYR ${String.format("%.2f", transaction.amount)}",
+                text = "${transaction.note.ifBlank { stringResource(R.string.unknown_merchant) }} · RM ${String.format("%.2f", transaction.amount)}",
                 fontSize = 13.sp,
-                color = Slate600
+                color = colorScheme.onSurfaceVariant
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -2206,17 +2251,17 @@ fun QuickCategoryBottomSheet(
                             val isSelected = catName == selectedCat
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (isSelected) PrimaryTealSubtle else Slate50,
+                                color = if (isSelected) colorScheme.primaryContainer else colorScheme.surfaceContainerLow,
                                 border = BorderStroke(
                                     width = if (isSelected) 1.5.dp else 1.dp,
-                                    color = if (isSelected) PrimaryTeal else Slate200.copy(alpha = 0.7f)
+                                    color = if (isSelected) colorScheme.primary else colorScheme.outline
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
                                     .clickable { selectedCat = catName }
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     CategoryIconBadge(
@@ -2230,7 +2275,7 @@ fun QuickCategoryBottomSheet(
                                         text = CategoryUiHelper.getLocalizedCategoryName(context, catName),
                                         fontSize = 11.5.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) PrimaryTeal else Slate700,
+                                        color = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -2250,7 +2295,7 @@ fun QuickCategoryBottomSheet(
 
             Button(
                 onClick = { onConfirmCategory(selectedCat) },
-                colors = ButtonDefaults.buttonColors(containerColor = Emerald500),
+                colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2276,9 +2321,11 @@ fun UncategorizedReviewBottomSheet(
     onResolvePending: (Long, String) -> Unit // pendingId, action ("confirm" | "ignore" | "transfer")
 ) {
     val context = LocalContext.current
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = colorScheme.surface,
         dragHandle = { BottomSheetDefaults.DragHandle() }
     ) {
         Column(
@@ -2296,12 +2343,12 @@ fun UncategorizedReviewBottomSheet(
                         text = stringResource(R.string.uncategorized_sheet_title, items.size),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate900
+                        color = colorScheme.onSurface
                     )
                     Text(
                         text = stringResource(R.string.uncategorized_sheet_desc),
                         fontSize = 12.sp,
-                        color = Slate500
+                        color = ledgerColors.textMuted
                     )
                 }
             }
@@ -2319,12 +2366,12 @@ fun UncategorizedReviewBottomSheet(
                     Icon(
                         imageVector = Icons.Rounded.CheckCircleOutline,
                         contentDescription = null,
-                        tint = PrimaryTeal,
+                        tint = colorScheme.primary,
                         modifier = Modifier.size(34.dp)
                     )
                     Text(
                         text = stringResource(R.string.uncategorized_inbox_zero).replace(Regex("^[\\p{So}\\p{Sk}\\uFE0F\\s]+"), ""),
-                        color = Slate500,
+                        color = ledgerColors.textMuted,
                         fontSize = 14.sp
                     )
                 }
@@ -2338,8 +2385,8 @@ fun UncategorizedReviewBottomSheet(
                     items(items, key = { "${it.sourceType}_${it.id}" }) { item ->
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Slate50,
-                            border = BorderStroke(1.dp, Slate200),
+                            color = colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, colorScheme.outline),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
@@ -2352,42 +2399,42 @@ fun UncategorizedReviewBottomSheet(
                                         if (item.reviewReason == "suspected_duplicate" || item.suspectedDuplicateId != null) {
                                             Surface(
                                                 shape = RoundedCornerShape(6.dp),
-                                                color = Amber50,
-                                                border = BorderStroke(1.dp, Amber200),
+                                                color = ledgerColors.warningBg,
+                                                border = BorderStroke(1.dp, ledgerColors.warningBorder),
                                                 modifier = Modifier.padding(bottom = 4.dp)
                                             ) {
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                 ) {
-                                                    Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = Amber700, modifier = Modifier.size(12.dp))
+                                                    Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = ledgerColors.warning, modifier = Modifier.size(12.dp))
                                                     Spacer(modifier = Modifier.width(3.dp))
                                                     Text(
                                                         text = stringResource(R.string.pending_reason_duplicate).replace(Regex("^[\\p{So}\\p{Sk}\\uFE0F\\s]+"), ""),
                                                         fontSize = 11.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = Amber700
+                                                        color = ledgerColors.warning
                                                     )
                                                 }
                                             }
                                         } else if (item.reviewReason == "unmatched_account") {
                                             Surface(
                                                 shape = RoundedCornerShape(6.dp),
-                                                color = Color(0xFFF3E8FF),
-                                                border = BorderStroke(1.dp, Color(0xFFD8B4FE)),
+                                                color = ledgerColors.infoBg,
+                                                border = BorderStroke(1.dp, ledgerColors.infoBorder),
                                                 modifier = Modifier.padding(bottom = 4.dp)
                                             ) {
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                 ) {
-                                                    Icon(Icons.Rounded.AccountBalance, contentDescription = null, tint = Color(0xFF7E22CE), modifier = Modifier.size(12.dp))
+                                                    Icon(Icons.Rounded.AccountBalance, contentDescription = null, tint = ledgerColors.info, modifier = Modifier.size(12.dp))
                                                     Spacer(modifier = Modifier.width(3.dp))
                                                     Text(
                                                         text = stringResource(R.string.pending_reason_account).replace(Regex("^[\\p{So}\\p{Sk}\\uFE0F\\s]+"), ""),
                                                         fontSize = 11.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = Color(0xFF7E22CE)
+                                                        color = ledgerColors.info
                                                     )
                                                 }
                                             }
@@ -2397,7 +2444,7 @@ fun UncategorizedReviewBottomSheet(
                                             text = item.note.ifBlank { if (item.isPendingOnHold) stringResource(R.string.pending_hold_title) else stringResource(R.string.unnamed_expense) },
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Slate800,
+                                            color = colorScheme.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -2405,15 +2452,15 @@ fun UncategorizedReviewBottomSheet(
                                         Text(
                                             text = "${item.date} · ${if (item.isPendingOnHold) stringResource(R.string.pending_transfer_status) else CategoryUiHelper.getLocalizedCategoryName(context, item.category)}",
                                             fontSize = 12.sp,
-                                            color = if (item.isPendingOnHold) Amber600 else Slate500
+                                            color = if (item.isPendingOnHold) ledgerColors.warning else ledgerColors.textMuted
                                         )
                                     }
                                     Text(
-                                        text = "MYR ${String.format(Locale.US, "%,.2f", item.amount)}",
+                                        text = "RM ${String.format(Locale.US, "%,.2f", item.amount)}",
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Bold,
                                         fontFamily = FontFamily.Monospace,
-                                        color = if (item.isPendingOnHold) Amber600 else Rose500
+                                        color = if (item.isPendingOnHold) ledgerColors.warning else ledgerColors.expense
                                     )
                                 }
 
@@ -2421,8 +2468,8 @@ fun UncategorizedReviewBottomSheet(
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = Slate100,
-                                        border = BorderStroke(1.dp, Slate200),
+                                        color = colorScheme.surfaceVariant,
+                                        border = BorderStroke(1.dp, colorScheme.outline),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column(modifier = Modifier.padding(8.dp)) {
@@ -2431,7 +2478,7 @@ fun UncategorizedReviewBottomSheet(
                                             Text(
                                                 text = stringResource(R.string.pending_ref_tx, item.suspectedDuplicateId ?: 0L, dupNoteStr, dupAmtStr),
                                                 fontSize = 11.sp,
-                                                color = Slate600
+                                                color = colorScheme.onSurfaceVariant
                                             )
                                         }
                                     }
@@ -2449,7 +2496,7 @@ fun UncategorizedReviewBottomSheet(
                                                 onClick = { onResolvePending(item.id, "merge") },
                                                 modifier = Modifier.weight(1f).height(42.dp),
                                                 shape = RoundedCornerShape(10.dp),
-                                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                                                colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid),
                                                 contentPadding = PaddingValues(horizontal = 6.dp)
                                             ) {
                                                 Icon(Icons.Rounded.Merge, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
@@ -2462,9 +2509,9 @@ fun UncategorizedReviewBottomSheet(
                                                 shape = RoundedCornerShape(10.dp),
                                                 contentPadding = PaddingValues(horizontal = 6.dp)
                                             ) {
-                                                Icon(Icons.Rounded.Check, contentDescription = null, tint = Slate700, modifier = Modifier.size(15.dp))
+                                                Icon(Icons.Rounded.Check, contentDescription = null, tint = colorScheme.onSurfaceVariant, modifier = Modifier.size(15.dp))
                                                 Spacer(modifier = Modifier.width(4.dp))
-                                                Text(stringResource(R.string.pending_btn_not_duplicate).replace(Regex("^[\\p{So}\\p{Sk}\\uFE0F\\s]+"), ""), fontSize = 12.sp, color = Slate700)
+                                                Text(stringResource(R.string.pending_btn_not_duplicate).replace(Regex("^[\\p{So}\\p{Sk}\\uFE0F\\s]+"), ""), fontSize = 12.sp, color = colorScheme.onSurfaceVariant)
                                             }
                                         }
                                     } else {
@@ -2472,12 +2519,12 @@ fun UncategorizedReviewBottomSheet(
                                             verticalAlignment = Alignment.Top,
                                             modifier = Modifier.padding(bottom = 8.dp)
                                         ) {
-                                            Icon(Icons.Rounded.Info, contentDescription = null, tint = Slate400, modifier = Modifier.size(14.dp).padding(top = 1.dp))
+                                            Icon(Icons.Rounded.Info, contentDescription = null, tint = ledgerColors.textMuted, modifier = Modifier.size(14.dp).padding(top = 1.dp))
                                             Spacer(modifier = Modifier.width(5.dp))
                                             Text(
                                                 text = stringResource(R.string.pending_hold_help).replace(Regex("^[\\p{So}\\p{Sk}\\uFE0F\\s]+"), ""),
                                                 fontSize = 11.sp,
-                                                color = Slate500,
+                                                color = ledgerColors.textMuted,
                                                 lineHeight = 15.sp
                                             )
                                         }
@@ -2488,7 +2535,7 @@ fun UncategorizedReviewBottomSheet(
                                             Button(
                                                 onClick = { onResolvePending(item.id, "confirm") },
                                                 modifier = Modifier.weight(1f).height(48.dp),
-                                                colors = ButtonDefaults.buttonColors(containerColor = Emerald600),
+                                                colors = ButtonDefaults.buttonColors(containerColor = IncomeGreen),
                                                 contentPadding = PaddingValues(horizontal = 4.dp)
                                             ) {
                                                 Text(stringResource(R.string.btn_record_expense), fontSize = 12.sp, color = Color.White)
@@ -2498,14 +2545,14 @@ fun UncategorizedReviewBottomSheet(
                                                 modifier = Modifier.weight(1f).height(48.dp),
                                                 contentPadding = PaddingValues(horizontal = 4.dp)
                                             ) {
-                                                Text(stringResource(R.string.btn_self_transfer), fontSize = 12.sp, color = Slate700)
+                                                Text(stringResource(R.string.btn_self_transfer), fontSize = 12.sp, color = colorScheme.onSurfaceVariant)
                                             }
                                             OutlinedButton(
                                                 onClick = { onResolvePending(item.id, "transfer") },
                                                 modifier = Modifier.weight(1f).height(48.dp),
                                                 contentPadding = PaddingValues(horizontal = 4.dp)
                                             ) {
-                                                Text(stringResource(R.string.btn_internal_allocate), fontSize = 12.sp, color = Slate700)
+                                                Text(stringResource(R.string.btn_internal_allocate), fontSize = 12.sp, color = colorScheme.onSurfaceVariant)
                                             }
                                         }
                                     }
@@ -2526,7 +2573,7 @@ fun UncategorizedReviewBottomSheet(
                                         },
                                         modifier = Modifier.fillMaxWidth().height(42.dp),
                                         shape = RoundedCornerShape(10.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                                        colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid),
                                         contentPadding = PaddingValues(0.dp)
                                     ) {
                                         Icon(Icons.Rounded.Category, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))

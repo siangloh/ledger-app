@@ -35,6 +35,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -53,7 +54,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -74,26 +74,12 @@ import com.siangloh.ledger.platform.showPlatformToast
 import com.siangloh.ledger.ui.components.SharedCategoryBadge
 import com.siangloh.ledger.ui.components.SharedSegmentedTabs
 import com.siangloh.ledger.ui.i18n.SharedStrings
-import com.siangloh.ledger.ui.theme.ExpenseRed
-import com.siangloh.ledger.ui.theme.PrimaryTeal
-import com.siangloh.ledger.ui.theme.Rose50
-import com.siangloh.ledger.ui.theme.Slate100
-import com.siangloh.ledger.ui.theme.Slate200
-import com.siangloh.ledger.ui.theme.Slate400
-import com.siangloh.ledger.ui.theme.Slate50
-import com.siangloh.ledger.ui.theme.Slate500
-import com.siangloh.ledger.ui.theme.Slate600
-import com.siangloh.ledger.ui.theme.Slate700
-import com.siangloh.ledger.ui.theme.Slate900
-import com.siangloh.ledger.ui.theme.Teal50
+import com.siangloh.ledger.ui.theme.LocalLedgerExtraColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-private val LimitAmber = Color(0xFFF59E0B)
-private val LimitAmberBg = Color(0xFFFEF3C7)
 
 private data class CategoryBudgetCopy(
     val pageTitle: String,
@@ -231,15 +217,27 @@ fun SharedCategoryBudgetPage(
         }
     }
 
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
+    val inputFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = colorScheme.primary,
+        unfocusedBorderColor = colorScheme.outline,
+        focusedLabelColor = colorScheme.primary,
+        unfocusedLabelColor = colorScheme.onSurfaceVariant,
+        focusedTextColor = colorScheme.onSurface,
+        unfocusedTextColor = colorScheme.onSurface,
+        cursorColor = colorScheme.primary
+    )
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Slate50)
+            .background(colorScheme.background)
             .testTag("category_budget_page")
     ) {
         // Full-page top bar (matching Android BudgetManagementPage)
         Surface(
-            color = Color.White,
+            color = colorScheme.surface,
             shadowElevation = 0.dp
         ) {
             Column {
@@ -256,7 +254,7 @@ fun SharedCategoryBudgetPage(
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = "Back",
-                            tint = Slate900
+                            tint = colorScheme.onSurface
                         )
                     }
                     Spacer(Modifier.width(4.dp))
@@ -264,12 +262,12 @@ fun SharedCategoryBudgetPage(
                         text = copy.pageTitle,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate900,
+                        color = colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                HorizontalDivider(color = Slate200)
+                HorizontalDivider(color = colorScheme.outline)
             }
         }
 
@@ -288,15 +286,15 @@ fun SharedCategoryBudgetPage(
                     null
                 }
                 val barColor = when (overallProgress?.level) {
-                    BudgetLevel.EXCEEDED -> ExpenseRed
-                    BudgetLevel.WARNING -> LimitAmber
-                    else -> PrimaryTeal
+                    BudgetLevel.EXCEEDED -> extraColors.expense
+                    BudgetLevel.WARNING -> extraColors.warning
+                    else -> colorScheme.primary
                 }
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    border = BorderStroke(1.dp, Slate200),
+                    colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+                    border = BorderStroke(1.dp, colorScheme.outline),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
@@ -319,13 +317,13 @@ fun SharedCategoryBudgetPage(
                                     modifier = Modifier
                                         .size(36.dp)
                                         .clip(CircleShape)
-                                        .background(Teal50),
+                                        .background(colorScheme.primaryContainer),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Savings,
                                         contentDescription = null,
-                                        tint = PrimaryTeal,
+                                        tint = colorScheme.primary,
                                         modifier = Modifier.size(19.dp)
                                     )
                                 }
@@ -334,19 +332,19 @@ fun SharedCategoryBudgetPage(
                                         text = copy.overallTitle,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Slate900
+                                        color = colorScheme.onSurface
                                     )
                                     Text(
                                         text = copy.overallSubtitle,
                                         fontSize = 12.sp,
-                                        color = Slate500
+                                        color = extraColors.subtleText
                                     )
                                 }
                             }
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = Teal50,
-                                border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.3f)),
+                                color = colorScheme.primaryContainer,
+                                border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.3f)),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(999.dp))
                                     .clickable {
@@ -362,7 +360,7 @@ fun SharedCategoryBudgetPage(
                                     text = if (overallBudget > 0.0) copy.editLimit else copy.setLimit,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = PrimaryTeal,
+                                    color = colorScheme.primary,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
                             }
@@ -377,7 +375,7 @@ fun SharedCategoryBudgetPage(
                                     text = SharedStrings.format1(copy.spentThisMonthFmt, formatMoney(monthExpense)),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = Slate700
+                                    color = colorScheme.onSurfaceVariant
                                 )
                                 Text(
                                     text = SharedStrings.format1(copy.limitFmt, formatMoney(overallBudget)),
@@ -393,7 +391,7 @@ fun SharedCategoryBudgetPage(
                                     .height(8.dp)
                                     .clip(RoundedCornerShape(999.dp)),
                                 color = barColor,
-                                trackColor = Slate100,
+                                trackColor = extraColors.pillSurface,
                                 strokeCap = StrokeCap.Round
                             )
                         }
@@ -406,8 +404,8 @@ fun SharedCategoryBudgetPage(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    border = BorderStroke(1.dp, Slate200),
+                    colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+                    border = BorderStroke(1.dp, colorScheme.outline),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
@@ -427,7 +425,7 @@ fun SharedCategoryBudgetPage(
                             text = copy.addCategoryHeader,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Slate700
+                            color = colorScheme.onSurfaceVariant
                         )
 
                         Row(
@@ -438,13 +436,10 @@ fun SharedCategoryBudgetPage(
                             OutlinedTextField(
                                 value = newCategoryName,
                                 onValueChange = { newCategoryName = it },
-                                placeholder = { Text(copy.categoryNamePlaceholder, fontSize = 13.sp, color = Slate400) },
+                                placeholder = { Text(copy.categoryNamePlaceholder, fontSize = 13.sp, color = extraColors.subtleText) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(12.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = PrimaryTeal,
-                                    unfocusedBorderColor = Slate200
-                                ),
+                                colors = inputFieldColors,
                                 modifier = Modifier.weight(1f)
                             )
                             Button(
@@ -488,8 +483,8 @@ fun SharedCategoryBudgetPage(
                                 },
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = PrimaryTeal,
-                                    contentColor = Color.White
+                                    containerColor = extraColors.heroTealContainer,
+                                    contentColor = extraColors.onHeroTeal
                                 ),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp)
                             ) {
@@ -507,14 +502,11 @@ fun SharedCategoryBudgetPage(
                             OutlinedTextField(
                                 value = newCategoryLimit,
                                 onValueChange = { newCategoryLimit = it },
-                                placeholder = { Text(copy.optionalLimitPlaceholder, fontSize = 13.sp, color = Slate400) },
+                                placeholder = { Text(copy.optionalLimitPlaceholder, fontSize = 13.sp, color = extraColors.subtleText) },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 shape = RoundedCornerShape(12.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = PrimaryTeal,
-                                    unfocusedBorderColor = Slate200
-                                ),
+                                colors = inputFieldColors,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -532,26 +524,26 @@ fun SharedCategoryBudgetPage(
                     null
                 }
                 val barColor = when (progress?.level) {
-                    BudgetLevel.EXCEEDED -> ExpenseRed
-                    BudgetLevel.WARNING -> LimitAmber
-                    else -> PrimaryTeal
+                    BudgetLevel.EXCEEDED -> extraColors.expense
+                    BudgetLevel.WARNING -> extraColors.warning
+                    else -> colorScheme.primary
                 }
                 val pillBg = when (progress?.level) {
-                    BudgetLevel.EXCEEDED -> Rose50
-                    BudgetLevel.WARNING -> LimitAmberBg
-                    else -> if (limit > 0.0) Teal50 else Slate100
+                    BudgetLevel.EXCEEDED -> extraColors.expenseContainer
+                    BudgetLevel.WARNING -> extraColors.warningContainer
+                    else -> if (limit > 0.0) colorScheme.primaryContainer else extraColors.pillSurface
                 }
                 val pillFg = when (progress?.level) {
-                    BudgetLevel.EXCEEDED -> ExpenseRed
-                    BudgetLevel.WARNING -> Color(0xFFB45309)
-                    else -> if (limit > 0.0) PrimaryTeal else Slate600
+                    BudgetLevel.EXCEEDED -> extraColors.expense
+                    BudgetLevel.WARNING -> extraColors.warning
+                    else -> if (limit > 0.0) colorScheme.primary else colorScheme.onSurfaceVariant
                 }
 
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Slate200)
+                    color = colorScheme.surface,
+                    border = BorderStroke(1.dp, colorScheme.outline)
                 ) {
                     Column(
                         modifier = Modifier
@@ -574,7 +566,7 @@ fun SharedCategoryBudgetPage(
                                     text = SharedStrings.localizeCategory(cat.name, currentLang),
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Slate900,
+                                    color = colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -586,7 +578,7 @@ fun SharedCategoryBudgetPage(
                                             copy.noLimitSet
                                         },
                                         fontSize = 11.sp,
-                                        color = Slate500,
+                                        color = extraColors.subtleText,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -657,7 +649,7 @@ fun SharedCategoryBudgetPage(
                                 Icon(
                                     imageVector = Icons.Rounded.DeleteOutline,
                                     contentDescription = s.delete,
-                                    tint = Slate400,
+                                    tint = extraColors.subtleText,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -671,7 +663,7 @@ fun SharedCategoryBudgetPage(
                                     .height(6.dp)
                                     .clip(RoundedCornerShape(999.dp)),
                                 color = barColor,
-                                trackColor = Slate100,
+                                trackColor = extraColors.pillSurface,
                                 strokeCap = StrokeCap.Round
                             )
                         }
@@ -687,13 +679,15 @@ fun SharedCategoryBudgetPage(
     if (showOverallLimitDialog) {
         AlertDialog(
             onDismissRequest = { showOverallLimitDialog = false },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
+            titleContentColor = colorScheme.onSurface,
+            textContentColor = colorScheme.onSurfaceVariant,
             title = {
                 Text(
                     text = copy.overallDialogTitle,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
@@ -705,6 +699,7 @@ fun SharedCategoryBudgetPage(
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         shape = RoundedCornerShape(12.dp),
+                        colors = inputFieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (overallBudget > 0.0) {
@@ -717,7 +712,7 @@ fun SharedCategoryBudgetPage(
                                 showPlatformToast(s.budgetCleared)
                             }
                         ) {
-                            Text(s.clearBudget, color = ExpenseRed, fontWeight = FontWeight.SemiBold)
+                            Text(s.clearBudget, color = extraColors.expense, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -737,14 +732,17 @@ fun SharedCategoryBudgetPage(
                         showPlatformToast(s.budgetUpdated)
                     },
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal, contentColor = Color.White)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = extraColors.heroTealContainer,
+                        contentColor = extraColors.onHeroTeal
+                    )
                 ) {
                     Text(s.save, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showOverallLimitDialog = false }) {
-                    Text(s.cancel, color = Slate600)
+                    Text(s.cancel, color = colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -757,13 +755,15 @@ fun SharedCategoryBudgetPage(
         val localizedCat = SharedStrings.localizeCategory(targetCat, currentLang)
         AlertDialog(
             onDismissRequest = { editingLimitCategory = null },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
+            titleContentColor = colorScheme.onSurface,
+            textContentColor = colorScheme.onSurfaceVariant,
             title = {
                 Text(
                     text = SharedStrings.format1(copy.categoryDialogTitleFmt, localizedCat),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
@@ -775,6 +775,7 @@ fun SharedCategoryBudgetPage(
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         shape = RoundedCornerShape(12.dp),
+                        colors = inputFieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (currentLimit > 0.0) {
@@ -787,7 +788,7 @@ fun SharedCategoryBudgetPage(
                                 showPlatformToast(s.budgetCleared)
                             }
                         ) {
-                            Text(s.clearBudget, color = ExpenseRed, fontWeight = FontWeight.SemiBold)
+                            Text(s.clearBudget, color = extraColors.expense, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -807,14 +808,17 @@ fun SharedCategoryBudgetPage(
                         showPlatformToast(s.budgetUpdated)
                     },
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal, contentColor = Color.White)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = extraColors.heroTealContainer,
+                        contentColor = extraColors.onHeroTeal
+                    )
                 ) {
                     Text(s.save, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { editingLimitCategory = null }) {
-                    Text(s.cancel, color = Slate600)
+                    Text(s.cancel, color = colorScheme.onSurfaceVariant)
                 }
             }
         )

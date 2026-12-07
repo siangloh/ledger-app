@@ -449,15 +449,18 @@ fun RecordsScreen(
         }
     }
 
+    val ledgerColors = LocalLedgerColors.current
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState) { data ->
                 Snackbar(
                     snackbarData = data,
-                    containerColor = Slate900,
-                    contentColor = Color.White,
-                    actionColor = Emerald400,
+                    containerColor = MaterialTheme.colorScheme.inverseSurface,
+                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                    actionColor = if (ledgerColors.isDark) Teal700 else Emerald400,
                     shape = RoundedCornerShape(12.dp)
                 )
             }
@@ -470,7 +473,8 @@ fun RecordsScreen(
             ) {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = Slate900,
+                    color = if (ledgerColors.isDark) MaterialTheme.colorScheme.surfaceContainerHighest else Slate900,
+                    border = if (ledgerColors.isDark) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
                     shadowElevation = 10.dp,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -547,7 +551,7 @@ fun RecordsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.White)
+                    .background(MaterialTheme.colorScheme.surface)
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
@@ -561,7 +565,7 @@ fun RecordsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(PrimaryTealSubtle, RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp))
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -577,7 +581,7 @@ fun RecordsScreen(
                                 Icon(
                                     imageVector = Icons.Default.Close,
                                     contentDescription = stringResource(R.string.common_cancel),
-                                    tint = Slate800,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -590,7 +594,7 @@ fun RecordsScreen(
                                 ),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Slate900,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -608,7 +612,7 @@ fun RecordsScreen(
                                 ),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = PrimaryTeal
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
@@ -622,13 +626,13 @@ fun RecordsScreen(
                             text = stringResource(R.string.records_title),
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Slate900
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         IconButton(
                             onClick = onNavigateToAdd,
                             modifier = Modifier
                                 .size(36.dp)
-                                .background(PrimaryTeal, CircleShape)
+                                .background(ledgerColors.brandSolid, CircleShape)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Add,
@@ -658,12 +662,12 @@ fun RecordsScreen(
                         Icon(
                             imageVector = Icons.Default.ChevronLeft,
                             contentDescription = stringResource(R.string.prev_month),
-                            tint = Slate600
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = Slate100,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier.padding(horizontal = 4.dp)
                     ) {
                         AnimatedContent(
@@ -685,7 +689,7 @@ fun RecordsScreen(
                                 text = formatDisplayMonth(targetMonth, context),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Slate800,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                             )
                         }
@@ -700,7 +704,7 @@ fun RecordsScreen(
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
                             contentDescription = stringResource(R.string.next_month),
-                            tint = Slate600
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -723,29 +727,21 @@ fun RecordsScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text(stringResource(R.string.search_records_placeholder), fontSize = 13.sp, color = Slate400) },
+                        placeholder = { Text(stringResource(R.string.search_records_placeholder), fontSize = 13.sp, color = ledgerColors.textMuted) },
                         leadingIcon = {
-                            Icon(Icons.Default.Search, contentDescription = null, tint = Slate400, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Search, contentDescription = null, tint = ledgerColors.textMuted, modifier = Modifier.size(18.dp))
                         },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
                                 IconButton(onClick = { searchQuery = "" }, modifier = Modifier.size(20.dp)) {
-                                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_cancel), tint = Slate400, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_cancel), tint = ledgerColors.textMuted, modifier = Modifier.size(16.dp))
                                 }
                             }
                         },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
-                        textStyle = LocalTextStyle.current.copy(color = Slate900),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Slate900,
-                            unfocusedTextColor = Slate900,
-                            focusedBorderColor = PrimaryTeal,
-                            unfocusedBorderColor = Slate200,
-                            focusedContainerColor = Slate50,
-                            unfocusedContainerColor = Slate50,
-                            cursorColor = PrimaryTeal
-                        ),
+                        textStyle = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface),
+                        colors = ledgerInputColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
@@ -756,12 +752,12 @@ fun RecordsScreen(
                             onClick = { showAdvancedFilterSheet = true },
                             modifier = Modifier
                                 .size(48.dp)
-                                .background(if (activeFilterCount > 0) PrimaryTeal else Slate100, RoundedCornerShape(12.dp))
+                                .background(if (activeFilterCount > 0) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
                         ) {
                             Icon(
                                 imageVector = Icons.Default.FilterList,
                                 contentDescription = stringResource(R.string.filter_btn),
-                                tint = if (activeFilterCount > 0) Color.White else Slate700,
+                                tint = if (activeFilterCount > 0) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -800,7 +796,7 @@ fun RecordsScreen(
                     val isAllPreset = activeFilterId == null && activeFilterCount == 0 && selectedType == "all" && debouncedSearchQuery.isEmpty()
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = if (isAllPreset) PrimaryTeal else Slate100,
+                        color = if (isAllPreset) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
                             .height(30.dp)
                             .clickable {
@@ -822,7 +818,7 @@ fun RecordsScreen(
                                 text = stringResource(R.string.filter_all),
                                 fontSize = 12.sp,
                                 fontWeight = if (isAllPreset) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isAllPreset) Color.White else Slate700
+                                color = if (isAllPreset) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -831,7 +827,7 @@ fun RecordsScreen(
                         val isSelected = activeFilterId == sf.id
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = if (isSelected) PrimaryTeal else Slate100,
+                            color = if (isSelected) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier
                                 .height(30.dp)
                                 .clickable {
@@ -861,7 +857,7 @@ fun RecordsScreen(
                                     text = sf.name,
                                     fontSize = 12.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) Color.White else Slate700,
+                                    color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1
                                 )
                             }
@@ -871,8 +867,8 @@ fun RecordsScreen(
                     // 存为预设按钮
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = Slate100,
-                        border = BorderStroke(1.dp, Slate200),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier
                             .height(30.dp)
                             .clickable { showSavePresetDialog = true }
@@ -881,13 +877,13 @@ fun RecordsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(horizontal = 10.dp)
                         ) {
-                            Icon(Icons.Default.BookmarkAdd, contentDescription = null, tint = PrimaryTeal, modifier = Modifier.size(13.dp))
+                            Icon(Icons.Default.BookmarkAdd, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(13.dp))
                             Spacer(modifier = Modifier.width(3.dp))
                             Text(
                                 text = stringResource(R.string.filter_save_as_preset),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = PrimaryTeal
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
@@ -907,7 +903,7 @@ fun RecordsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(38.dp)
-                        .background(Slate100, RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp))
                         .padding(3.dp)
                 ) {
                     val tabWidth = maxWidth / types.size
@@ -921,7 +917,7 @@ fun RecordsScreen(
                     )
                     Surface(
                         shape = RoundedCornerShape(11.dp),
-                        color = PrimaryTeal,
+                        color = ledgerColors.brandSolid,
                         shadowElevation = 1.dp,
                         modifier = Modifier
                             .width(tabWidth)
@@ -933,7 +929,7 @@ fun RecordsScreen(
                         types.forEach { (typeKey, typeLabel) ->
                             val isSelected = selectedType == typeKey
                             val labelColor by animateColorAsState(
-                                targetValue = if (isSelected) Color.White else Slate600,
+                                targetValue = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                 animationSpec = tween(180),
                                 label = "recordsTypeTextColor"
                             )
@@ -984,7 +980,7 @@ fun RecordsScreen(
                             }
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = PrimaryTealSubtle,
+                                color = MaterialTheme.colorScheme.primaryContainer,
                                 modifier = Modifier.clickable {
                                     filterSource = null
                                     filterChannel = null
@@ -994,9 +990,9 @@ fun RecordsScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
-                                    Text(stringResource(R.string.records_source_prefix, srcLabel), fontSize = 11.sp, color = PrimaryTeal)
+                                    Text(stringResource(R.string.records_source_prefix, srcLabel), fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Icon(Icons.Default.Close, contentDescription = null, tint = PrimaryTeal, modifier = Modifier.size(12.dp))
+                                    Icon(Icons.Default.Close, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(12.dp))
                                 }
                             }
                         }
@@ -1013,32 +1009,32 @@ fun RecordsScreen(
                             }
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = PrimaryTealSubtle,
+                                color = MaterialTheme.colorScheme.primaryContainer,
                                 modifier = Modifier.clickable { filterChannel = null }
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
-                                    Text(stringResource(R.string.records_channel_prefix, chLabel), fontSize = 11.sp, color = PrimaryTeal)
+                                    Text(stringResource(R.string.records_channel_prefix, chLabel), fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Icon(Icons.Default.Close, contentDescription = null, tint = PrimaryTeal, modifier = Modifier.size(12.dp))
+                                    Icon(Icons.Default.Close, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(12.dp))
                                 }
                             }
                         }
                         filterCategory?.let { cat ->
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = PrimaryTealSubtle,
+                                color = MaterialTheme.colorScheme.primaryContainer,
                                 modifier = Modifier.clickable { filterCategory = null }
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
-                                    Text(stringResource(R.string.records_category_prefix, CategoryUiHelper.getLocalizedCategoryName(context, cat)), fontSize = 11.sp, color = PrimaryTeal)
+                                    Text(stringResource(R.string.records_category_prefix, CategoryUiHelper.getLocalizedCategoryName(context, cat)), fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Icon(Icons.Default.Close, contentDescription = null, tint = PrimaryTeal, modifier = Modifier.size(12.dp))
+                                    Icon(Icons.Default.Close, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(12.dp))
                                 }
                             }
                         }
@@ -1047,16 +1043,16 @@ fun RecordsScreen(
                             val accName = CategoryUiHelper.getLocalizedAccountName(context, rawAccName)
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = PrimaryTealSubtle,
+                                color = MaterialTheme.colorScheme.primaryContainer,
                                 modifier = Modifier.clickable { filterAccountId = null }
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
-                                    Text(stringResource(R.string.records_account_prefix, accName), fontSize = 11.sp, color = PrimaryTeal)
+                                    Text(stringResource(R.string.records_account_prefix, accName), fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Icon(Icons.Default.Close, contentDescription = null, tint = PrimaryTeal, modifier = Modifier.size(12.dp))
+                                    Icon(Icons.Default.Close, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(12.dp))
                                 }
                             }
                         }
@@ -1066,7 +1062,7 @@ fun RecordsScreen(
                                     (filterMaxAmount?.let { "≤$it" } ?: "")
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = PrimaryTealSubtle,
+                                color = MaterialTheme.colorScheme.primaryContainer,
                                 modifier = Modifier.clickable {
                                     filterMinAmount = null
                                     filterMaxAmount = null
@@ -1076,9 +1072,9 @@ fun RecordsScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
-                                    Text(stringResource(R.string.records_amount_prefix, amtRange), fontSize = 11.sp, color = PrimaryTeal)
+                                    Text(stringResource(R.string.records_amount_prefix, amtRange), fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Icon(Icons.Default.Close, contentDescription = null, tint = PrimaryTeal, modifier = Modifier.size(12.dp))
+                                    Icon(Icons.Default.Close, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(12.dp))
                                 }
                             }
                         }
@@ -1092,7 +1088,7 @@ fun RecordsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingVals)
-                .background(Slate50)
+                .background(MaterialTheme.colorScheme.background)
         ) {
             if (!hasLoadedOnce && isLoading && transactions.isEmpty() && pendingTransactions.isEmpty()) {
                 RecordsSkeletonList()
@@ -1106,14 +1102,14 @@ fun RecordsScreen(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = Slate100,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier.size(64.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = androidx.compose.material.icons.Icons.Rounded.Inbox,
                                 contentDescription = null,
-                                tint = Slate400,
+                                tint = ledgerColors.textMuted,
                                 modifier = Modifier.size(32.dp)
                             )
                         }
@@ -1123,19 +1119,22 @@ fun RecordsScreen(
                         text = stringResource(R.string.records_empty_title),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Slate700
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = stringResource(R.string.records_empty_desc),
                         fontSize = 12.sp,
-                        color = Slate400,
+                        color = ledgerColors.textMuted,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
                         onClick = onNavigateToAdd,
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ledgerColors.brandSolid,
+                            contentColor = Color.White
+                        ),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1158,8 +1157,8 @@ fun RecordsScreen(
 
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = if (hasFailures) Rose50 else Amber50,
-                                border = BorderStroke(1.dp, if (hasFailures) Rose200 else Amber200),
+                                color = if (hasFailures) ledgerColors.expenseBg else ledgerColors.warningBg,
+                                border = BorderStroke(1.dp, if (hasFailures) ledgerColors.expenseBorder else ledgerColors.warningBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
@@ -1175,7 +1174,7 @@ fun RecordsScreen(
                                             Icon(
                                                 imageVector = if (hasFailures) androidx.compose.material.icons.Icons.Rounded.WarningAmber else androidx.compose.material.icons.Icons.Rounded.CloudUpload,
                                                 contentDescription = null,
-                                                tint = if (hasFailures) Rose600 else Amber700,
+                                                tint = if (hasFailures) ledgerColors.expense else ledgerColors.warning,
                                                 modifier = Modifier.size(20.dp)
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))
@@ -1187,12 +1186,12 @@ fun RecordsScreen(
                                                     text = if (hasFailures) anomalyText else offlineText,
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = if (hasFailures) Rose600 else Amber700
+                                                    color = if (hasFailures) ledgerColors.expense else ledgerColors.warning
                                                 )
                                                 Text(
                                                     text = if (hasFailures) stringResource(R.string.records_sync_anomaly_hint) else stringResource(R.string.records_offline_queue_hint),
                                                     fontSize = 11.sp,
-                                                    color = Slate500
+                                                    color = ledgerColors.textMuted
                                                 )
                                             }
                                         }
@@ -1227,7 +1226,10 @@ fun RecordsScreen(
                                                 }
                                             },
                                             shape = RoundedCornerShape(10.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = if (hasFailures) Rose500 else Amber600),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = if (hasFailures) Rose500 else Amber600,
+                                                contentColor = Color.White
+                                            ),
                                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                             modifier = Modifier.height(48.dp),
                                             enabled = !isSyncingPending
@@ -1249,8 +1251,8 @@ fun RecordsScreen(
                                     pendingTransactions.forEach { pt ->
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
-                                            color = Color.White,
-                                            border = BorderStroke(1.dp, if (pt.sync_status == "failed") Rose200 else Slate200),
+                                            color = MaterialTheme.colorScheme.surface,
+                                            border = BorderStroke(1.dp, if (pt.sync_status == "failed") ledgerColors.expenseBorder else MaterialTheme.colorScheme.outline),
                                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                                         ) {
                                             Column(modifier = Modifier.padding(10.dp)) {
@@ -1262,14 +1264,14 @@ fun RecordsScreen(
                                                     Column(modifier = Modifier.weight(1f)) {
                                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                                             val statusBadgeBg = when (pt.sync_status) {
-                                                                "failed" -> Rose100
-                                                                "local_only" -> Slate100
-                                                                else -> Amber100
+                                                                "failed" -> ledgerColors.expenseBg
+                                                                "local_only" -> MaterialTheme.colorScheme.surfaceVariant
+                                                                else -> ledgerColors.warningBg
                                                             }
                                                             val statusBadgeFg = when (pt.sync_status) {
-                                                                "failed" -> Rose600
-                                                                "local_only" -> Slate600
-                                                                else -> Amber700
+                                                                "failed" -> ledgerColors.expense
+                                                                "local_only" -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                                else -> ledgerColors.warning
                                                             }
                                                             val statusBadgeText = when (pt.sync_status) {
                                                                 "failed" -> stringResource(R.string.sync_status_failed)
@@ -1293,7 +1295,7 @@ fun RecordsScreen(
                                                                 text = "${CategoryUiHelper.getLocalizedCategoryName(context, pt.category)} · ${pt.note.ifBlank { stringResource(R.string.common_offline) }}",
                                                                 fontSize = 13.sp,
                                                                 fontWeight = FontWeight.Medium,
-                                                                color = Slate800,
+                                                                color = MaterialTheme.colorScheme.onSurface,
                                                                 maxLines = 1,
                                                                 overflow = TextOverflow.Ellipsis
                                                             )
@@ -1302,14 +1304,14 @@ fun RecordsScreen(
                                                         Text(
                                                             text = "${pt.date} · ${stringResource(R.string.sync_status_local_only)}",
                                                             fontSize = 11.sp,
-                                                            color = Slate500
+                                                            color = ledgerColors.textMuted
                                                         )
                                                     }
                                                     Text(
                                                         text = "${if (pt.type == "expense") "-" else "+"}RM ${String.format(Locale.US, "%.2f", pt.amount)}",
                                                         fontSize = 14.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = if (pt.type == "expense") Slate900 else Emerald600
+                                                        color = if (pt.type == "expense") MaterialTheme.colorScheme.onSurface else ledgerColors.income
                                                     )
                                                 }
 
@@ -1323,7 +1325,7 @@ fun RecordsScreen(
                                                         Text(
                                                             text = stringResource(R.string.sync_failed_reason, pt.sync_error ?: stringResource(R.string.network_error_cached_simple)),
                                                             fontSize = 11.sp,
-                                                            color = Rose600,
+                                                            color = ledgerColors.expense,
                                                             modifier = Modifier.weight(1f),
                                                             maxLines = 2,
                                                             overflow = TextOverflow.Ellipsis
@@ -1353,10 +1355,11 @@ fun RecordsScreen(
                                                                     }
                                                                 }
                                                             },
+                                                            border = BorderStroke(1.dp, ledgerColors.expenseBorder),
                                                             modifier = Modifier.height(48.dp),
                                                             contentPadding = PaddingValues(horizontal = 8.dp)
                                                         ) {
-                                                            Text(stringResource(R.string.common_retry), fontSize = 11.sp, color = Rose600)
+                                                            Text(stringResource(R.string.common_retry), fontSize = 11.sp, color = ledgerColors.expense)
                                                         }
                                                     }
                                                 }
@@ -1464,18 +1467,20 @@ fun RecordsScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (isLoadingMore) {
-                                    CircularProgressIndicator(modifier = Modifier.size(24.dp), color = PrimaryTeal)
+                                    CircularProgressIndicator(modifier = Modifier.size(24.dp), color = MaterialTheme.colorScheme.primary)
                                 } else {
                                     OutlinedButton(
                                         onClick = {
                                             loadData(resetPage = false)
                                         },
                                         shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
                                         modifier = Modifier.fillMaxWidth().height(42.dp)
                                     ) {
                                         Icon(Icons.Default.ExpandMore, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text(stringResource(R.string.records_load_more_fmt, transactions.size, totalCount), fontSize = 13.sp, color = PrimaryTeal)
+                                        Text(stringResource(R.string.records_load_more_fmt, transactions.size, totalCount), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
                                     }
                                 }
                             }
@@ -1491,7 +1496,7 @@ fun RecordsScreen(
                                 Text(
                                     text = stringResource(R.string.records_total_fmt, totalCount),
                                     fontSize = 12.sp,
-                                    color = Slate400
+                                    color = ledgerColors.textMuted
                                 )
                             }
                         }
@@ -1526,11 +1531,11 @@ fun RecordsScreen(
     showDeleteConfirm?.let { tx ->
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = null },
-            containerColor = Color.White,
-            titleContentColor = Slate900,
-            textContentColor = Slate800,
-            title = { Text(stringResource(R.string.delete_tx_title), fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Slate900) },
-            text = { Text(stringResource(R.string.delete_tx_confirm_msg, String.format(Locale.US, "%.2f", tx.amount), CategoryUiHelper.getLocalizedNote(context, tx.note).ifBlank { "-" }), fontSize = 13.sp, color = Slate600) },
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            title = { Text(stringResource(R.string.delete_tx_title), fontWeight = FontWeight.Bold, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface) },
+            text = { Text(stringResource(R.string.delete_tx_confirm_msg, String.format(Locale.US, "%.2f", tx.amount), CategoryUiHelper.getLocalizedNote(context, tx.note).ifBlank { "-" }), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -1539,14 +1544,14 @@ fun RecordsScreen(
                         editingTx = null
                         performSingleDelete(toDelete)
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Rose500)
+                    colors = ButtonDefaults.buttonColors(containerColor = Rose500, contentColor = Color.White)
                 ) {
                     Text(stringResource(R.string.delete_tx_btn), color = Color.White)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = null }) {
-                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                    Text(stringResource(R.string.common_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -1564,15 +1569,15 @@ fun RecordsScreen(
         }
         AlertDialog(
             onDismissRequest = { if (!isBatchRunning) showBatchCategoryDialog = false },
-            containerColor = Color.White,
-            titleContentColor = Slate900,
-            textContentColor = Slate800,
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             title = {
                 Text(
                     stringResource(R.string.records_batch_category_title),
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp,
-                    color = Slate900
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             },
             text = {
@@ -1580,7 +1585,7 @@ fun RecordsScreen(
                     Text(
                         stringResource(R.string.records_batch_category_desc_fmt, categorizableTxs.size),
                         fontSize = 13.sp,
-                        color = Slate600
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(
@@ -1595,8 +1600,8 @@ fun RecordsScreen(
                             val catType = availableCategoryTypes[cat] ?: "expense"
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = Slate50,
-                                border = BorderStroke(1.dp, Slate200),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable(enabled = !isBatchRunning) {
@@ -1644,7 +1649,7 @@ fun RecordsScreen(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     CategoryIconBadge(category = cat, type = catType, size = 30.dp, iconSize = 15.dp)
-                                    Text(locCat, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Slate900)
+                                    Text(locCat, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
                                 }
                             }
                         }
@@ -1657,7 +1662,7 @@ fun RecordsScreen(
                     enabled = !isBatchRunning,
                     onClick = { showBatchCategoryDialog = false }
                 ) {
-                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                    Text(stringResource(R.string.common_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -1670,15 +1675,15 @@ fun RecordsScreen(
         }
         AlertDialog(
             onDismissRequest = { if (!isBatchRunning) showBatchAccountDialog = false },
-            containerColor = Color.White,
-            titleContentColor = Slate900,
-            textContentColor = Slate800,
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             title = {
                 Text(
                     stringResource(R.string.records_batch_account_title),
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp,
-                    color = Slate900
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             },
             text = {
@@ -1686,7 +1691,7 @@ fun RecordsScreen(
                     Text(
                         stringResource(R.string.records_batch_account_desc_fmt, selectedTxs.size),
                         fontSize = 13.sp,
-                        color = Slate600
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(
@@ -1700,8 +1705,8 @@ fun RecordsScreen(
                             val locAcc = CategoryUiHelper.getLocalizedAccountName(context, acc.name)
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = Slate50,
-                                border = BorderStroke(1.dp, Slate200),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable(enabled = !isBatchRunning) {
@@ -1749,11 +1754,11 @@ fun RecordsScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(locAcc, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Slate900)
+                                    Text(locAcc, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
                                     Text(
                                         "RM ${String.format(Locale.US, "%.2f", acc.balance)}",
                                         fontSize = 12.sp,
-                                        color = Slate500
+                                        color = ledgerColors.textMuted
                                     )
                                 }
                             }
@@ -1767,7 +1772,7 @@ fun RecordsScreen(
                     enabled = !isBatchRunning,
                     onClick = { showBatchAccountDialog = false }
                 ) {
-                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                    Text(stringResource(R.string.common_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -1781,22 +1786,22 @@ fun RecordsScreen(
         }
         AlertDialog(
             onDismissRequest = { if (!isBatchRunning) showBatchDeleteConfirm = false },
-            containerColor = Color.White,
-            titleContentColor = Slate900,
-            textContentColor = Slate800,
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             title = {
                 Text(
                     stringResource(R.string.records_batch_delete_title),
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp,
-                    color = Slate900
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             },
             text = {
                 Text(
                     stringResource(R.string.records_batch_delete_desc_fmt, targetIds.size),
                     fontSize = 13.sp,
-                    color = Slate600
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             },
             confirmButton = {
@@ -1855,7 +1860,7 @@ fun RecordsScreen(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Rose500)
+                    colors = ButtonDefaults.buttonColors(containerColor = Rose500, contentColor = Color.White)
                 ) {
                     Text(stringResource(R.string.records_batch_delete_confirm), color = Color.White)
                 }
@@ -1865,7 +1870,7 @@ fun RecordsScreen(
                     enabled = !isBatchRunning,
                     onClick = { showBatchDeleteConfirm = false }
                 ) {
-                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                    Text(stringResource(R.string.common_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -1903,15 +1908,15 @@ fun RecordsScreen(
 
         AlertDialog(
             onDismissRequest = { if (!isBatchRunning) showBatchDateDialog = false },
-            containerColor = Color.White,
-            titleContentColor = Slate900,
-            textContentColor = Slate800,
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             title = {
                 Text(
                     stringResource(R.string.records_batch_date_title),
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp,
-                    color = Slate900
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             },
             text = {
@@ -1919,7 +1924,7 @@ fun RecordsScreen(
                     Text(
                         stringResource(R.string.records_batch_date_desc_fmt, targetIds.size),
                         fontSize = 13.sp,
-                        color = Slate600
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1929,7 +1934,7 @@ fun RecordsScreen(
                         val isYesterday = dateInput.trim() == yesterdayStr
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isToday) PrimaryTeal else Slate100,
+                            color = if (isToday) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable { dateInput = todayStr }
@@ -1938,13 +1943,13 @@ fun RecordsScreen(
                                 text = stringResource(R.string.records_batch_date_today),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (isToday) Color.White else Slate700,
+                                color = if (isToday) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                             )
                         }
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isYesterday) PrimaryTeal else Slate100,
+                            color = if (isYesterday) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable { dateInput = yesterdayStr }
@@ -1953,14 +1958,14 @@ fun RecordsScreen(
                                 text = stringResource(R.string.records_batch_date_yesterday),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (isYesterday) Color.White else Slate700,
+                                color = if (isYesterday) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                             )
                         }
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = Teal50,
-                            border = BorderStroke(1.dp, Teal100),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            border = BorderStroke(1.dp, ledgerColors.savingsBorder),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable { openBatchDatePicker() }
@@ -1972,7 +1977,7 @@ fun RecordsScreen(
                                 Icon(
                                     imageVector = Icons.Default.CalendarMonth,
                                     contentDescription = null,
-                                    tint = PrimaryTeal,
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -1980,7 +1985,7 @@ fun RecordsScreen(
                                     text = stringResource(R.string.add_tx_pick_date),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = PrimaryTeal
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -1988,20 +1993,13 @@ fun RecordsScreen(
                     OutlinedTextField(
                         value = dateInput,
                         onValueChange = { dateInput = it },
-                        label = { Text(stringResource(R.string.records_edit_date_label), fontSize = 12.sp, color = Slate600) },
-                        placeholder = { Text("YYYY-MM-DD", fontSize = 12.sp, color = Slate400) },
+                        label = { Text(stringResource(R.string.records_edit_date_label), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        placeholder = { Text("YYYY-MM-DD", fontSize = 12.sp, color = ledgerColors.textMuted) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = LocalTextStyle.current.copy(color = Slate900, fontSize = 14.sp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Slate900,
-                            unfocusedTextColor = Slate900,
-                            focusedBorderColor = PrimaryTeal,
-                            unfocusedBorderColor = Slate300,
-                            focusedContainerColor = Slate50,
-                            unfocusedContainerColor = Slate50
-                        )
+                        textStyle = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp),
+                        colors = ledgerInputColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                     )
                 }
             },
@@ -2049,7 +2047,7 @@ fun RecordsScreen(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal)
+                    colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid, contentColor = Color.White)
                 ) {
                     Text(stringResource(R.string.common_confirm), color = Color.White)
                 }
@@ -2059,7 +2057,7 @@ fun RecordsScreen(
                     enabled = !isBatchRunning,
                     onClick = { showBatchDateDialog = false }
                 ) {
-                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                    Text(stringResource(R.string.common_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -2081,15 +2079,15 @@ fun RecordsScreen(
         }
         AlertDialog(
             onDismissRequest = { if (!isBatchRunning) showBatchTagDialog = false },
-            containerColor = Color.White,
-            titleContentColor = Slate900,
-            textContentColor = Slate800,
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             title = {
                 Text(
                     stringResource(R.string.records_batch_tag_title),
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp,
-                    color = Slate900
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             },
             text = {
@@ -2097,31 +2095,24 @@ fun RecordsScreen(
                     Text(
                         stringResource(R.string.records_batch_tag_desc_fmt, targetIds.size),
                         fontSize = 13.sp,
-                        color = Slate600
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedTextField(
                         value = tagInput,
                         onValueChange = { tagInput = it },
-                        label = { Text(stringResource(R.string.records_edit_tags_label), fontSize = 12.sp, color = Slate600) },
-                        placeholder = { Text(stringResource(R.string.records_batch_tag_placeholder), fontSize = 12.sp, color = Slate400) },
+                        label = { Text(stringResource(R.string.records_edit_tags_label), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        placeholder = { Text(stringResource(R.string.records_batch_tag_placeholder), fontSize = 12.sp, color = ledgerColors.textMuted) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = LocalTextStyle.current.copy(color = Slate900, fontSize = 14.sp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Slate900,
-                            unfocusedTextColor = Slate900,
-                            focusedBorderColor = PrimaryTeal,
-                            unfocusedBorderColor = Slate300,
-                            focusedContainerColor = Slate50,
-                            unfocusedContainerColor = Slate50
-                        )
+                        textStyle = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp),
+                        colors = ledgerInputColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                     )
                     Text(
                         text = stringResource(R.string.records_batch_tag_quick_label),
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Slate500
+                        color = ledgerColors.textMuted
                     )
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(
@@ -2137,8 +2128,8 @@ fun RecordsScreen(
                             }
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (isPicked) PrimaryTeal else Slate100,
-                                border = if (isPicked) null else BorderStroke(0.8.dp, Slate200),
+                                color = if (isPicked) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
+                                border = if (isPicked) null else BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
                                     .clickable { tagInput = presetTag }
@@ -2147,7 +2138,7 @@ fun RecordsScreen(
                                     text = chipLabel,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = if (isPicked) Color.White else Slate700,
+                                    color = if (isPicked) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                 )
                             }
@@ -2191,7 +2182,7 @@ fun RecordsScreen(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal)
+                    colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid, contentColor = Color.White)
                 ) {
                     Text(stringResource(R.string.common_confirm), color = Color.White)
                 }
@@ -2201,7 +2192,7 @@ fun RecordsScreen(
                     enabled = !isBatchRunning,
                     onClick = { showBatchTagDialog = false }
                 ) {
-                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                    Text(stringResource(R.string.common_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -2314,14 +2305,13 @@ fun TransactionCard(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val ledgerColors = LocalLedgerColors.current
+    val isDark = ledgerColors.isDark
 
-    // Remember expensive computations & string formatting so lazy list scrolling stays buttery smooth
-    val amountColor = remember(tx.type) {
-        when (tx.type) {
-            "income" -> Emerald600
-            "transfer" -> Sky500
-            else -> Slate900
-        }
+    val amountColor = when (tx.type) {
+        "income" -> ledgerColors.income
+        "transfer" -> ledgerColors.info
+        else -> MaterialTheme.colorScheme.onSurface
     }
 
     val amountPrefix = remember(tx.type) {
@@ -2334,18 +2324,20 @@ fun TransactionCard(
 
     val localizedCat = remember(tx.category, context) { CategoryUiHelper.getLocalizedCategoryName(context, tx.category) }
     val localizedNote = remember(tx.note, context) { CategoryUiHelper.getLocalizedNote(context, tx.note) }
-    val merchantTitle = remember(localizedNote, localizedCat) { localizedNote.ifBlank { localizedCat } }
+    val merchantTitle = remember(localizedNote, localizedCat) {
+        localizedNote.ifBlank { localizedCat }.replace('\n', ' ').trim()
+    }
 
     val normChannel = remember(tx.channel, tx.note) { SourceBrandBadgeHelper.normalizeChannel(tx.channel, tx.note) }
     val hasAccount = remember(tx.accountName) {
         tx.accountName.isNotBlank() && tx.accountName != "未指定" && tx.accountName != "未指定账户"
     }
 
-    val badgeCfg = remember(hasAccount, tx.accountName, normChannel, tx.channel, tx.note) {
+    val badgeCfg = remember(hasAccount, tx.accountName, normChannel, tx.channel, tx.note, isDark) {
         if (hasAccount) {
-            SourceBrandBadgeHelper.getAccountBrandConfig(tx.accountName, tx.channel, tx.note)
+            SourceBrandBadgeHelper.getAccountBrandConfig(tx.accountName, tx.channel, tx.note, isDark = isDark)
         } else if (normChannel != null && normChannel != "generic") {
-            SourceBrandBadgeHelper.getAccountBrandConfig(normChannel.uppercase(), normChannel, tx.note)
+            SourceBrandBadgeHelper.getAccountBrandConfig(normChannel.uppercase(), normChannel, tx.note, isDark = isDark)
         } else {
             null
         }
@@ -2373,11 +2365,11 @@ fun TransactionCard(
 
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = if (isSelected) PrimaryTealSubtle.copy(alpha = 0.45f) else Color.White,
+        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface,
         shadowElevation = 0.5.dp,
         border = BorderStroke(
             width = if (isSelected) 1.5.dp else 1.dp,
-            color = if (isSelected) PrimaryTeal else Slate100
+            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -2399,7 +2391,7 @@ fun TransactionCard(
                 Icon(
                     imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
                     contentDescription = null,
-                    tint = if (isSelected) PrimaryTeal else Slate400,
+                    tint = if (isSelected) MaterialTheme.colorScheme.primary else ledgerColors.textMuted,
                     modifier = Modifier.size(22.dp)
                 )
                 Spacer(modifier = Modifier.width(10.dp))
@@ -2423,8 +2415,9 @@ fun TransactionCard(
                     text = merchantTitle,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Slate900,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
 
@@ -2438,12 +2431,12 @@ fun TransactionCard(
                     // (1) 分类微胶囊
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = Slate100
+                        color = MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Text(
                             text = localizedCat,
                             fontSize = 11.sp,
-                            color = Slate600,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
@@ -2477,13 +2470,13 @@ fun TransactionCard(
                     if (isFromSavings) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = Color(0xFFEEF2FF),
-                            border = BorderStroke(0.6.dp, Color(0xFFC7D2FE))
+                            color = ledgerColors.savingsBg,
+                            border = BorderStroke(0.6.dp, ledgerColors.savingsBorder)
                         ) {
                             Text(
                                 text = stringResource(R.string.tx_from_savings_badge),
                                 fontSize = 10.sp,
-                                color = Color(0xFF4338CA),
+                                color = ledgerColors.savings,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                             )
@@ -2494,13 +2487,13 @@ fun TransactionCard(
                     if (displayTag.isNotBlank()) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = if (isAuto) Emerald50 else Teal50,
-                            border = BorderStroke(0.6.dp, if (isAuto) Emerald100 else Teal100)
+                            color = if (isAuto) ledgerColors.incomeBg else ledgerColors.savingsBg,
+                            border = BorderStroke(0.6.dp, if (isAuto) ledgerColors.incomeBorder else ledgerColors.savingsBorder)
                         ) {
                             Text(
                                 text = displayTag,
                                 fontSize = 10.sp,
-                                color = if (isAuto) Emerald700 else PrimaryTeal,
+                                color = if (isAuto) ledgerColors.income else MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                             )
@@ -2508,13 +2501,13 @@ fun TransactionCard(
                     } else if (tx.isEdited) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = Amber50,
-                            border = BorderStroke(0.6.dp, Amber200)
+                            color = ledgerColors.warningBg,
+                            border = BorderStroke(0.6.dp, ledgerColors.warningBorder)
                         ) {
                             Text(
                                 text = stringResource(R.string.status_edited_badge),
                                 fontSize = 10.sp,
-                                color = Amber700,
+                                color = ledgerColors.warning,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                             )
@@ -2534,13 +2527,13 @@ fun TransactionCard(
                     if (tx.type == "transfer") {
                         Surface(
                             shape = RoundedCornerShape(4.dp),
-                            color = Sky50,
+                            color = ledgerColors.infoBg,
                             modifier = Modifier.padding(end = 4.dp)
                         ) {
                             Text(
                                 text = stringResource(R.string.type_transfer),
                                 fontSize = 10.sp,
-                                color = Sky600,
+                                color = ledgerColors.info,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                             )
@@ -2561,7 +2554,7 @@ fun TransactionCard(
                 Text(
                     text = tx.date,
                     fontSize = 11.sp,
-                    color = Slate400,
+                    color = ledgerColors.textMuted,
                     maxLines = 1
                 )
             }
@@ -2657,389 +2650,425 @@ fun EditTransactionBottomSheet(
         ).show()
     }
 
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = Slate900,
-        unfocusedTextColor = Slate900,
-        focusedContainerColor = Slate50,
-        unfocusedContainerColor = Slate50,
-        focusedBorderColor = PrimaryTeal,
-        unfocusedBorderColor = Slate300,
-        focusedLabelColor = PrimaryTeal,
-        unfocusedLabelColor = Slate600,
-        cursorColor = PrimaryTeal
-    )
+    val ledgerColors = LocalLedgerColors.current
+    val isDark = ledgerColors.isDark
+    val fieldColors = ledgerInputColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
 
-    MaterialTheme(colorScheme = LightColorScheme) {
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = sheetState,
-            containerColor = Color.White,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.88f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .navigationBarsPadding()
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.88f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .navigationBarsPadding()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(stringResource(R.string.edit_tx_title), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Slate900)
-                    IconButton(onClick = onDeleteClick) {
-                        Icon(Icons.Default.DeleteOutline, contentDescription = stringResource(R.string.delete_tx_btn), tint = Rose500)
-                    }
+                Text(stringResource(R.string.edit_tx_title), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                IconButton(onClick = onDeleteClick) {
+                    Icon(Icons.Default.DeleteOutline, contentDescription = stringResource(R.string.delete_tx_btn), tint = ledgerColors.expense)
                 }
+            }
 
-                Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-                // 交易类型切换 (支出 / 收入 / 转账)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val types = listOf(
-                        "expense" to stringResource(R.string.type_expense),
-                        "income" to stringResource(R.string.type_income),
-                        "transfer" to stringResource(R.string.type_transfer)
-                    )
-                    types.forEach { (typeKey, typeLabel) ->
-                        val isSelected = txType == typeKey
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) PrimaryTeal else Slate100,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { txType = typeKey }
-                        ) {
-                            Text(
-                                text = typeLabel,
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) Color.White else Slate600,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                modifier = Modifier.padding(vertical = 8.dp)
-                            )
-                        }
-                    }
-                }
-
-                // 当为收入记录时，提供「抵扣支出 (回扣/AA还款)」快捷入口
-                if (tx.type == "income") {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = {
-                            showRebateDialog = true
-                            isLoadingExpenses = true
-                            scope.launch {
-                                NativeLedgerApi.getRecentExpenses(context, 20)
-                                    .onSuccess { recentExpenses = it }
-                                    .onFailure {
-                                        Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
-                                    }
-                                isLoadingExpenses = false
-                            }
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, PrimaryTeal.copy(alpha = 0.45f)),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = Color(0xFFF0FDFA),
-                            contentColor = PrimaryTeal
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ReceiptLong,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.records_rebate_btn),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // 金额输入
-                OutlinedTextField(
-                    value = amountStr,
-                    onValueChange = { amountStr = it },
-                    label = { Text(stringResource(R.string.records_edit_amount_label), color = Slate600) },
-                    singleLine = true,
-                    textStyle = LocalTextStyle.current.copy(color = Slate900),
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = fieldColors
+            // 交易类型切换 (支出 / 收入 / 转账)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val types = listOf(
+                    "expense" to stringResource(R.string.type_expense),
+                    "income" to stringResource(R.string.type_income),
+                    "transfer" to stringResource(R.string.type_transfer)
                 )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // 类别与日期 (点击日期唤出原生日历弹窗)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val localizedCat = CategoryUiHelper.getLocalizedCategoryName(context, category)
-                    val catIconSpec = CategoryUiHelper.getCategoryIconSpec(category, txType)
-
-                    // 类别选择卡片：展示本地化图标与分类名称，点击唤出自定义输入
+                types.forEach { (typeKey, typeLabel) ->
+                    val isSelected = txType == typeKey
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Slate300),
-                        color = Slate50,
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSelected) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
                             .weight(1f)
-                            .height(56.dp)
-                            .clickable {
-                                if (txType != "transfer") {
-                                    customCategoryInput = localizedCat
-                                    showCustomCategoryDialog = true
-                                }
-                            }
+                            .clickable { txType = typeKey }
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(verticalArrangement = Arrangement.Center) {
-                                Text(stringResource(R.string.records_edit_category_label), fontSize = 10.sp, color = Slate500)
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = catIconSpec.icon,
-                                        contentDescription = null,
-                                        tint = catIconSpec.tint,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = localizedCat.ifBlank { stringResource(R.string.uncategorized_status) },
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Slate900,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                            if (txType != "transfer") {
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = stringResource(R.string.common_edit),
-                                    tint = PrimaryTeal,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    // 日期选择卡片：展示日期并附带日历图标，点击唤出原生日历
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Slate300),
-                        color = Slate50,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(56.dp)
-                            .clickable { showDatePicker() }
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(verticalArrangement = Arrangement.Center) {
-                                Text(stringResource(R.string.records_edit_date_label), fontSize = 10.sp, color = Slate500)
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = dateStr.ifBlank { stringResource(R.string.add_tx_pick_date) },
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Slate900
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.Default.CalendarMonth,
-                                contentDescription = stringResource(R.string.add_tx_pick_date),
-                                tint = PrimaryTeal,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
+                        Text(
+                            text = typeLabel,
+                            fontSize = 12.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
                     }
                 }
+            }
 
-                // 快速分类胶囊选择条 (非转账模式下，基于应用语言动态本地化)
-                if (txType != "transfer") {
-                    val currentCats = when (txType) {
-                        "income" -> if (incomeCategories.isNotEmpty()) incomeCategories else listOf("工资", "兼职", "奖金", "投资", "其他").map { com.siangloh.ledger.data.CategoryRecord(0, it, txType) }
-                        "savings" -> if (savingsCategories.isNotEmpty()) savingsCategories else listOf("定期存款", "应急基金", "投资理财", "心愿基金").map { com.siangloh.ledger.data.CategoryRecord(0, it, txType) }
-                        else -> if (expenseCategories.isNotEmpty()) expenseCategories else listOf("餐饮", "交通", "杂货", "账单", "购物", "娱乐", "医疗", "其他").map { com.siangloh.ledger.data.CategoryRecord(0, it, txType) }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        currentCats.forEach { cat ->
-                            val isSelected = category == cat.name ||
-                                CategoryUiHelper.getLocalizedCategoryName(context, category) == CategoryUiHelper.getLocalizedCategoryName(context, cat.name)
-                            val chipIconSpec = CategoryUiHelper.getCategoryIconSpec(cat.name, txType)
-                            val locName = CategoryUiHelper.getLocalizedCategoryName(context, cat.name)
-
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isSelected) PrimaryTeal else Slate100,
-                                border = if (isSelected) null else BorderStroke(0.8.dp, Slate200),
-                                modifier = Modifier.clickable { category = cat.name }
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = chipIconSpec.icon,
-                                        contentDescription = null,
-                                        tint = if (isSelected) Color.White else chipIconSpec.tint,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = locName,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) Color.White else Slate700
-                                    )
+            // 当为收入记录时，提供「抵扣支出 (回扣/AA还款)」快捷入口
+            if (tx.type == "income") {
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = {
+                        showRebateDialog = true
+                        isLoadingExpenses = true
+                        scope.launch {
+                            NativeLedgerApi.getRecentExpenses(context, 20)
+                                .onSuccess { recentExpenses = it }
+                                .onFailure {
+                                    Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
                                 }
-                            }
+                            isLoadingExpenses = false
                         }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.primary
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ReceiptLong,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.records_rebate_btn),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
 
-                        // 自定义输入分类项
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Slate100,
-                            border = BorderStroke(0.8.dp, Slate300),
-                            modifier = Modifier.clickable {
-                                customCategoryInput = ""
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // 金额输入
+            OutlinedTextField(
+                value = amountStr,
+                onValueChange = { amountStr = it },
+                label = { Text(stringResource(R.string.records_edit_amount_label), color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                singleLine = true,
+                textStyle = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface),
+                modifier = Modifier.fillMaxWidth(),
+                colors = fieldColors
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // 类别与日期 (点击日期唤出原生日历弹窗)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val localizedCat = CategoryUiHelper.getLocalizedCategoryName(context, category)
+                val catIconSpec = CategoryUiHelper.getCategoryIconSpec(category, txType, isDark = isDark)
+
+                // 类别选择卡片：展示本地化图标与分类名称，点击唤出自定义输入
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp)
+                        .clickable {
+                            if (txType != "transfer") {
+                                customCategoryInput = localizedCat
                                 showCustomCategoryDialog = true
                             }
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(verticalArrangement = Arrangement.Center) {
+                            Text(stringResource(R.string.records_edit_category_label), fontSize = 10.sp, color = ledgerColors.textMuted)
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = catIconSpec.icon,
+                                    contentDescription = null,
+                                    tint = catIconSpec.tint,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = localizedCat.ifBlank { stringResource(R.string.uncategorized_status) },
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        if (txType != "transfer") {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = stringResource(R.string.common_edit),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+
+                // 日期选择卡片：展示日期并附带日历图标，点击唤出原生日历
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp)
+                        .clickable { showDatePicker() }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(verticalArrangement = Arrangement.Center) {
+                            Text(stringResource(R.string.records_edit_date_label), fontSize = 10.sp, color = ledgerColors.textMuted)
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = dateStr.ifBlank { stringResource(R.string.add_tx_pick_date) },
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Default.CalendarMonth,
+                            contentDescription = stringResource(R.string.add_tx_pick_date),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+
+            // 快速分类胶囊选择条 (非转账模式下，基于应用语言动态本地化)
+            if (txType != "transfer") {
+                val currentCats = when (txType) {
+                    "income" -> if (incomeCategories.isNotEmpty()) incomeCategories else listOf("工资", "兼职", "奖金", "投资", "其他").map { com.siangloh.ledger.data.CategoryRecord(0, it, txType) }
+                    "savings" -> if (savingsCategories.isNotEmpty()) savingsCategories else listOf("定期存款", "应急基金", "投资理财", "心愿基金").map { com.siangloh.ledger.data.CategoryRecord(0, it, txType) }
+                    else -> if (expenseCategories.isNotEmpty()) expenseCategories else listOf("餐饮", "交通", "杂货", "账单", "购物", "娱乐", "医疗", "其他").map { com.siangloh.ledger.data.CategoryRecord(0, it, txType) }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    currentCats.forEach { cat ->
+                        val isSelected = category == cat.name ||
+                            CategoryUiHelper.getLocalizedCategoryName(context, category) == CategoryUiHelper.getLocalizedCategoryName(context, cat.name)
+                        val chipIconSpec = CategoryUiHelper.getCategoryIconSpec(cat.name, txType, isDark = isDark)
+                        val locName = CategoryUiHelper.getLocalizedCategoryName(context, cat.name)
+
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isSelected) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
+                            border = if (isSelected) null else BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier.clickable { category = cat.name }
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = null, tint = Slate600, modifier = Modifier.size(12.dp))
-                                Spacer(modifier = Modifier.width(2.dp))
-                                Text(stringResource(R.string.common_add), fontSize = 11.sp, color = Slate700)
+                                Icon(
+                                    imageVector = chipIconSpec.icon,
+                                    contentDescription = null,
+                                    tint = if (isSelected) Color.White else chipIconSpec.tint,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = locName,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
-                }
 
-                if (showCustomCategoryDialog) {
-                    AlertDialog(
-                        onDismissRequest = { showCustomCategoryDialog = false },
-                        title = { Text(stringResource(R.string.records_edit_category_label), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Slate900) },
-                        text = {
-                            OutlinedTextField(
-                                value = customCategoryInput,
-                                onValueChange = { customCategoryInput = it },
-                                placeholder = { Text(stringResource(R.string.tools_custom_category_placeholder)) },
-                                singleLine = true,
-                                colors = fieldColors,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        },
-                        confirmButton = {
-                            TextButton(
-                                onClick = {
-                                    val trimmed = customCategoryInput.trim()
-                                    if (trimmed.isNotBlank()) {
-                                        category = trimmed
-                                    }
-                                    showCustomCategoryDialog = false
-                                }
-                            ) {
-                                Text(stringResource(R.string.common_confirm), color = PrimaryTeal, fontWeight = FontWeight.Bold)
-                            }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { showCustomCategoryDialog = false }) {
-                                Text(stringResource(R.string.common_cancel), color = Slate600)
-                            }
-                        },
-                        containerColor = Color.White
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // 资金账户选择 (Transaction From / 交易支付来源)
-                Text(
-                    text = stringResource(R.string.records_edit_account_label),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Slate800
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // 1. 未指定选项
-                    val isNoneSelected = selectedAccountId == null
+                    // 自定义输入分类项
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = if (isNoneSelected) PrimaryTeal else Slate100,
-                        border = if (isNoneSelected) null else BorderStroke(0.8.dp, Slate200),
-                        modifier = Modifier.clickable { selectedAccountId = null }
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.clickable {
+                            customCategoryInput = ""
+                            showCustomCategoryDialog = true
+                        }
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(12.dp))
+                            Spacer(modifier = Modifier.width(2.dp))
+                            Text(stringResource(R.string.common_add), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+
+            if (showCustomCategoryDialog) {
+                AlertDialog(
+                    onDismissRequest = { showCustomCategoryDialog = false },
+                    title = { Text(stringResource(R.string.records_edit_category_label), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface) },
+                    text = {
+                        OutlinedTextField(
+                            value = customCategoryInput,
+                            onValueChange = { customCategoryInput = it },
+                            placeholder = { Text(stringResource(R.string.tools_custom_category_placeholder)) },
+                            singleLine = true,
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                val trimmed = customCategoryInput.trim()
+                                if (trimmed.isNotBlank()) {
+                                    category = trimmed
+                                }
+                                showCustomCategoryDialog = false
+                            }
+                        ) {
+                            Text(stringResource(R.string.common_confirm), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showCustomCategoryDialog = false }) {
+                            Text(stringResource(R.string.common_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    },
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // 资金账户选择 (Transaction From / 交易支付来源)
+            Text(
+                text = stringResource(R.string.records_edit_account_label),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // 1. 未指定选项
+                val isNoneSelected = selectedAccountId == null
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (isNoneSelected) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
+                    border = if (isNoneSelected) null else BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.clickable { selectedAccountId = null }
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.records_edit_unspecified),
+                            fontSize = 12.sp,
+                            fontWeight = if (isNoneSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isNoneSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                // 2. 各账户选项 (Touch 'n Go, Maybank, 现金 等)
+                accountsList.forEach { acc ->
+                    val isSelected = selectedAccountId == acc.id
+                    val badgeCfg = SourceBrandBadgeHelper.getAccountBrandConfig(acc.name, null, isDark = isDark)
+                    val chipBg = if (isSelected) ledgerColors.brandSolid else badgeCfg.containerColor
+                    val chipFg = if (isSelected) Color.White else badgeCfg.contentColor
+                    val chipBorder = if (isSelected) null else BorderStroke(0.8.dp, if (badgeCfg.borderColor != Color.Transparent) badgeCfg.borderColor else MaterialTheme.colorScheme.outline)
+
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = chipBg,
+                        border = chipBorder,
+                        modifier = Modifier.clickable { selectedAccountId = acc.id }
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                         ) {
+                            BrandIcon(config = badgeCfg, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
                             Text(
-                                text = stringResource(R.string.records_edit_unspecified),
+                                text = CategoryUiHelper.getLocalizedAccountName(context, acc.name),
                                 fontSize = 12.sp,
-                                fontWeight = if (isNoneSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isNoneSelected) Color.White else Slate700
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = chipFg
                             )
                         }
                     }
+                }
+            }
 
-                    // 2. 各账户选项 (Touch 'n Go, Maybank, 现金 等)
+            if (txType == "transfer" && accountsList.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.records_edit_to_account_label),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     accountsList.forEach { acc ->
-                        val isSelected = selectedAccountId == acc.id
-                        val badgeCfg = SourceBrandBadgeHelper.getAccountBrandConfig(acc.name, null)
-                        val chipBg = if (isSelected) PrimaryTeal else badgeCfg.containerColor
+                        val isSelected = selectedToAccountId == acc.id
+                        val badgeCfg = SourceBrandBadgeHelper.getAccountBrandConfig(acc.name, null, isDark = isDark)
+                        val chipBg = if (isSelected) ledgerColors.brandSolid else badgeCfg.containerColor
                         val chipFg = if (isSelected) Color.White else badgeCfg.contentColor
-                        val chipBorder = if (isSelected) null else BorderStroke(0.8.dp, if (badgeCfg.borderColor != Color.Transparent) badgeCfg.borderColor else Slate200)
+                        val chipBorder = if (isSelected) null else BorderStroke(0.8.dp, if (badgeCfg.borderColor != Color.Transparent) badgeCfg.borderColor else MaterialTheme.colorScheme.outline)
 
                         Surface(
                             shape = RoundedCornerShape(8.dp),
                             color = chipBg,
                             border = chipBorder,
-                            modifier = Modifier.clickable { selectedAccountId = acc.id }
+                            modifier = Modifier.clickable { selectedToAccountId = acc.id }
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -3057,228 +3086,182 @@ fun EditTransactionBottomSheet(
                         }
                     }
                 }
+            }
 
-                if (txType == "transfer" && accountsList.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(R.string.records_edit_to_account_label),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Slate800
+            if (!rawNotificationText.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = { showRawNotificationDialog = true },
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Notifications,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
+                        tint = MaterialTheme.colorScheme.primary
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.records_view_raw_notification),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // 商户 / 备注
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it },
+                label = { Text(stringResource(R.string.records_edit_note_label), color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                singleLine = true,
+                textStyle = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface),
+                modifier = Modifier.fillMaxWidth(),
+                colors = fieldColors
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // 标签
+            OutlinedTextField(
+                value = tags,
+                onValueChange = {
+                    tags = it
+                    isFromSavings = LocalLedgerRepository.isFromSavings(it)
+                },
+                label = { Text(stringResource(R.string.records_edit_tags_label), color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                singleLine = true,
+                textStyle = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface),
+                modifier = Modifier.fillMaxWidth(),
+                colors = fieldColors
+            )
+
+            // 支出动用储蓄开关（仅在支出类型下显示）
+            if (txType == "expense") {
+                Spacer(modifier = Modifier.height(12.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isFromSavings) ledgerColors.savingsBg else MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, if (isFromSavings) ledgerColors.savingsBorder else MaterialTheme.colorScheme.outline),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            val next = !isFromSavings
+                            isFromSavings = next
+                            tags = LocalLedgerRepository.withFromSavingsTag(tags, next)
+                        }
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        accountsList.forEach { acc ->
-                            val isSelected = selectedToAccountId == acc.id
-                            val badgeCfg = SourceBrandBadgeHelper.getAccountBrandConfig(acc.name, null)
-                            val chipBg = if (isSelected) PrimaryTeal else badgeCfg.containerColor
-                            val chipFg = if (isSelected) Color.White else badgeCfg.contentColor
-                            val chipBorder = if (isSelected) null else BorderStroke(0.8.dp, if (badgeCfg.borderColor != Color.Transparent) badgeCfg.borderColor else Slate200)
-
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = chipBg,
-                                border = chipBorder,
-                                modifier = Modifier.clickable { selectedToAccountId = acc.id }
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                                ) {
-                                    BrandIcon(config = badgeCfg, modifier = Modifier.size(15.dp))
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = CategoryUiHelper.getLocalizedAccountName(context, acc.name),
-                                        fontSize = 12.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = chipFg
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (!rawNotificationText.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = { showRawNotificationDialog = true },
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, Slate200),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Slate700),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Notifications,
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp),
-                            tint = PrimaryTeal
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.records_view_raw_notification),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // 商户 / 备注
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text(stringResource(R.string.records_edit_note_label), color = Slate600) },
-                    singleLine = true,
-                    textStyle = LocalTextStyle.current.copy(color = Slate900),
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = fieldColors
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // 标签
-                OutlinedTextField(
-                    value = tags,
-                    onValueChange = {
-                        tags = it
-                        isFromSavings = LocalLedgerRepository.isFromSavings(it)
-                    },
-                    label = { Text(stringResource(R.string.records_edit_tags_label), color = Slate600) },
-                    singleLine = true,
-                    textStyle = LocalTextStyle.current.copy(color = Slate900),
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = fieldColors
-                )
-
-                // 支出动用储蓄开关（仅在支出类型下显示）
-                if (txType == "expense") {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isFromSavings) Color(0xFFEEF2FF) else Slate50,
-                        border = BorderStroke(1.dp, if (isFromSavings) Color(0xFFA5B4FC) else Slate200),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                val next = !isFromSavings
-                                isFromSavings = next
-                                tags = LocalLedgerRepository.withFromSavingsTag(tags, next)
-                            }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Savings,
-                                    contentDescription = null,
-                                    tint = if (isFromSavings) Color(0xFF4338CA) else Slate500,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = stringResource(R.string.tx_from_savings_label),
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Slate900
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.tx_from_savings_subtitle),
-                                        fontSize = 11.sp,
-                                        color = Slate500,
-                                        lineHeight = 14.sp
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Switch(
-                                checked = isFromSavings,
-                                onCheckedChange = { checked ->
-                                    isFromSavings = checked
-                                    tags = LocalLedgerRepository.withFromSavingsTag(tags, checked)
-                                },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = Color(0xFF4F46E5),
-                                    uncheckedThumbColor = Color.White,
-                                    uncheckedTrackColor = Slate300
-                                )
+                            Icon(
+                                imageVector = Icons.Default.Savings,
+                                contentDescription = null,
+                                tint = if (isFromSavings) ledgerColors.savings else ledgerColors.textMuted,
+                                modifier = Modifier.size(18.dp)
                             )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.tx_from_savings_label),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = stringResource(R.string.tx_from_savings_subtitle),
+                                    fontSize = 11.sp,
+                                    color = ledgerColors.textMuted,
+                                    lineHeight = 14.sp
+                                )
+                            }
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = isFromSavings,
+                            onCheckedChange = { checked ->
+                                isFromSavings = checked
+                                tags = LocalLedgerRepository.withFromSavingsTag(tags, checked)
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = ledgerColors.brandSolid,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.surface,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.outline
+                            )
+                        )
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
-                // 保存按钮
-                Button(
-                    onClick = {
-                        val amt = amountStr.toDoubleOrNull() ?: 0.0
-                        if (amt <= 0) {
-                            Toast.makeText(context, context.getString(R.string.records_edit_amount_invalid), Toast.LENGTH_SHORT).show()
-                            return@Button
-                        }
-                        if (txType == "transfer" && selectedAccountId != null && selectedToAccountId != null && selectedAccountId == selectedToAccountId) {
-                            Toast.makeText(context, context.getString(R.string.records_edit_transfer_same_account_err), Toast.LENGTH_SHORT).show()
-                            return@Button
-                        }
-                        val finalTags = if (txType == "expense") {
-                            LocalLedgerRepository.withFromSavingsTag(tags, isFromSavings)
-                        } else {
-                            tags.trim()
-                        }
-                        isSaving = true
-                        scope.launch {
-                            val res = NativeLedgerApi.updateTransaction(
-                                context = context,
-                                txId = tx.id,
-                                type = txType,
-                                amount = amt,
-                                category = category,
-                                date = dateStr,
-                                note = note,
-                                tags = finalTags,
-                                accountId = selectedAccountId,
-                                toAccountId = if (txType == "transfer") selectedToAccountId else null
-                            )
-                            isSaving = false
-                            res.onSuccess {
-                                Toast.makeText(context, context.getString(R.string.records_tx_update_success), Toast.LENGTH_SHORT).show()
-                                onSaveSuccess()
-                            }.onFailure {
-                                Toast.makeText(context, context.getString(R.string.records_tx_update_failed_fmt, it.message ?: ""), Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    },
-                    enabled = !isSaving,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal)
-                ) {
-                    if (isSaving) {
-                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp))
-                    } else {
-                        Text(stringResource(R.string.edit_save), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            // 保存按钮
+            Button(
+                onClick = {
+                    val amt = amountStr.toDoubleOrNull() ?: 0.0
+                    if (amt <= 0) {
+                        Toast.makeText(context, context.getString(R.string.records_edit_amount_invalid), Toast.LENGTH_SHORT).show()
+                        return@Button
                     }
+                    if (txType == "transfer" && selectedAccountId != null && selectedToAccountId != null && selectedAccountId == selectedToAccountId) {
+                        Toast.makeText(context, context.getString(R.string.records_edit_transfer_same_account_err), Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    val finalTags = if (txType == "expense") {
+                        LocalLedgerRepository.withFromSavingsTag(tags, isFromSavings)
+                    } else {
+                        tags.trim()
+                    }
+                    isSaving = true
+                    scope.launch {
+                        val res = NativeLedgerApi.updateTransaction(
+                            context = context,
+                            txId = tx.id,
+                            type = txType,
+                            amount = amt,
+                            category = category,
+                            date = dateStr,
+                            note = note,
+                            tags = finalTags,
+                            accountId = selectedAccountId,
+                            toAccountId = if (txType == "transfer") selectedToAccountId else null
+                        )
+                        isSaving = false
+                        res.onSuccess {
+                            Toast.makeText(context, context.getString(R.string.records_tx_update_success), Toast.LENGTH_SHORT).show()
+                            onSaveSuccess()
+                        }.onFailure {
+                            Toast.makeText(context, context.getString(R.string.records_tx_update_failed_fmt, it.message ?: ""), Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+                enabled = !isSaving,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid, contentColor = Color.White)
+            ) {
+                if (isSaving) {
+                    CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp))
+                } else {
+                    Text(stringResource(R.string.edit_save), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -3287,33 +3270,33 @@ fun EditTransactionBottomSheet(
     if (showRawNotificationDialog && !rawNotificationText.isNullOrBlank()) {
         AlertDialog(
             onDismissRequest = { showRawNotificationDialog = false },
-            containerColor = Color.White,
+            containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
                     text = stringResource(R.string.records_raw_notification_title),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             },
             text = {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = Slate50,
-                    border = BorderStroke(1.dp, Slate200),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = rawNotificationText ?: "",
                         fontSize = 13.sp,
-                        color = Slate700,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(12.dp)
                     )
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showRawNotificationDialog = false }) {
-                    Text(stringResource(R.string.common_confirm), color = PrimaryTeal, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.common_confirm), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -3324,13 +3307,13 @@ fun EditTransactionBottomSheet(
         val incomeAmtStr = "RM ${String.format(Locale.getDefault(), "%.2f", tx.amount)}"
         AlertDialog(
             onDismissRequest = { if (!isOffsetting) showRebateDialog = false },
-            containerColor = Color.White,
+            containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
                     text = stringResource(R.string.records_rebate_dialog_title),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             },
             text = {
@@ -3338,7 +3321,7 @@ fun EditTransactionBottomSheet(
                     Text(
                         text = stringResource(R.string.records_rebate_dialog_desc, incomeAmtStr),
                         fontSize = 12.sp,
-                        color = Slate600
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     when {
@@ -3349,14 +3332,14 @@ fun EditTransactionBottomSheet(
                                     .height(140.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                CircularProgressIndicator(color = PrimaryTeal, modifier = Modifier.size(28.dp))
+                                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
                             }
                         }
                         recentExpenses.isEmpty() -> {
                             Text(
                                 text = stringResource(R.string.records_rebate_empty),
                                 fontSize = 13.sp,
-                                color = Slate500,
+                                color = ledgerColors.textMuted,
                                 modifier = Modifier.padding(vertical = 16.dp)
                             )
                         }
@@ -3373,8 +3356,8 @@ fun EditTransactionBottomSheet(
                                     val expNote = CategoryUiHelper.getLocalizedNote(context, exp.note).ifBlank { catTitle }
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
-                                        color = Slate50,
-                                        border = BorderStroke(1.dp, Slate200),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clickable(enabled = !isOffsetting) {
@@ -3416,14 +3399,14 @@ fun EditTransactionBottomSheet(
                                                         text = expNote,
                                                         fontSize = 13.sp,
                                                         fontWeight = FontWeight.SemiBold,
-                                                        color = Slate900,
+                                                        color = MaterialTheme.colorScheme.onSurface,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                     Text(
                                                         text = "$catTitle · ${exp.date}",
                                                         fontSize = 11.sp,
-                                                        color = Slate500
+                                                        color = ledgerColors.textMuted
                                                     )
                                                 }
                                             }
@@ -3433,13 +3416,13 @@ fun EditTransactionBottomSheet(
                                                     text = "RM ${String.format(Locale.getDefault(), "%.2f", exp.amount)}",
                                                     fontSize = 12.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = Slate800
+                                                    color = MaterialTheme.colorScheme.onSurface
                                                 )
                                                 Text(
                                                     text = "→ RM ${String.format(Locale.getDefault(), "%.2f", afterAmt)}",
                                                     fontSize = 11.sp,
                                                     fontWeight = FontWeight.SemiBold,
-                                                    color = PrimaryTeal
+                                                    color = MaterialTheme.colorScheme.primary
                                                 )
                                             }
                                         }
@@ -3456,7 +3439,7 @@ fun EditTransactionBottomSheet(
                     onClick = { showRebateDialog = false },
                     enabled = !isOffsetting
                 ) {
-                    Text(stringResource(R.string.common_cancel), color = Slate600)
+                    Text(stringResource(R.string.common_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -3518,6 +3501,7 @@ fun AdvancedFilterBottomSheet(
     onApply: (type: String, category: String?, accountId: Int?, minAmount: Double?, maxAmount: Double?, source: String?, channel: String?) -> Unit
 ) {
     val context = LocalContext.current
+    val ledgerColors = LocalLedgerColors.current
     var tempType by remember { mutableStateOf(currentType) }
     var tempCategory by remember { mutableStateOf(currentCategory) }
     var tempAccountId by remember { mutableStateOf(currentAccountId) }
@@ -3528,7 +3512,7 @@ fun AdvancedFilterBottomSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
     ) {
         Column(
@@ -3547,7 +3531,7 @@ fun AdvancedFilterBottomSheet(
                     text = stringResource(R.string.filter_btn),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 TextButton(
                     onClick = {
@@ -3560,14 +3544,14 @@ fun AdvancedFilterBottomSheet(
                         maxAmountStr = ""
                     }
                 ) {
-                    Text(stringResource(R.string.filter_reset_btn), color = Slate500, fontSize = 13.sp)
+                    Text(stringResource(R.string.filter_reset_btn), color = ledgerColors.textMuted, fontSize = 13.sp)
                 }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
             // 交易类型
-            Text(stringResource(R.string.filter_type_label), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Slate700)
+            Text(stringResource(R.string.filter_type_label), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(modifier = Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 listOf(
@@ -3579,7 +3563,7 @@ fun AdvancedFilterBottomSheet(
                     val isSel = tempType == tKey
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isSel) PrimaryTeal else Slate100,
+                        color = if (isSel) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
                             .weight(1f)
                             .clickable { tempType = tKey }
@@ -3588,7 +3572,7 @@ fun AdvancedFilterBottomSheet(
                             text = tLabel,
                             fontSize = 12.sp,
                             fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSel) Color.White else Slate700,
+                            color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             modifier = Modifier.padding(vertical = 8.dp)
                         )
@@ -3599,7 +3583,7 @@ fun AdvancedFilterBottomSheet(
             Spacer(modifier = Modifier.height(16.dp))
 
             // 记录来源筛选
-            Text(stringResource(R.string.filter_source_label), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Slate700)
+            Text(stringResource(R.string.filter_source_label), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(modifier = Modifier.height(6.dp))
             Row(
                 modifier = Modifier
@@ -3610,7 +3594,7 @@ fun AdvancedFilterBottomSheet(
                 val isAllSrc = tempSource == null
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = if (isAllSrc) PrimaryTeal else Slate100,
+                    color = if (isAllSrc) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.clickable {
                         tempSource = null
                         tempChannel = null
@@ -3620,7 +3604,7 @@ fun AdvancedFilterBottomSheet(
                         text = stringResource(R.string.filter_all),
                         fontSize = 12.sp,
                         fontWeight = if (isAllSrc) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isAllSrc) Color.White else Slate700,
+                        color = if (isAllSrc) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
@@ -3639,7 +3623,7 @@ fun AdvancedFilterBottomSheet(
                     val isSel = tempSource == srcKey
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isSel) PrimaryTeal else Slate100,
+                        color = if (isSel) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier.clickable {
                             if (isSel) {
                                 tempSource = null
@@ -3654,7 +3638,7 @@ fun AdvancedFilterBottomSheet(
                             text = srcLabel,
                             fontSize = 12.sp,
                             fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSel) Color.White else Slate700,
+                            color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         )
                     }
@@ -3664,7 +3648,7 @@ fun AdvancedFilterBottomSheet(
             // 当选择“手机通知”来源时，联动展示通知渠道二级筛选
             if (tempSource == "notification") {
                 Spacer(modifier = Modifier.height(12.dp))
-                Text(stringResource(R.string.filter_channel_label), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Slate600)
+                Text(stringResource(R.string.filter_channel_label), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier
@@ -3675,14 +3659,14 @@ fun AdvancedFilterBottomSheet(
                     val isAllChan = tempChannel == null
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isAllChan) PrimaryTeal else Slate100,
+                        color = if (isAllChan) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier.clickable { tempChannel = null }
                     ) {
                         Text(
                             text = stringResource(R.string.records_all_channels),
                             fontSize = 11.sp,
                             fontWeight = if (isAllChan) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isAllChan) Color.White else Slate700,
+                            color = if (isAllChan) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
                     }
@@ -3699,14 +3683,14 @@ fun AdvancedFilterBottomSheet(
                         val isSel = tempChannel == chanKey
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isSel) PrimaryTeal else Slate100,
+                            color = if (isSel) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier.clickable { tempChannel = if (isSel) null else chanKey }
                         ) {
                             Text(
                                 text = chanLabel,
                                 fontSize = 11.sp,
                                 fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSel) Color.White else Slate700,
+                                color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
                         }
@@ -3717,7 +3701,7 @@ fun AdvancedFilterBottomSheet(
             Spacer(modifier = Modifier.height(16.dp))
 
             // 金额区间
-            Text(stringResource(R.string.filter_amount_range), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Slate700)
+            Text(stringResource(R.string.filter_amount_range), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(modifier = Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -3727,23 +3711,23 @@ fun AdvancedFilterBottomSheet(
                 OutlinedTextField(
                     value = minAmountStr,
                     onValueChange = { minAmountStr = it },
-                    placeholder = { Text(stringResource(R.string.filter_min_amount_hint), fontSize = 12.sp, color = Slate400) },
+                    placeholder = { Text(stringResource(R.string.filter_min_amount_hint), fontSize = 12.sp, color = ledgerColors.textMuted) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(10.dp),
-                    textStyle = LocalTextStyle.current.copy(color = Slate900),
-                    colors = ledgerInputColors()
+                    textStyle = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface),
+                    colors = ledgerInputColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                 )
-                Text("~", color = Slate400, fontWeight = FontWeight.Bold)
+                Text("~", color = ledgerColors.textMuted, fontWeight = FontWeight.Bold)
                 OutlinedTextField(
                     value = maxAmountStr,
                     onValueChange = { maxAmountStr = it },
-                    placeholder = { Text(stringResource(R.string.filter_max_amount_hint), fontSize = 12.sp, color = Slate400) },
+                    placeholder = { Text(stringResource(R.string.filter_max_amount_hint), fontSize = 12.sp, color = ledgerColors.textMuted) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(10.dp),
-                    textStyle = LocalTextStyle.current.copy(color = Slate900),
-                    colors = ledgerInputColors()
+                    textStyle = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface),
+                    colors = ledgerInputColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                 )
             }
 
@@ -3751,7 +3735,7 @@ fun AdvancedFilterBottomSheet(
 
             // 账户筛选
             if (availableAccounts.isNotEmpty()) {
-                Text(stringResource(R.string.filter_account_label), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Slate700)
+                Text(stringResource(R.string.filter_account_label), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier
@@ -3762,14 +3746,14 @@ fun AdvancedFilterBottomSheet(
                     val isAllAcc = tempAccountId == null
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isAllAcc) PrimaryTeal else Slate100,
+                        color = if (isAllAcc) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier.clickable { tempAccountId = null }
                     ) {
                         Text(
                             text = stringResource(R.string.filter_all),
                             fontSize = 12.sp,
                             fontWeight = if (isAllAcc) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isAllAcc) Color.White else Slate700,
+                            color = if (isAllAcc) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         )
                     }
@@ -3777,14 +3761,14 @@ fun AdvancedFilterBottomSheet(
                         val isSel = tempAccountId == acc.id
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isSel) PrimaryTeal else Slate100,
+                            color = if (isSel) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier.clickable { tempAccountId = if (isSel) null else acc.id }
                         ) {
                             Text(
                                 text = acc.name,
                                 fontSize = 12.sp,
                                 fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSel) Color.White else Slate700,
+                                color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
                         }
@@ -3795,7 +3779,7 @@ fun AdvancedFilterBottomSheet(
 
             // 分类筛选
             if (availableCategories.isNotEmpty()) {
-                Text(stringResource(R.string.filter_category_label), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Slate700)
+                Text(stringResource(R.string.filter_category_label), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier
@@ -3806,14 +3790,14 @@ fun AdvancedFilterBottomSheet(
                     val isAllCat = tempCategory == null
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isAllCat) PrimaryTeal else Slate100,
+                        color = if (isAllCat) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier.clickable { tempCategory = null }
                     ) {
                         Text(
                             text = stringResource(R.string.filter_all),
                             fontSize = 12.sp,
                             fontWeight = if (isAllCat) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isAllCat) Color.White else Slate700,
+                            color = if (isAllCat) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         )
                     }
@@ -3821,14 +3805,14 @@ fun AdvancedFilterBottomSheet(
                         val isSel = tempCategory == cat
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isSel) PrimaryTeal else Slate100,
+                            color = if (isSel) ledgerColors.brandSolid else MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier.clickable { tempCategory = if (isSel) null else cat }
                         ) {
                             Text(
                                 text = CategoryUiHelper.getLocalizedCategoryName(context, cat),
                                 fontSize = 12.sp,
                                 fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSel) Color.White else Slate700,
+                                color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
                         }
@@ -3847,9 +3831,11 @@ fun AdvancedFilterBottomSheet(
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
                 ) {
-                    Text(stringResource(R.string.filter_save_as_preset), fontSize = 13.sp, color = PrimaryTeal)
+                    Text(stringResource(R.string.filter_save_as_preset), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
                 }
                 Button(
                     onClick = {
@@ -3861,7 +3847,7 @@ fun AdvancedFilterBottomSheet(
                         .weight(1.3f)
                         .height(48.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal)
+                    colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid, contentColor = Color.White)
                 ) {
                     Text(stringResource(R.string.filter_apply_btn), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
@@ -3875,26 +3861,27 @@ fun SavePresetDialog(
     onDismiss: () -> Unit,
     onConfirm: (name: String, isPinned: Boolean) -> Unit
 ) {
+    val ledgerColors = LocalLedgerColors.current
     var name by remember { mutableStateOf("") }
     var isPinned by remember { mutableStateOf(true) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
-        titleContentColor = Slate900,
-        textContentColor = Slate800,
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         title = { Text(stringResource(R.string.filter_save_as_preset), fontWeight = FontWeight.Bold, fontSize = 17.sp) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.filter_preset_name_label), fontSize = 13.sp, color = Slate600)
+                Text(stringResource(R.string.filter_preset_name_label), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    placeholder = { Text(stringResource(R.string.filter_preset_name_hint), fontSize = 13.sp, color = Slate400) },
+                    placeholder = { Text(stringResource(R.string.filter_preset_name_hint), fontSize = 13.sp, color = ledgerColors.textMuted) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    textStyle = LocalTextStyle.current.copy(color = Slate900),
-                    colors = ledgerInputColors()
+                    textStyle = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface),
+                    colors = ledgerInputColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -3903,10 +3890,13 @@ fun SavePresetDialog(
                     Checkbox(
                         checked = isPinned,
                         onCheckedChange = { isPinned = it },
-                        colors = CheckboxDefaults.colors(checkedColor = PrimaryTeal)
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = ledgerColors.brandSolid,
+                            checkmarkColor = Color.White
+                        )
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(R.string.filter_pin_quick_bar), fontSize = 13.sp, color = Slate700)
+                    Text(stringResource(R.string.filter_pin_quick_bar), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         },
@@ -3917,7 +3907,7 @@ fun SavePresetDialog(
                         onConfirm(name.trim(), isPinned)
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid, contentColor = Color.White),
                 enabled = name.isNotBlank()
             ) {
                 Text(stringResource(R.string.action_save))
@@ -3925,7 +3915,7 @@ fun SavePresetDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel), color = Slate600)
+                Text(stringResource(R.string.action_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     )

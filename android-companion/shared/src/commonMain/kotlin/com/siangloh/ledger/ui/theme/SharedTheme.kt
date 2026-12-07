@@ -5,8 +5,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.siangloh.ledger.core.prefs.PlatformContextHolder
 import com.siangloh.ledger.core.prefs.PlatformPrefs
@@ -127,6 +130,8 @@ private val LedgerSharedLightColorScheme = lightColorScheme(
     surfaceContainerHighest = Color.White,
     outline = Slate200,
     outlineVariant = Slate100,
+    inverseSurface = Slate900,
+    inverseOnSurface = Color.White,
     error = ExpenseRed,
     onError = Color.White,
     errorContainer = Rose50,
@@ -154,13 +159,60 @@ val LedgerDarkColorScheme = darkColorScheme(
     surfaceContainerLowest = Slate950,
     surfaceContainerHigh = Slate700,
     surfaceContainerHighest = Slate600,
-    outline = Slate700,
-    outlineVariant = Slate800,
+    outline = Slate600,
+    outlineVariant = Slate700,
+    inverseSurface = Slate700,
+    inverseOnSurface = Slate50,
     error = ExpenseRedDark,
     onError = Slate900,
     errorContainer = Rose950,
     onErrorContainer = Rose200
 )
+
+@Immutable
+data class LedgerExtraColors(
+    val isDark: Boolean,
+    val income: Color,
+    val incomeContainer: Color,
+    val expense: Color,
+    val expenseContainer: Color,
+    val warning: Color,
+    val warningContainer: Color,
+    val heroTealContainer: Color,
+    val onHeroTeal: Color,
+    val subtleText: Color,
+    val pillSurface: Color
+)
+
+private val LightLedgerExtraColors = LedgerExtraColors(
+    isDark = false,
+    income = IncomeGreen,
+    incomeContainer = Emerald50,
+    expense = ExpenseRed,
+    expenseContainer = Rose50,
+    warning = WarningAmber,
+    warningContainer = Color(0xFFFEF3C7),
+    heroTealContainer = PrimaryTeal,
+    onHeroTeal = Color.White,
+    subtleText = Slate500,
+    pillSurface = Slate100
+)
+
+private val DarkLedgerExtraColors = LedgerExtraColors(
+    isDark = true,
+    income = Color(0xFF34D399),
+    incomeContainer = Color(0xFF064E3B),
+    expense = ExpenseRedDark,
+    expenseContainer = Rose950,
+    warning = Color(0xFFFBBF24),
+    warningContainer = Color(0xFF451A03),
+    heroTealContainer = Color(0xFF115E59),
+    onHeroTeal = Color.White,
+    subtleText = Slate400,
+    pillSurface = Slate700
+)
+
+val LocalLedgerExtraColors = staticCompositionLocalOf { LightLedgerExtraColors }
 
 @Composable
 fun LedgerSharedTheme(
@@ -174,8 +226,11 @@ fun LedgerSharedTheme(
         SharedThemeStateHolder.MODE_LIGHT -> false
         else -> isSystemInDarkTheme()
     }
-    MaterialTheme(
-        colorScheme = if (darkTheme) LedgerDarkColorScheme else LedgerSharedLightColorScheme,
-        content = content
-    )
+    val extraColors = if (darkTheme) DarkLedgerExtraColors else LightLedgerExtraColors
+    CompositionLocalProvider(LocalLedgerExtraColors provides extraColors) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) LedgerDarkColorScheme else LedgerSharedLightColorScheme,
+            content = content
+        )
+    }
 }

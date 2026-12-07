@@ -42,6 +42,8 @@ fun BudgetManagementPage(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
 
     var overview by remember { mutableStateOf<BudgetOverviewRecord?>(null) }
     var isLoading by remember { mutableStateOf(true) }
@@ -80,7 +82,7 @@ fun BudgetManagementPage(
                         text = stringResource(R.string.budget_title),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Slate900
+                        color = colorScheme.onSurface
                     )
                 },
                 navigationIcon = {
@@ -88,7 +90,7 @@ fun BudgetManagementPage(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.common_back),
-                            tint = Slate800
+                            tint = colorScheme.onSurface
                         )
                     }
                 },
@@ -97,14 +99,14 @@ fun BudgetManagementPage(
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = stringResource(R.string.budget_add_category_btn),
-                            tint = PrimaryTeal
+                            tint = colorScheme.primary
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = colorScheme.surface)
             )
         },
-        containerColor = Slate50
+        containerColor = colorScheme.background
     ) { paddingValues ->
         Box(
             modifier = Modifier
@@ -118,7 +120,7 @@ fun BudgetManagementPage(
                 ) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(36.dp),
-                        color = PrimaryTeal,
+                        color = colorScheme.primary,
                         strokeWidth = 3.dp
                     )
                 }
@@ -130,11 +132,11 @@ fun BudgetManagementPage(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text(text = errorMessage ?: "", color = ExpenseRed, fontSize = 13.sp)
+                    Text(text = errorMessage ?: "", color = ledgerColors.expense, fontSize = 13.sp)
                     Spacer(modifier = Modifier.height(12.dp))
                     Button(
                         onClick = { loadBudget() },
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                        colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid),
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     ) {
@@ -154,8 +156,8 @@ fun BudgetManagementPage(
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            border = BorderStroke(1.dp, Slate200),
+                            colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+                            border = BorderStroke(1.dp, colorScheme.outline),
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
@@ -172,21 +174,21 @@ fun BudgetManagementPage(
                                             text = stringResource(R.string.budget_overall_title),
                                             fontSize = 16.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Slate900,
+                                            color = colorScheme.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         if (data != null && data.overall.isSet) {
                                             Spacer(modifier = Modifier.width(6.dp))
                                             val badgeBg = when (data.overall.level) {
-                                                "over", "danger" -> Color(0xFFFEE2E2)
-                                                "warn", "warning", "reached" -> Color(0xFFFEF3C7)
-                                                else -> PrimaryTealSubtle
+                                                "over", "danger" -> ledgerColors.expenseBg
+                                                "warn", "warning", "reached" -> ledgerColors.warningBg
+                                                else -> colorScheme.primaryContainer
                                             }
                                             val badgeColor = when (data.overall.level) {
-                                                "over", "danger" -> Color(0xFFDC2626)
-                                                "warn", "warning", "reached" -> Color(0xFFD97706)
-                                                else -> PrimaryTeal
+                                                "over", "danger" -> ledgerColors.expense
+                                                "warn", "warning", "reached" -> ledgerColors.warning
+                                                else -> colorScheme.primary
                                             }
                                             Box(
                                                 modifier = Modifier
@@ -204,13 +206,13 @@ fun BudgetManagementPage(
                                                 Spacer(modifier = Modifier.width(4.dp))
                                                 Surface(
                                                     shape = RoundedCornerShape(4.dp),
-                                                    color = Color(0xFFFEE2E2)
+                                                    color = ledgerColors.expenseBg
                                                 ) {
                                                     Text(
                                                         text = stringResource(R.string.budget_status_over),
                                                         fontSize = 10.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = Color(0xFFDC2626),
+                                                        color = ledgerColors.expense,
                                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                                     )
                                                 }
@@ -218,13 +220,13 @@ fun BudgetManagementPage(
                                                 Spacer(modifier = Modifier.width(4.dp))
                                                 Surface(
                                                     shape = RoundedCornerShape(4.dp),
-                                                    color = Color(0xFFFEF3C7)
+                                                    color = ledgerColors.warningBg
                                                 ) {
                                                     Text(
                                                         text = stringResource(R.string.budget_status_reached),
                                                         fontSize = 10.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = Color(0xFFD97706),
+                                                        color = ledgerColors.warning,
                                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                                     )
                                                 }
@@ -232,13 +234,13 @@ fun BudgetManagementPage(
                                                 Spacer(modifier = Modifier.width(4.dp))
                                                 Surface(
                                                     shape = RoundedCornerShape(4.dp),
-                                                    color = Color(0xFFFEF3C7)
+                                                    color = ledgerColors.warningBg
                                                 ) {
                                                     Text(
                                                         text = stringResource(R.string.budget_status_warn),
                                                         fontSize = 10.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = Color(0xFFD97706),
+                                                        color = ledgerColors.warning,
                                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                                     )
                                                 }
@@ -255,7 +257,7 @@ fun BudgetManagementPage(
                                         Text(
                                             text = if (data != null && data.overall.isExplicit) stringResource(R.string.budget_edit_overall_btn)
                                                    else stringResource(R.string.budget_set_overall_btn),
-                                            color = PrimaryTeal,
+                                            color = colorScheme.primary,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.sp,
                                             maxLines = 1
@@ -278,7 +280,7 @@ fun BudgetManagementPage(
                                             ),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Medium,
-                                            color = Slate600
+                                            color = colorScheme.onSurfaceVariant
                                         )
                                         if (data.overall.remaining < 0) {
                                             Text(
@@ -288,7 +290,7 @@ fun BudgetManagementPage(
                                                 ),
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color(0xFFDC2626)
+                                                color = ledgerColors.expense
                                             )
                                         } else {
                                             Text(
@@ -298,7 +300,7 @@ fun BudgetManagementPage(
                                                 ),
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = PrimaryTeal
+                                                color = colorScheme.primary
                                             )
                                         }
                                     }
@@ -306,9 +308,9 @@ fun BudgetManagementPage(
                                     Spacer(modifier = Modifier.height(8.dp))
                                     val progressPct = ((data.overall.pct) / 100.0).toFloat().coerceIn(0f, 1f)
                                     val barColor = when (data.overall.level) {
-                                        "over" -> Color(0xFFEF4444)
-                                        "warn", "reached" -> Color(0xFFF59E0B)
-                                        else -> PrimaryTeal
+                                        "over" -> ledgerColors.expense
+                                        "warn", "reached" -> ledgerColors.warning
+                                        else -> colorScheme.primary
                                     }
                                     LinearProgressIndicator(
                                         progress = { progressPct },
@@ -317,7 +319,7 @@ fun BudgetManagementPage(
                                             .height(8.dp)
                                             .clip(RoundedCornerShape(4.dp)),
                                         color = barColor,
-                                        trackColor = Slate200
+                                        trackColor = colorScheme.outlineVariant
                                     )
 
                                     Spacer(modifier = Modifier.height(10.dp))
@@ -328,7 +330,7 @@ fun BudgetManagementPage(
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .background(PrimaryTealSubtle, RoundedCornerShape(6.dp))
+                                                .background(colorScheme.primaryContainer, RoundedCornerShape(6.dp))
                                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                                         ) {
                                             Text(
@@ -338,7 +340,7 @@ fun BudgetManagementPage(
                                                 ),
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = PrimaryTeal
+                                                color = colorScheme.primary
                                             )
                                         }
 
@@ -350,7 +352,7 @@ fun BudgetManagementPage(
                                                 data.billingCycle.remainingDays
                                             ),
                                             fontSize = 11.sp,
-                                            color = Slate400
+                                            color = ledgerColors.textSubtle
                                         )
                                     }
                                 } else {
@@ -358,7 +360,7 @@ fun BudgetManagementPage(
                                     Text(
                                         text = stringResource(R.string.budget_no_budget) + stringResource(R.string.budget_no_budget_desc),
                                         fontSize = 12.sp,
-                                        color = Slate400
+                                        color = ledgerColors.textSubtle
                                     )
                                 }
                             }
@@ -376,15 +378,15 @@ fun BudgetManagementPage(
                                 text = stringResource(R.string.budget_categories_title_fmt, data?.categories?.size ?: 0),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Slate800
+                                color = colorScheme.onSurface
                             )
                             TextButton(
                                 onClick = { showAddCategoryBudgetDialog = true },
                                 modifier = Modifier.defaultMinSize(minHeight = 44.dp)
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = null, tint = PrimaryTeal, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Add, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text(stringResource(R.string.budget_add_category_btn), color = PrimaryTeal, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(stringResource(R.string.budget_add_category_btn), color = colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         }
                     }
@@ -401,7 +403,7 @@ fun BudgetManagementPage(
                                 Text(
                                     text = stringResource(R.string.budget_no_categories_hint),
                                     fontSize = 12.sp,
-                                    color = Slate400,
+                                    color = ledgerColors.textSubtle,
                                     textAlign = TextAlign.Center
                                 )
                             }
@@ -413,8 +415,8 @@ fun BudgetManagementPage(
                                     .fillMaxWidth()
                                     .clickable { editingCategoryBudget = cat },
                                 shape = RoundedCornerShape(12.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color.White),
-                                border = BorderStroke(1.dp, Slate200)
+                                colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+                                border = BorderStroke(1.dp, colorScheme.outline)
                             ) {
                                 Column(modifier = Modifier.padding(16.dp)) {
                                     Row(
@@ -430,7 +432,7 @@ fun BudgetManagementPage(
                                                         try {
                                                             Color(android.graphics.Color.parseColor(cat.color))
                                                         } catch (_: Exception) {
-                                                            PrimaryTeal
+                                                            colorScheme.primary
                                                         },
                                                         CircleShape
                                                     )
@@ -440,19 +442,19 @@ fun BudgetManagementPage(
                                                 text = CategoryUiHelper.getLocalizedCategoryName(context, cat.category),
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = Slate800
+                                                color = colorScheme.onSurface
                                             )
                                             if (cat.level == "over") {
                                                 Spacer(modifier = Modifier.width(6.dp))
                                                 Surface(
                                                     shape = RoundedCornerShape(4.dp),
-                                                    color = Color(0xFFFEE2E2)
+                                                    color = ledgerColors.expenseBg
                                                 ) {
                                                     Text(
                                                         text = stringResource(R.string.budget_status_over),
                                                         fontSize = 10.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = Color(0xFFDC2626),
+                                                        color = ledgerColors.expense,
                                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                                     )
                                                 }
@@ -460,13 +462,13 @@ fun BudgetManagementPage(
                                                 Spacer(modifier = Modifier.width(6.dp))
                                                 Surface(
                                                     shape = RoundedCornerShape(4.dp),
-                                                    color = Color(0xFFFEF3C7)
+                                                    color = ledgerColors.warningBg
                                                 ) {
                                                     Text(
                                                         text = stringResource(R.string.budget_status_reached),
                                                         fontSize = 10.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = Color(0xFFD97706),
+                                                        color = ledgerColors.warning,
                                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                                     )
                                                 }
@@ -474,13 +476,13 @@ fun BudgetManagementPage(
                                                 Spacer(modifier = Modifier.width(6.dp))
                                                 Surface(
                                                     shape = RoundedCornerShape(4.dp),
-                                                    color = Color(0xFFFEF3C7)
+                                                    color = ledgerColors.warningBg
                                                 ) {
                                                     Text(
                                                         text = stringResource(R.string.budget_status_warn),
                                                         fontSize = 10.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = Color(0xFFD97706),
+                                                        color = ledgerColors.warning,
                                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                                     )
                                                 }
@@ -493,9 +495,9 @@ fun BudgetManagementPage(
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = when (cat.level) {
-                                                    "over" -> Color(0xFFDC2626)
-                                                    "warn", "reached" -> Color(0xFFD97706)
-                                                    else -> PrimaryTeal
+                                                    "over" -> ledgerColors.expense
+                                                    "warn", "reached" -> ledgerColors.warning
+                                                    else -> colorScheme.primary
                                                 }
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
@@ -506,7 +508,7 @@ fun BudgetManagementPage(
                                                 Icon(
                                                     imageVector = Icons.Default.Edit,
                                                     contentDescription = stringResource(R.string.common_edit),
-                                                    tint = Slate400,
+                                                    tint = ledgerColors.textSubtle,
                                                     modifier = Modifier.size(16.dp)
                                                 )
                                             }
@@ -521,20 +523,20 @@ fun BudgetManagementPage(
                                         Text(
                                             text = stringResource(R.string.budget_spent_limit_fmt, String.format(Locale.getDefault(), "%.2f", cat.spent), String.format(Locale.getDefault(), "%.2f", cat.limit)),
                                             fontSize = 11.sp,
-                                            color = Slate500
+                                            color = ledgerColors.textMuted
                                         )
                                         if (cat.remaining < 0) {
                                             Text(
                                                 text = stringResource(R.string.budget_overspent_format, String.format(Locale.getDefault(), "RM %.2f", -cat.remaining)),
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color(0xFFDC2626)
+                                                color = ledgerColors.expense
                                             )
                                         } else {
                                             Text(
                                                 text = stringResource(R.string.budget_remaining_format, String.format(Locale.getDefault(), "RM %.2f", cat.remaining)),
                                                 fontSize = 11.sp,
-                                                color = Slate500
+                                                color = ledgerColors.textMuted
                                             )
                                         }
                                     }
@@ -542,9 +544,9 @@ fun BudgetManagementPage(
                                     Spacer(modifier = Modifier.height(6.dp))
                                     val catPct = (cat.pct / 100.0).toFloat().coerceIn(0f, 1f)
                                     val cBarColor = when (cat.level) {
-                                        "over" -> Color(0xFFEF4444)
-                                        "warn", "reached" -> Color(0xFFF59E0B)
-                                        else -> PrimaryTeal
+                                        "over" -> ledgerColors.expense
+                                        "warn", "reached" -> ledgerColors.warning
+                                        else -> colorScheme.primary
                                     }
                                     LinearProgressIndicator(
                                         progress = { catPct },
@@ -553,7 +555,7 @@ fun BudgetManagementPage(
                                             .height(6.dp)
                                             .clip(RoundedCornerShape(3.dp)),
                                         color = cBarColor,
-                                        trackColor = Slate100
+                                        trackColor = colorScheme.outlineVariant
                                     )
                                 }
                             }
@@ -579,13 +581,13 @@ fun BudgetManagementPage(
         }
         AlertDialog(
             onDismissRequest = { showSetOverallDialog = false },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
             title = {
                 Text(
                     text = stringResource(R.string.budget_set_dialog_title),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
@@ -593,17 +595,17 @@ fun BudgetManagementPage(
                     Text(
                         text = stringResource(R.string.budget_overall_dialog_tip),
                         fontSize = 13.sp,
-                        color = Slate500
+                        color = ledgerColors.textMuted
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedTextField(
                         value = limitInput,
                         onValueChange = { limitInput = it },
-                        label = { Text(stringResource(R.string.budget_overall_limit_label), color = Slate600) },
-                        placeholder = { Text(stringResource(R.string.budget_amount_hint), color = Slate400) },
+                        label = { Text(stringResource(R.string.budget_overall_limit_label)) },
+                        placeholder = { Text(stringResource(R.string.budget_amount_hint)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = LocalTextStyle.current.copy(color = Slate900),
+                        textStyle = LocalTextStyle.current.copy(color = colorScheme.onSurface),
                         colors = ledgerInputColors()
                     )
                 }
@@ -626,7 +628,7 @@ fun BudgetManagementPage(
                         }
                     },
                     enabled = !isSubmitting,
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                    colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid),
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
                     Text(stringResource(R.string.budget_save_btn), color = Color.White)
@@ -637,7 +639,7 @@ fun BudgetManagementPage(
                     onClick = { showSetOverallDialog = false },
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text(stringResource(R.string.budget_cancel_btn), color = Slate600)
+                    Text(stringResource(R.string.budget_cancel_btn), color = colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -650,13 +652,13 @@ fun BudgetManagementPage(
         }
         AlertDialog(
             onDismissRequest = { editingCategoryBudget = null },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
             title = {
                 Text(
                     text = stringResource(R.string.budget_set_cat_dialog_title, cat.category),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
@@ -664,17 +666,17 @@ fun BudgetManagementPage(
                     Text(
                         text = stringResource(R.string.budget_cat_dialog_tip_fmt, CategoryUiHelper.getLocalizedCategoryName(context, cat.category)),
                         fontSize = 13.sp,
-                        color = Slate500
+                        color = ledgerColors.textMuted
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedTextField(
                         value = catLimitInput,
                         onValueChange = { catLimitInput = it },
-                        label = { Text(stringResource(R.string.budget_limit_myr_label), color = Slate600) },
-                        placeholder = { Text(stringResource(R.string.budget_amount_hint), color = Slate400) },
+                        label = { Text(stringResource(R.string.budget_limit_myr_label)) },
+                        placeholder = { Text(stringResource(R.string.budget_amount_hint)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = LocalTextStyle.current.copy(color = Slate900),
+                        textStyle = LocalTextStyle.current.copy(color = colorScheme.onSurface),
                         colors = ledgerInputColors()
                     )
                 }
@@ -699,7 +701,7 @@ fun BudgetManagementPage(
                         enabled = !isSubmitting,
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     ) {
-                        Text(stringResource(R.string.budget_delete_btn), color = Color(0xFFDC2626))
+                        Text(stringResource(R.string.budget_delete_btn), color = ledgerColors.expense)
                     }
 
                     Button(
@@ -719,7 +721,7 @@ fun BudgetManagementPage(
                             }
                         },
                         enabled = !isSubmitting,
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                        colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid),
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     ) {
                         Text(stringResource(R.string.budget_save_btn), color = Color.White)
@@ -731,7 +733,7 @@ fun BudgetManagementPage(
                     onClick = { editingCategoryBudget = null },
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text(stringResource(R.string.budget_cancel_btn), color = Slate600)
+                    Text(stringResource(R.string.budget_cancel_btn), color = colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -743,13 +745,13 @@ fun BudgetManagementPage(
         var newCatLimit by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showAddCategoryBudgetDialog = false },
-            containerColor = Color.White,
+            containerColor = colorScheme.surface,
             title = {
                 Text(
                     text = stringResource(R.string.budget_add_category_btn),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate900
+                    color = colorScheme.onSurface
                 )
             },
             text = {
@@ -757,25 +759,25 @@ fun BudgetManagementPage(
                     Text(
                         text = stringResource(R.string.budget_cat_dialog_hint),
                         fontSize = 13.sp,
-                        color = Slate500
+                        color = ledgerColors.textMuted
                     )
                     OutlinedTextField(
                         value = newCatName,
                         onValueChange = { newCatName = it },
-                        label = { Text(stringResource(R.string.budget_cat_name_label), color = Slate600) },
+                        label = { Text(stringResource(R.string.budget_cat_name_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = LocalTextStyle.current.copy(color = Slate900),
+                        textStyle = LocalTextStyle.current.copy(color = colorScheme.onSurface),
                         colors = ledgerInputColors()
                     )
                     OutlinedTextField(
                         value = newCatLimit,
                         onValueChange = { newCatLimit = it },
-                        label = { Text(stringResource(R.string.budget_monthly_limit_label), color = Slate600) },
-                        placeholder = { Text(stringResource(R.string.budget_monthly_limit_placeholder), color = Slate400) },
+                        label = { Text(stringResource(R.string.budget_monthly_limit_label)) },
+                        placeholder = { Text(stringResource(R.string.budget_monthly_limit_placeholder)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        textStyle = LocalTextStyle.current.copy(color = Slate900),
+                        textStyle = LocalTextStyle.current.copy(color = colorScheme.onSurface),
                         colors = ledgerInputColors()
                     )
                 }
@@ -803,7 +805,7 @@ fun BudgetManagementPage(
                         }
                     },
                     enabled = !isSubmitting,
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                    colors = ButtonDefaults.buttonColors(containerColor = ledgerColors.brandSolid),
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
                     Text(stringResource(R.string.budget_save_btn), color = Color.White)
@@ -814,7 +816,7 @@ fun BudgetManagementPage(
                     onClick = { showAddCategoryBudgetDialog = false },
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text(stringResource(R.string.budget_cancel_btn), color = Slate600)
+                    Text(stringResource(R.string.budget_cancel_btn), color = colorScheme.onSurfaceVariant)
                 }
             }
         )

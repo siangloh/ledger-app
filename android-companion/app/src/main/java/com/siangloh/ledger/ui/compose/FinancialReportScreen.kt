@@ -350,30 +350,37 @@ fun FinancialReportScreen(
         }
     }
 
+    val ledgerColors = LocalLedgerColors.current
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.report_title),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Slate900
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.common_back),
-                            tint = Slate800
+            Column {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(R.string.report_title),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
-            )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.common_back),
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
         },
-        containerColor = Slate50
+        containerColor = MaterialTheme.colorScheme.background
     ) { paddingValues ->
         if (isLoading) {
             Box(
@@ -382,7 +389,7 @@ fun FinancialReportScreen(
                     .padding(paddingValues),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(color = PrimaryTeal)
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
         } else {
             LazyColumn(
@@ -398,8 +405,8 @@ fun FinancialReportScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        border = BorderStroke(1.dp, Slate200)
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -409,7 +416,7 @@ fun FinancialReportScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(Slate100)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
                                     .padding(3.dp)
                             ) {
                                 PeriodModePill(
@@ -435,7 +442,7 @@ fun FinancialReportScreen(
                                     Icon(
                                         imageVector = Icons.Rounded.ChevronLeft,
                                         contentDescription = stringResource(R.string.report_prev_period),
-                                        tint = Slate700
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -443,19 +450,19 @@ fun FinancialReportScreen(
                                         text = report.periodLabel,
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = Slate900
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
                                         text = stringResource(R.string.report_tx_count_fmt, report.transactionCount),
                                         fontSize = 11.5.sp,
-                                        color = Slate500
+                                        color = ledgerColors.textMuted
                                     )
                                 }
                                 IconButton(onClick = { stepPeriod(1) }) {
                                     Icon(
                                         imageVector = Icons.Rounded.ChevronRight,
                                         contentDescription = stringResource(R.string.report_next_period),
-                                        tint = Slate700
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -468,7 +475,7 @@ fun FinancialReportScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = PrimaryTeal)
+                        colors = CardDefaults.cardColors(containerColor = ledgerColors.brandSolid)
                     ) {
                         Column(modifier = Modifier.padding(18.dp)) {
                             Text(
@@ -489,7 +496,7 @@ fun FinancialReportScreen(
                             Spacer(modifier = Modifier.height(12.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 HeroMetricColumn(
                                     label = stringResource(R.string.report_income_label),
@@ -520,13 +527,15 @@ fun FinancialReportScreen(
                         ReportMetricTile(
                             title = stringResource(R.string.report_savings_rate_label),
                             value = String.format(Locale.US, "%.1f%%", report.savingsRate),
-                            accent = if (report.savingsRate >= 20.0) IncomeGreen else if (report.savingsRate >= 0.0) PrimaryTeal else ExpenseRed,
+                            accent = if (report.savingsRate >= 20.0) ledgerColors.income
+                            else if (report.savingsRate >= 0.0) MaterialTheme.colorScheme.primary
+                            else ledgerColors.expense,
                             modifier = Modifier.weight(1f)
                         )
                         ReportMetricTile(
                             title = stringResource(R.string.report_daily_avg_label),
                             value = "RM ${String.format(Locale.US, "%,.2f", report.dailyAverageExpense)}",
-                            accent = Slate900,
+                            accent = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -540,8 +549,8 @@ fun FinancialReportScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        border = BorderStroke(1.dp, Slate200)
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
@@ -551,7 +560,7 @@ fun FinancialReportScreen(
                                 text = compareTitle,
                                 fontSize = 14.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Slate900
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             ComparisonRow(
                                 label = stringResource(R.string.report_expense_label),
@@ -559,7 +568,7 @@ fun FinancialReportScreen(
                                 prevAmount = report.prevExpense,
                                 positiveIsGood = false
                             )
-                            HorizontalDivider(color = Slate100)
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             ComparisonRow(
                                 label = stringResource(R.string.report_income_label),
                                 changePct = report.incomeChangePct,
@@ -575,8 +584,8 @@ fun FinancialReportScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        border = BorderStroke(1.dp, Slate200)
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
@@ -586,14 +595,14 @@ fun FinancialReportScreen(
                                 text = stringResource(R.string.report_top_categories_title),
                                 fontSize = 14.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Slate900
+                                color = MaterialTheme.colorScheme.onSurface
                             )
 
                             if (report.topCategories.isEmpty()) {
                                 Text(
                                     text = stringResource(R.string.report_no_expense_data),
                                     fontSize = 13.sp,
-                                    color = Slate500,
+                                    color = ledgerColors.textMuted,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(vertical = 12.dp),
@@ -616,14 +625,18 @@ fun FinancialReportScreen(
                                                     modifier = Modifier
                                                         .size(22.dp)
                                                         .clip(CircleShape)
-                                                        .background(if (idx == 0) Teal50 else Slate100),
+                                                        .background(
+                                                            if (idx == 0) MaterialTheme.colorScheme.primaryContainer
+                                                            else MaterialTheme.colorScheme.surfaceVariant
+                                                        ),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Text(
                                                         text = "${idx + 1}",
                                                         fontSize = 11.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = if (idx == 0) PrimaryTeal else Slate600
+                                                        color = if (idx == 0) MaterialTheme.colorScheme.primary
+                                                        else MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
                                                 }
                                                 Spacer(modifier = Modifier.width(8.dp))
@@ -631,16 +644,19 @@ fun FinancialReportScreen(
                                                     text = localizedCat,
                                                     fontSize = 13.5.sp,
                                                     fontWeight = FontWeight.SemiBold,
-                                                    color = Slate800,
+                                                    color = MaterialTheme.colorScheme.onSurface,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                             }
+                                            Spacer(modifier = Modifier.width(8.dp))
                                             Text(
                                                 text = "RM ${String.format(Locale.US, "%,.2f", item.amount)} (${String.format(Locale.US, "%.1f%%", item.percentage)})",
                                                 fontSize = 12.5.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = Slate700
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                         }
                                         LinearProgressIndicator(
@@ -649,8 +665,8 @@ fun FinancialReportScreen(
                                                 .fillMaxWidth()
                                                 .height(7.dp)
                                                 .clip(RoundedCornerShape(4.dp)),
-                                            color = if (idx == 0) PrimaryTeal else Teal500,
-                                            trackColor = Slate100
+                                            color = if (idx == 0) MaterialTheme.colorScheme.primary else ledgerColors.savings,
+                                            trackColor = MaterialTheme.colorScheme.surfaceVariant
                                         )
                                     }
                                 }
@@ -671,7 +687,10 @@ fun FinancialReportScreen(
                                 .weight(1f)
                                 .height(46.dp),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ledgerColors.brandSolid,
+                                contentColor = Color.White
+                            )
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Print,
@@ -693,8 +712,10 @@ fun FinancialReportScreen(
                                 .weight(1f)
                                 .height(46.dp),
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, PrimaryTeal),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryTeal)
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.primary
+                            )
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Share,
@@ -725,7 +746,7 @@ private fun PeriodModePill(
 ) {
     Surface(
         shape = RoundedCornerShape(8.dp),
-        color = if (selected) Color.White else Color.Transparent,
+        color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
         shadowElevation = if (selected) 1.dp else 0.dp,
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
@@ -735,7 +756,7 @@ private fun PeriodModePill(
             text = label,
             fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) PrimaryTeal else Slate600,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(vertical = 8.dp)
         )
@@ -752,7 +773,10 @@ private fun HeroMetricColumn(
         Text(
             text = label,
             fontSize = 11.sp,
-            color = Color.White.copy(alpha = 0.78f)
+            color = Color.White.copy(alpha = 0.78f),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
@@ -761,6 +785,7 @@ private fun HeroMetricColumn(
             fontWeight = FontWeight.Bold,
             color = Color.White,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -773,24 +798,28 @@ private fun ReportMetricTile(
     accent: Color,
     modifier: Modifier = Modifier
 ) {
+    val ledgerColors = LocalLedgerColors.current
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
                 text = title,
                 fontSize = 12.sp,
-                color = Slate500
+                color = ledgerColors.textMuted
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = value,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = accent
+                color = accent,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -803,6 +832,7 @@ private fun ComparisonRow(
     prevAmount: Double,
     positiveIsGood: Boolean
 ) {
+    val ledgerColors = LocalLedgerColors.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -813,7 +843,7 @@ private fun ComparisonRow(
                 text = label,
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Slate800
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = stringResource(
@@ -821,7 +851,7 @@ private fun ComparisonRow(
                     String.format(Locale.US, "%,.2f", prevAmount)
                 ),
                 fontSize = 11.5.sp,
-                color = Slate500
+                color = ledgerColors.textMuted
             )
         }
         if (changePct == null) {
@@ -829,19 +859,19 @@ private fun ComparisonRow(
                 text = "--",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Slate400
+                color = ledgerColors.textSubtle
             )
         } else {
             val isUp = changePct >= 0.0
             val color = when {
-                abs(changePct) < 0.05 -> Slate500
-                (isUp && positiveIsGood) || (!isUp && !positiveIsGood) -> IncomeGreen
-                else -> ExpenseRed
+                abs(changePct) < 0.05 -> ledgerColors.textMuted
+                (isUp && positiveIsGood) || (!isUp && !positiveIsGood) -> ledgerColors.income
+                else -> ledgerColors.expense
             }
             val sign = if (isUp) "+" else ""
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = color.copy(alpha = 0.1f)
+                color = color.copy(alpha = if (ledgerColors.isDark) 0.18f else 0.1f)
             ) {
                 Text(
                     text = "$sign${String.format(Locale.US, "%.1f%%", changePct)}",
