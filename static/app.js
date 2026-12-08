@@ -302,30 +302,67 @@ function hasFromSavingsTag(tagsStr) {
     });
 }
 
-function toggleFromSavingsTagValue(tagsStr, enabled) {
+function extractSavingsGoalName(tagsStr) {
+  if (!tagsStr) return '';
+  const parts = String(tagsStr).split(/[,，]+/);
+  for (let i = 0; i < parts.length; i++) {
+    const clean = parts[i].trim().replace(/^#+/, '').trim();
+    if (clean.startsWith('储蓄目标:') || clean.startsWith('储蓄目标：')) {
+      const name = clean.slice(5).trim();
+      if (name) return name;
+    }
+  }
+  return '';
+}
+
+function toggleFromSavingsTagValue(tagsStr, enabled, goalName) {
   const raw = String(tagsStr || '').trim();
   const parts = raw
     ? raw.split(/[,，]+/).map(function (p) { return p.trim(); }).filter(function (p) {
         if (!p) return false;
-        const clean = p.replace(/^#+/, '').toLowerCase();
-        return clean !== '动用储蓄' && clean !== 'from_savings';
+        const clean = p.replace(/^#+/, '').trim();
+        const lower = clean.toLowerCase();
+        if (lower === '动用储蓄' || lower === 'from_savings') return false;
+        if (clean.startsWith('储蓄目标:') || clean.startsWith('储蓄目标：')) return false;
+        return true;
       })
     : [];
   if (enabled) {
     parts.push('动用储蓄');
+    const cleanGoal = String(goalName || '').trim();
+    if (cleanGoal) {
+      parts.push('储蓄目标:' + cleanGoal);
+    }
   }
   return parts.join(', ');
 }
 
-function syncFromSavingsTagInInput(tagsInput, enabled) {
+function syncFromSavingsTagInInput(tagsInput, enabled, goalName) {
   if (!tagsInput) return;
-  tagsInput.value = toggleFromSavingsTagValue(tagsInput.value, !!enabled);
+  tagsInput.value = toggleFromSavingsTagValue(tagsInput.value, !!enabled, goalName);
+}
+
+function _getSelectedSavingsGoalName() {
+  const sel = document.getElementById('savingsGoalSelect');
+  if (!sel || !sel.value) return '';
+  const opt = sel.options[sel.selectedIndex];
+  return (opt && opt.dataset && opt.dataset.goalName) ? opt.dataset.goalName : '';
+}
+
+function onSavingsGoalSelectChange() {
+  const fromSavingsCheckbox = document.getElementById('fromSavingsCheckbox');
+  const tagsInput = document.querySelector('#quickAddForm input[name="tags"]');
+  const active = !!(fromSavingsCheckbox && fromSavingsCheckbox.checked);
+  if (tagsInput && active) {
+    syncFromSavingsTagInInput(tagsInput, true, _getSelectedSavingsGoalName());
+  }
 }
 
 function _applyFromSavingsState(isExpense, isFromSavings) {
   const fromSavingsInput = document.getElementById('fromSavingsInput');
   const fromSavingsBox = document.getElementById('fromSavingsCategoryBox');
   const fromSavingsCheckbox = document.getElementById('fromSavingsCheckbox');
+  const savingsGoalSelect = document.getElementById('savingsGoalSelect');
   const quickChips = document.getElementById('quickChipsRow');
   const tagsInput = document.querySelector('#quickAddForm input[name="tags"]');
   const active = !!(isExpense && isFromSavings);
@@ -339,14 +376,21 @@ function _applyFromSavingsState(isExpense, isFromSavings) {
   if (fromSavingsBox) {
     fromSavingsBox.style.display = active ? 'block' : 'none';
   }
+  if (!active && savingsGoalSelect) {
+    savingsGoalSelect.value = '';
+  }
   if (quickChips) {
     quickChips.style.display = (isExpense && !active) ? 'flex' : 'none';
   }
   if (tagsInput) {
     const currentlyTagged = hasFromSavingsTag(tagsInput.value);
-    if (active && !currentlyTagged) {
-      syncFromSavingsTagInInput(tagsInput, true);
-    } else if (!active && currentlyTagged) {
+    const currentlyGoal = extractSavingsGoalName(tagsInput.value);
+    if (active) {
+      const selectedGoal = _getSelectedSavingsGoalName() || currentlyGoal;
+      if (!currentlyTagged || selectedGoal !== currentlyGoal) {
+        syncFromSavingsTagInInput(tagsInput, true, selectedGoal);
+      }
+    } else if (currentlyTagged || currentlyGoal) {
       syncFromSavingsTagInInput(tagsInput, false);
     }
   }
@@ -473,7 +517,9 @@ window.onTypeChange = onTypeChange;
 window.populateCategories = populateCategories;
 window.onExpenseModeChange = onExpenseModeChange;
 window.onFromSavingsToggleChange = onFromSavingsToggleChange;
+window.onSavingsGoalSelectChange = onSavingsGoalSelectChange;
 window.hasFromSavingsTag = hasFromSavingsTag;
+window.extractSavingsGoalName = extractSavingsGoalName;
 window.toggleFromSavingsTagValue = toggleFromSavingsTagValue;
 window.syncFromSavingsTagInInput = syncFromSavingsTagInInput;
 window.quickFillForm = quickFillForm;
@@ -916,11 +962,21 @@ function attachQuickAddFormAjax() {
               Array.from(savingsSelect.options).forEach(opt => {
                 const catName = opt.value;
                 if (catName) {
+                  const bal = data.savings_pool[catName] || 0;
                   const balLabel = window.t ? window.t('accounts.balance', '结余') : '结余';
                   opt.textContent = `${catName} (${balLabel}: ${curSym} ${Number(bal).toFixed(2)})`;
                 }
               });
             }
+          }
+
+          // 若关联了储蓄目标或动用储蓄，立即刷新储蓄目标卡片进度条与下拉余额
+          const savingsGoalSel = document.getElementById('savingsGoalSelect');
+          if (savingsGoalSel) {
+            savingsGoalSel.value = '';
+          }
+          if (typeof window.loadSavingsGoals === 'function') {
+            window.loadSavingsGoals();
           }
         }
       } else {
@@ -6420,16 +6476,69 @@ window.toggleBudgetDashExpand = function () {
     }).join('');
   }
 
+  function populateSavingsGoalSelects(goals) {
+    const selects = document.querySelectorAll('select[name="savings_goal_id"]');
+    if (!selects || selects.length === 0) return;
+    const sym = window.LEDGER_CURRENCY_SYMBOL || 'RM';
+    selects.forEach(function (sel) {
+      const prevVal = sel.value || '';
+      const preselectName = (sel.dataset && sel.dataset.preselectName) ? sel.dataset.preselectName : '';
+      let html = '<option value="">一般储蓄 (不指定目标)</option>';
+      let matchedId = '';
+      (goals || []).forEach(function (g) {
+        const gId = String(g.id);
+        const gName = g.name || '';
+        const emoji = g.emoji || '🎯';
+        const curAmt = Number(g.current_amount || 0).toFixed(2);
+        if (!prevVal && preselectName && gName === preselectName) {
+          matchedId = gId;
+        }
+        html += `<option value="${escapeHtml(gId)}" data-goal-name="${escapeHtml(gName)}">${escapeHtml(emoji)} ${escapeHtml(gName)} (${escapeHtml(sym)} ${curAmt})</option>`;
+      });
+      sel.innerHTML = html;
+      if (prevVal) {
+        sel.value = prevVal;
+      } else if (matchedId) {
+        sel.value = matchedId;
+        if (sel.dataset) delete sel.dataset.preselectName;
+      }
+    });
+  }
+
+  window.ensureSavingsGoalsLoaded = async function () {
+    if (_savingsGoalsCache && _savingsGoalsCache.length > 0) {
+      return _savingsGoalsCache;
+    }
+    try {
+      const resp = await fetch('/api/savings-goals', { credentials: 'same-origin' });
+      if (!resp.ok) return _savingsGoalsCache;
+      const data = await resp.json();
+      if (data && data.ok) {
+        _savingsGoalsCache = data.goals || [];
+        window.SAVINGS_GOALS_CACHE = _savingsGoalsCache;
+        populateSavingsGoalSelects(_savingsGoalsCache);
+      }
+    } catch (err) {
+      console.error('Failed to ensure savings goals:', err);
+    }
+    return _savingsGoalsCache;
+  };
+
   window.loadSavingsGoals = async function () {
     const grid = document.getElementById('savingsGoalsGrid');
-    if (!grid) return;
+    const goalSelects = document.querySelectorAll('select[name="savings_goal_id"]');
+    if (!grid && (!goalSelects || goalSelects.length === 0)) return;
     try {
       const resp = await fetch('/api/savings-goals', { credentials: 'same-origin' });
       if (!resp.ok) return;
       const data = await resp.json();
       if (data && data.ok) {
         _savingsGoalsCache = data.goals || [];
-        renderSavingsGoals(_savingsGoalsCache, data.total_saved || 0, data.total_target || 0);
+        window.SAVINGS_GOALS_CACHE = _savingsGoalsCache;
+        if (grid) {
+          renderSavingsGoals(_savingsGoalsCache, data.total_saved || 0, data.total_target || 0);
+        }
+        populateSavingsGoalSelects(_savingsGoalsCache);
       }
     } catch (err) {
       console.error('Failed to load savings goals:', err);

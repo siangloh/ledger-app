@@ -25,6 +25,7 @@ object TransactionDraftHolder {
     var incomeGroup by mutableStateOf("main")
     var isDetailsExpanded by mutableStateOf(false)
     var isFromSavings by mutableStateOf(false)
+    var selectedSavingsGoalId by mutableStateOf<String?>(null)
 
     private var currentDraftUserKey: String? = null
     private var isInitialized = false
@@ -61,6 +62,7 @@ object TransactionDraftHolder {
                 incomeGroup = prefs.getString("incomeGroup", "main") ?: "main"
                 isDetailsExpanded = prefs.getBoolean("isDetailsExpanded", false)
                 isFromSavings = prefs.getBoolean("isFromSavings", false)
+                selectedSavingsGoalId = prefs.getString("selectedSavingsGoalId", null)?.takeIf { it.isNotBlank() }
             }
         }
     }
@@ -83,6 +85,7 @@ object TransactionDraftHolder {
             putString("incomeGroup", incomeGroup)
             putBoolean("isDetailsExpanded", isDetailsExpanded)
             putBoolean("isFromSavings", isFromSavings)
+            if (selectedSavingsGoalId != null) putString("selectedSavingsGoalId", selectedSavingsGoalId) else remove("selectedSavingsGoalId")
             apply()
         }
     }
@@ -99,6 +102,7 @@ object TransactionDraftHolder {
         incomeGroup = "main"
         isDetailsExpanded = false
         isFromSavings = false
+        selectedSavingsGoalId = null
 
         context?.let { ctx ->
             val activeKey = getPrefKey(ctx)

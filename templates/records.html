@@ -1033,6 +1033,27 @@ async function openEditRecordModal(txId) {
     savingsOptsHtml = `<option value="默认储蓄">${defSav}</option>`;
   }
 
+  // 4b. 构建专项储蓄目标选项
+  const lblSavingsGoal = window.t ? window.t('dashboard.savings_goal_label', '关联储蓄目标（选填）：') : '关联储蓄目标（选填）：';
+  let savingsGoalsList = Array.isArray(window.SAVINGS_GOALS_CACHE) ? window.SAVINGS_GOALS_CACHE : [];
+  if (typeof window.ensureSavingsGoalsLoaded === 'function') {
+    try {
+      savingsGoalsList = await window.ensureSavingsGoalsLoaded();
+    } catch (e) {
+      console.debug('Failed to load savings goals for edit modal:', e);
+    }
+  }
+  const preselectedGoalName = (typeof window.extractSavingsGoalName === 'function' ? window.extractSavingsGoalName(rowData.tags) : '') || '';
+  const escHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let savingsGoalOptsHtml = '<option value="">一般储蓄 (不指定目标)</option>';
+  savingsGoalsList.forEach(g => {
+    const gName = g.name || '';
+    const isSel = (preselectedGoalName && gName === preselectedGoalName) ? 'selected' : '';
+    const emoji = g.emoji || '🎯';
+    const curAmt = Number(g.current_amount || 0).toFixed(2);
+    savingsGoalOptsHtml += `<option value="${escHtml(g.id)}" data-goal-name="${escHtml(gName)}" ${isSel}>${escHtml(emoji)} ${escHtml(gName)} (${escHtml(sym)} ${curAmt})</option>`;
+  });
+
   // 5. 弹出 SweetAlert2 交互表单
   Swal.fire({
     title: dlgTitle,
@@ -1065,6 +1086,10 @@ async function openEditRecordModal(txId) {
           <label class="from-savings-label" style="font-size:12.5px; font-weight:600; display:block; margin-bottom:4px; color:var(--ink-soft);">${lblFromSavings}</label>
           <select id="swalEditFromSavingsSelect" class="from-savings-select" style="width: 100%; height: 38px; border-radius: 8px; font-size: 13.5px;">
             ${savingsOptsHtml}
+          </select>
+          <label class="from-savings-label" style="font-size:12.5px; font-weight:600; display:block; margin-top:10px; margin-bottom:4px; color:var(--ink-soft);">${lblSavingsGoal}</label>
+          <select id="swalEditSavingsGoalSelect" class="from-savings-select" style="width: 100%; height: 38px; border-radius: 8px; font-size: 13.5px;">
+            ${savingsGoalOptsHtml}
           </select>
         </div>
 
@@ -1122,16 +1147,27 @@ async function openEditRecordModal(txId) {
       const fromSavingsToggleRow = popup.querySelector('#swalEditFromSavingsToggleRow');
       const fromSavingsCheckbox = popup.querySelector('#swalEditFromSavingsCheckbox');
       const fromSavingsBox = popup.querySelector('#swalEditFromSavingsBox');
+      const savingsGoalSelect = popup.querySelector('#swalEditSavingsGoalSelect');
       const tagsInput = popup.querySelector('#swalEditTags');
       const categorySelect = popup.querySelector('#swalEditCategory');
 
+      function getSelectedGoalName() {
+        if (!savingsGoalSelect || !savingsGoalSelect.value) return '';
+        const opt = savingsGoalSelect.options[savingsGoalSelect.selectedIndex];
+        return (opt && opt.dataset && opt.dataset.goalName) ? opt.dataset.goalName : '';
+      }
+
       function syncTagsWithSavings(enabled) {
         if (!tagsInput || typeof window.syncFromSavingsTagInInput !== 'function') return;
-        const currentlyTagged = typeof window.hasFromSavingsTag === 'function' ? window.hasFromSavingsTag(tagsInput.value) : false;
-        if (enabled && !currentlyTagged) {
-          window.syncFromSavingsTagInInput(tagsInput, true);
-        } else if (!enabled && currentlyTagged) {
-          window.syncFromSavingsTagInInput(tagsInput, false);
+        const goalName = enabled ? getSelectedGoalName() : '';
+        if (enabled) {
+          window.syncFromSavingsTagInInput(tagsInput, true, goalName);
+        } else {
+          const currentlyTagged = typeof window.hasFromSavingsTag === 'function' ? window.hasFromSavingsTag(tagsInput.value) : false;
+          const currentlyHasGoal = typeof window.extractSavingsGoalName === 'function' ? !!window.extractSavingsGoalName(tagsInput.value) : false;
+          if (currentlyTagged || currentlyHasGoal) {
+            window.syncFromSavingsTagInInput(tagsInput, false);
+          }
         }
       }
 
@@ -1203,6 +1239,12 @@ async function openEditRecordModal(txId) {
           syncFormView();
         });
       }
+      if (savingsGoalSelect) {
+        savingsGoalSelect.addEventListener('change', function () {
+          const isSav = !!(fromSavingsCheckbox && fromSavingsCheckbox.checked);
+          syncTagsWithSavings(isSav);
+        });
+      }
 
       // 初始选中值
       const typeRadio = popup.querySelector(`input[name="swalEditType"][value="${rowData.type || 'expense'}"]`);
@@ -1251,6 +1293,13 @@ async function openEditRecordModal(txId) {
       ));
       const fromSavingsCatSelect = popup.querySelector('#swalEditFromSavingsSelect');
       const fromSavingsCategory = fromSavings && fromSavingsCatSelect ? fromSavingsCatSelect.value : '';
+      const savingsGoalSel = popup.querySelector('#swalEditSavingsGoalSelect');
+      const savingsGoalId = fromSavings && savingsGoalSel ? savingsGoalSel.value : '';
+      const selectedGoalOpt = (fromSavings && savingsGoalSel && savingsGoalId) ? savingsGoalSel.options[savingsGoalSel.selectedIndex] : null;
+      const savingsGoalName = (selectedGoalOpt && selectedGoalOpt.dataset && selectedGoalOpt.dataset.goalName) ? selectedGoalOpt.dataset.goalName : '';
+      const normalizedTags = (typeof window.toggleFromSavingsTagValue === 'function')
+        ? (fromSavings ? window.toggleFromSavingsTagValue(tagsVal, true, savingsGoalName) : window.toggleFromSavingsTagValue(tagsVal, false))
+        : tagsVal;
 
       const dateVal = popup.querySelector('#swalEditDate').value;
       const amountVal = popup.querySelector('#swalEditAmount').value;
@@ -1276,11 +1325,13 @@ async function openEditRecordModal(txId) {
         group_name: type === 'income' ? group : '',
         from_savings: fromSavings,
         from_savings_category: fromSavingsCategory,
+        savings_goal_id: savingsGoalId,
+        savings_goal_name: savingsGoalName,
         date: dateVal,
         amount: amount,
         category: categoryVal,
         note: noteVal,
-        tags: tagsVal
+        tags: normalizedTags
       };
     }
   }).then(async function (result) {
@@ -1331,7 +1382,10 @@ async function openEditRecordModal(txId) {
         let typeHtml = `<span class="tag ${typeClass}">${typeText}</span>`;
         if (v.type === 'expense' && (v.from_savings || (typeof window.hasFromSavingsTag === 'function' && window.hasFromSavingsTag(v.tags)))) {
           const fromSavTitle = window.t ? window.t('dashboard.deduct_from_savings', '从储蓄中扣除') : '从储蓄中扣除';
-          typeHtml += ` <span class="tag tag-savings from-savings-badge" style="margin-left: 4px; font-size: 10px; padding: 2px 6px;" title="${fromSavTitle}">动用储蓄</span>`;
+          const badgeGoalName = v.savings_goal_name || (typeof window.extractSavingsGoalName === 'function' ? window.extractSavingsGoalName(v.tags) : '') || '';
+          const badgeText = badgeGoalName ? `动用储蓄 · ${escHtml(badgeGoalName)}` : '动用储蓄';
+          const badgeTitle = badgeGoalName ? `${fromSavTitle} · ${escHtml(badgeGoalName)}` : fromSavTitle;
+          typeHtml += ` <span class="tag tag-savings from-savings-badge" style="margin-left: 4px; font-size: 10px; padding: 2px 6px;" title="${badgeTitle}">${badgeText}</span>`;
         }
         typeCol.innerHTML = typeHtml;
       }
@@ -1375,7 +1429,7 @@ async function openEditRecordModal(txId) {
             if (!t) return false;
             if (isFromSavRow) {
               const clean = t.replace(/^#+/, '').toLowerCase();
-              if (clean === '动用储蓄' || clean === 'from_savings') return false;
+              if (clean === '动用储蓄' || clean === 'from_savings' || clean.startsWith('储蓄目标:') || clean.startsWith('储蓄目标：')) return false;
             }
             return true;
           }).map(t =>
@@ -1450,6 +1504,9 @@ async function openEditRecordModal(txId) {
       formData.append('from_savings', v.from_savings ? '1' : '0');
       if (v.from_savings && v.from_savings_category) {
         formData.append('from_savings_category', v.from_savings_category);
+      }
+      if (v.from_savings) {
+        formData.append('savings_goal_id', v.savings_goal_id || '');
       }
     }
     formData.append('date', v.date);

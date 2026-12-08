@@ -14,6 +14,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +46,8 @@ import com.siangloh.ledger.data.NativeLedgerApi
 import com.siangloh.ledger.data.TransactionRecord
 import com.siangloh.ledger.data.SavedFilterRecord
 import com.siangloh.ledger.data.AccountRecord
+import com.siangloh.ledger.data.AndroidSavingsGoal
+import com.siangloh.ledger.data.AndroidSavingsGoalStore
 import com.siangloh.ledger.data.entities.PendingTransaction
 import com.siangloh.ledger.sync.SyncWorker
 import com.siangloh.ledger.ui.compose.components.BrandIcon
@@ -2354,6 +2357,9 @@ fun TransactionCard(
     val isFromSavings = remember(tx.type, tx.tags) {
         tx.type == "expense" && LocalLedgerRepository.isFromSavings(tx.tags)
     }
+    val savingsGoalName = remember(tx.tags, isFromSavings) {
+        if (isFromSavings) LocalLedgerRepository.extractSavingsGoalName(tx.tags) else null
+    }
     val displayTag = remember(tx.tags, isFromSavings, context) {
         val raw = if (isFromSavings) LocalLedgerRepository.withFromSavingsTag(tx.tags, false) else tx.tags
         if (raw.isNotBlank()) CategoryUiHelper.getLocalizedTagName(context, raw) else ""
@@ -2468,16 +2474,24 @@ fun TransactionCard(
 
                     // (2.5) 动用储蓄微胶囊
                     if (isFromSavings) {
+                        val fromSavingsLabel = stringResource(R.string.tx_from_savings_badge)
+                        val fromSavingsBadgeText = if (!savingsGoalName.isNullOrBlank()) {
+                            "$fromSavingsLabel · $savingsGoalName"
+                        } else {
+                            fromSavingsLabel
+                        }
                         Surface(
                             shape = RoundedCornerShape(6.dp),
                             color = ledgerColors.savingsBg,
                             border = BorderStroke(0.6.dp, ledgerColors.savingsBorder)
                         ) {
                             Text(
-                                text = stringResource(R.string.tx_from_savings_badge),
+                                text = fromSavingsBadgeText,
                                 fontSize = 10.sp,
                                 color = ledgerColors.savings,
                                 fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                             )
                         }
@@ -2583,7 +2597,11 @@ fun EditTransactionBottomSheet(
     var showRawNotificationDialog by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf(CategoryUiHelper.getLocalizedNote(context, tx.note)) }
     var tags by remember { mutableStateOf(CategoryUiHelper.getLocalizedTagName(context, tx.tags)) }
+    val initialIsFromSavings = remember(tx.id) { tx.type == "expense" && LocalLedgerRepository.isFromSavings(tx.tags) }
+    val initialGoalName = remember(tx.id) { LocalLedgerRepository.extractSavingsGoalName(tx.tags) }
     var isFromSavings by remember { mutableStateOf(LocalLedgerRepository.isFromSavings(tx.tags)) }
+    var savingsGoals by remember { mutableStateOf<List<AndroidSavingsGoal>>(emptyList()) }
+    var selectedSavingsGoalId by remember { mutableStateOf<String?>(null) }
     var txType by remember { mutableStateOf(tx.type) }
     var isSaving by remember { mutableStateOf(false) }
     var accountsList by remember { mutableStateOf(availableAccounts) }
@@ -2599,6 +2617,20 @@ fun EditTransactionBottomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     LaunchedEffect(Unit) {
+        val loadedGoals = withContext(Dispatchers.IO) {
+            try {
+                AndroidSavingsGoalStore.getGoals(context)
+            } catch (e: Exception) {
+                Log.w("RecordsScreen", "Failed to load savings goals in edit sheet: ${e.message}", e)
+                emptyList()
+            }
+        }
+        savingsGoals = loadedGoals
+        if (initialGoalName != null) {
+            selectedSavingsGoalId = loadedGoals.firstOrNull {
+                it.name.equals(initialGoalName, ignoreCase = true)
+            }?.id
+        }
         if (accountsList.isEmpty()) {
             NativeLedgerApi.getAccounts(context).onSuccess {
                 accountsList = it.accounts
@@ -3134,6 +3166,12 @@ fun EditTransactionBottomSheet(
                 onValueChange = {
                     tags = it
                     isFromSavings = LocalLedgerRepository.isFromSavings(it)
+                    val parsedGoalName = LocalLedgerRepository.extractSavingsGoalName(it)
+                    selectedSavingsGoalId = if (isFromSavings && parsedGoalName != null) {
+                        savingsGoals.firstOrNull { g -> g.name.equals(parsedGoalName, ignoreCase = true) }?.id
+                    } else {
+                        null
+                    }
                 },
                 label = { Text(stringResource(R.string.records_edit_tags_label), color = MaterialTheme.colorScheme.onSurfaceVariant) },
                 singleLine = true,
@@ -3142,69 +3180,129 @@ fun EditTransactionBottomSheet(
                 colors = fieldColors
             )
 
-            // 支出动用储蓄开关（仅在支出类型下显示）
+            // 支出动用储蓄开关与储蓄目标选择（仅在支出类型下显示）
             if (txType == "expense") {
                 Spacer(modifier = Modifier.height(12.dp))
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = if (isFromSavings) ledgerColors.savingsBg else MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(1.dp, if (isFromSavings) ledgerColors.savingsBorder else MaterialTheme.colorScheme.outline),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            val next = !isFromSavings
-                            isFromSavings = next
-                            tags = LocalLedgerRepository.withFromSavingsTag(tags, next)
-                        }
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    val next = !isFromSavings
+                                    isFromSavings = next
+                                    if (!next) selectedSavingsGoalId = null
+                                    val chosenGoalName = if (next) {
+                                        savingsGoals.firstOrNull { it.id == selectedSavingsGoalId }?.name
+                                    } else {
+                                        null
+                                    }
+                                    tags = LocalLedgerRepository.withFromSavingsTag(tags, next, chosenGoalName)
+                                }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Savings,
-                                contentDescription = null,
-                                tint = if (isFromSavings) ledgerColors.savings else ledgerColors.textMuted,
-                                modifier = Modifier.size(18.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Savings,
+                                    contentDescription = null,
+                                    tint = if (isFromSavings) ledgerColors.savings else ledgerColors.textMuted,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.tx_from_savings_label),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.tx_from_savings_subtitle),
+                                        fontSize = 11.sp,
+                                        color = ledgerColors.textMuted,
+                                        lineHeight = 14.sp
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(
+                                checked = isFromSavings,
+                                onCheckedChange = { checked ->
+                                    isFromSavings = checked
+                                    if (!checked) selectedSavingsGoalId = null
+                                    val chosenGoalName = if (checked) {
+                                        savingsGoals.firstOrNull { it.id == selectedSavingsGoalId }?.name
+                                    } else {
+                                        null
+                                    }
+                                    tags = LocalLedgerRepository.withFromSavingsTag(tags, checked, chosenGoalName)
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = ledgerColors.brandSolid,
+                                    uncheckedThumbColor = MaterialTheme.colorScheme.surface,
+                                    uncheckedTrackColor = MaterialTheme.colorScheme.outline
+                                )
                             )
-                            Column(modifier = Modifier.weight(1f)) {
+                        }
+
+                        AnimatedVisibility(visible = isFromSavings) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+                            ) {
+                                HorizontalDivider(
+                                    color = ledgerColors.savingsBorder.copy(alpha = 0.6f),
+                                    thickness = 1.dp,
+                                    modifier = Modifier.padding(bottom = 8.dp)
+                                )
                                 Text(
-                                    text = stringResource(R.string.tx_from_savings_label),
-                                    fontSize = 13.sp,
+                                    text = stringResource(R.string.tx_savings_goal_select_label),
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = ledgerColors.savings
                                 )
-                                Text(
-                                    text = stringResource(R.string.tx_from_savings_subtitle),
-                                    fontSize = 11.sp,
-                                    color = ledgerColors.textMuted,
-                                    lineHeight = 14.sp
-                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                LazyRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    item(key = "edit_general_savings") {
+                                        SavingsGoalSelectorChip(
+                                            label = stringResource(R.string.tx_savings_goal_general),
+                                            isSelected = selectedSavingsGoalId == null,
+                                            onClick = {
+                                                selectedSavingsGoalId = null
+                                                tags = LocalLedgerRepository.withFromSavingsTag(tags, true, null)
+                                            }
+                                        )
+                                    }
+                                    items(savingsGoals, key = { it.id }) { goal ->
+                                        val amountFormatted = String.format(Locale.US, "%,.2f", goal.currentAmount)
+                                        SavingsGoalSelectorChip(
+                                            label = "${goal.emoji} ${goal.name} · RM $amountFormatted",
+                                            isSelected = selectedSavingsGoalId == goal.id,
+                                            onClick = {
+                                                selectedSavingsGoalId = goal.id
+                                                tags = LocalLedgerRepository.withFromSavingsTag(tags, true, goal.name)
+                                            }
+                                        )
+                                    }
+                                }
                             }
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
-                            checked = isFromSavings,
-                            onCheckedChange = { checked ->
-                                isFromSavings = checked
-                                tags = LocalLedgerRepository.withFromSavingsTag(tags, checked)
-                            },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = ledgerColors.brandSolid,
-                                uncheckedThumbColor = MaterialTheme.colorScheme.surface,
-                                uncheckedTrackColor = MaterialTheme.colorScheme.outline
-                            )
-                        )
                     }
                 }
             }
@@ -3223,8 +3321,13 @@ fun EditTransactionBottomSheet(
                         Toast.makeText(context, context.getString(R.string.records_edit_transfer_same_account_err), Toast.LENGTH_SHORT).show()
                         return@Button
                     }
+                    val selectedGoal = savingsGoals.firstOrNull { it.id == selectedSavingsGoalId }
                     val finalTags = if (txType == "expense") {
-                        LocalLedgerRepository.withFromSavingsTag(tags, isFromSavings)
+                        LocalLedgerRepository.withFromSavingsTag(
+                            tags,
+                            isFromSavings,
+                            if (isFromSavings) selectedGoal?.name else null
+                        )
                     } else {
                         tags.trim()
                     }
@@ -3242,11 +3345,46 @@ fun EditTransactionBottomSheet(
                             accountId = selectedAccountId,
                             toAccountId = if (txType == "transfer") selectedToAccountId else null
                         )
-                        isSaving = false
                         res.onSuccess {
+                            val oldGoal = if (initialIsFromSavings && initialGoalName != null) {
+                                savingsGoals.firstOrNull { it.name.equals(initialGoalName, ignoreCase = true) }
+                            } else {
+                                null
+                            }
+                            val newGoal = if (txType == "expense" && isFromSavings) selectedGoal else null
+                            if (oldGoal != null || newGoal != null) {
+                                withContext(Dispatchers.IO) {
+                                    try {
+                                        var changed = false
+                                        if (oldGoal != null && newGoal != null && oldGoal.id == newGoal.id) {
+                                            val delta = tx.amount - amt
+                                            if (delta != 0.0) {
+                                                AndroidSavingsGoalStore.adjustAmount(context, newGoal.id, delta)
+                                                changed = true
+                                            }
+                                        } else {
+                                            if (oldGoal != null) {
+                                                AndroidSavingsGoalStore.adjustAmount(context, oldGoal.id, tx.amount)
+                                                changed = true
+                                            }
+                                            if (newGoal != null) {
+                                                AndroidSavingsGoalStore.adjustAmount(context, newGoal.id, -amt)
+                                                changed = true
+                                            }
+                                        }
+                                        if (changed) {
+                                            AndroidSavingsGoalStore.syncWithServer(context)
+                                        }
+                                    } catch (e: Exception) {
+                                        Log.w("RecordsScreen", "Failed to adjust/sync savings goal on edit: ${e.message}", e)
+                                    }
+                                }
+                            }
+                            isSaving = false
                             Toast.makeText(context, context.getString(R.string.records_tx_update_success), Toast.LENGTH_SHORT).show()
                             onSaveSuccess()
                         }.onFailure {
+                            isSaving = false
                             Toast.makeText(context, context.getString(R.string.records_tx_update_failed_fmt, it.message ?: ""), Toast.LENGTH_SHORT).show()
                         }
                     }

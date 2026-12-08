@@ -1145,6 +1145,10 @@
     <string name="tx_from_savings_label">Pay from Savings</string>
     <string name="tx_from_savings_subtitle">Funded from savings without reducing monthly net balance</string>
     <string name="tx_from_savings_badge">From Savings</string>
+    <string name="tx_savings_goal_select_label">Savings Goal</string>
+    <string name="tx_savings_goal_general">General Savings</string>
+    <string name="tx_deposit_goal_select_label">Deposit to Savings Goal (Optional)</string>
+    <string name="tx_deposit_goal_unspecified">Unspecified</string>
 
     <!-- Savings Goals -->
     <string name="savings_goals_title">Savings Goals</string>

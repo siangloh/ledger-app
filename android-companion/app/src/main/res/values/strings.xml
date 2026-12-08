@@ -1215,6 +1215,10 @@
     <string name="tx_from_savings_label">从储蓄中扣除</string>
     <string name="tx_from_savings_subtitle">从已存金额中支出，不扣减本月结余</string>
     <string name="tx_from_savings_badge">动用储蓄</string>
+    <string name="tx_savings_goal_select_label">选择储蓄目标</string>
+    <string name="tx_savings_goal_general">一般储蓄</string>
+    <string name="tx_deposit_goal_select_label">存入储蓄目标（可选）</string>
+    <string name="tx_deposit_goal_unspecified">不指定</string>
 
     <!-- 储蓄目标 -->
     <string name="savings_goals_title">储蓄目标</string>

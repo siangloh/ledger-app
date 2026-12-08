@@ -43,6 +43,7 @@ data class SharedAccountsSummary(
 
 object SharedLedgerEngine {
     const val SAVINGS_DEDUCT_TAG = "动用储蓄"
+    const val SAVINGS_GOAL_TAG_PREFIX = "储蓄目标:"
 
     private val initMutex = Mutex()
     private val writeMutex = Mutex()
@@ -57,13 +58,34 @@ object SharedLedgerEngine {
         }
     }
 
-    fun withSavingsDeductTag(tags: String, enabled: Boolean): String {
+    private fun isSavingsGoalTag(raw: String): Boolean {
+        val token = raw.trim().removePrefix("#").trim()
+        return token.startsWith(SAVINGS_GOAL_TAG_PREFIX)
+    }
+
+    fun extractSavingsGoalName(tags: String): String? {
+        if (tags.isBlank()) return null
+        for (raw in tags.split(',')) {
+            val token = raw.trim().removePrefix("#").trim()
+            if (token.startsWith(SAVINGS_GOAL_TAG_PREFIX)) {
+                val name = token.removePrefix(SAVINGS_GOAL_TAG_PREFIX).trim()
+                if (name.isNotEmpty()) return name
+            }
+        }
+        return null
+    }
+
+    fun withSavingsDeductTag(tags: String, enabled: Boolean, goalName: String? = null): String {
         val cleaned = tags.split(',')
             .map { it.trim() }
-            .filter { it.isNotEmpty() && !isFromSavings(it) }
+            .filter { it.isNotEmpty() && !isFromSavings(it) && !isSavingsGoalTag(it) }
             .toMutableList()
         if (enabled) {
             cleaned.add(SAVINGS_DEDUCT_TAG)
+            val trimmedGoal = goalName?.trim()
+            if (!trimmedGoal.isNullOrBlank()) {
+                cleaned.add("$SAVINGS_GOAL_TAG_PREFIX$trimmedGoal")
+            }
         }
         return cleaned.joinToString(",")
     }

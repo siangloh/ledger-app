@@ -11,7 +11,15 @@ from decimal import Decimal
 from typing import Dict, Any, Optional, Union
 
 from services.source_tracking_service import format_source_display
-from services.savings_service import is_from_savings_tag, is_tx_from_savings
+from services.savings_service import (
+    is_from_savings_tag,
+    is_tx_from_savings,
+    extract_savings_goal_name,
+    toggle_from_savings_tag,
+    set_savings_goal_tag,
+    get_savings_goal_name_by_id,
+    apply_savings_goal_link_for_transaction,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -260,6 +268,7 @@ def get_native_overview_summary(
             'note': r['note'] or '',
             'tags': r['tags'] or '',
             'is_from_savings': is_tx_from_savings(r['type'], r['tags'], r['from_savings']),
+            'savings_goal_name': extract_savings_goal_name(r['tags']),
             'source': disp['source'],
             'channel': disp['channel'],
             'source_label': disp['source_label'],
@@ -561,6 +570,7 @@ def get_native_transactions_list(
             'amount': float(r['amount'] or 0.0),
             'note': r['note'] or '',
             'tags': r['tags'] or '',
+            'savings_goal_name': extract_savings_goal_name(r['tags']),
             'account_id': acc_id,
             'account_name': acc_name or '未指定账户',
             'account_type': acc_type or '',
@@ -712,7 +722,26 @@ def add_native_transaction(user_id: Any, data: Dict[str, Any], db: Any = None) -
         group_name = None
 
     from_savings = 1 if (tx_type == 'expense' and (data.get('from_savings') in (1, '1', True, 'true', 'on') or is_from_savings_tag(tags))) else 0
+    savings_goal_id = data.get('savings_goal_id')
+    linked_goal_name = None
+    if ((tx_type == 'expense' and from_savings) or tx_type == 'savings') and savings_goal_id not in (None, ''):
+        linked_goal_name = apply_savings_goal_link_for_transaction(
+            user_id=str(user_id),
+            tx_type=tx_type,
+            amount=amount,
+            goal_id=savings_goal_id,
+            db=db,
+        )
+        if tx_type == 'expense' and from_savings:
+            tags = toggle_from_savings_tag(tags, True, goal_name=linked_goal_name)
+        elif tx_type == 'savings' and linked_goal_name:
+            tags = set_savings_goal_tag(tags, linked_goal_name)
+    elif tx_type == 'expense' and from_savings:
+        tags = toggle_from_savings_tag(tags, True, goal_name=extract_savings_goal_name(tags))
+
     from_savings_category = (data.get('from_savings_category') or '').strip() if from_savings else None
+    if from_savings and not from_savings_category and linked_goal_name:
+        from_savings_category = linked_goal_name
 
     cur = db.execute('''
         INSERT INTO transactions (user_id, date, type, group_name, category, amount, note, source, created_at, tags, account_id, from_savings, from_savings_category)
@@ -772,7 +801,33 @@ def update_native_transaction_full(user_id: Any, tx_id: int, data: Dict[str, Any
         if not acc:
             return {'ok': False, 'message': '指定的账户不存在或无权访问'}
 
-    from_savings = 1 if (tx_type == 'expense' and (data.get('from_savings') in (1, '1', True, 'true', 'on') or is_from_savings_tag(tags))) else 0
+    raw_from_savings = data.get('from_savings')
+    if raw_from_savings in (0, '0', False, 'false'):
+        from_savings = 0
+    else:
+        from_savings = 1 if (tx_type == 'expense' and (raw_from_savings in (1, '1', True, 'true', 'on') or is_from_savings_tag(tags))) else 0
+
+    if from_savings:
+        if 'savings_goal_id' in data:
+            raw_gid = data.get('savings_goal_id')
+            linked_goal_name = (
+                get_savings_goal_name_by_id(user_id=str(user_id), goal_id=raw_gid, db=db)
+                if raw_gid not in (None, '')
+                else None
+            )
+            tags = toggle_from_savings_tag(tags, True, goal_name=linked_goal_name)
+        else:
+            tags = toggle_from_savings_tag(tags, True, goal_name=extract_savings_goal_name(tags))
+    elif tx_type == 'savings' and 'savings_goal_id' in data:
+        raw_gid = data.get('savings_goal_id')
+        linked_goal_name = (
+            get_savings_goal_name_by_id(user_id=str(user_id), goal_id=raw_gid, db=db)
+            if raw_gid not in (None, '')
+            else None
+        )
+        tags = set_savings_goal_tag(tags, linked_goal_name)
+    elif raw_from_savings in (0, '0', False, 'false') or tx_type != 'expense':
+        tags = toggle_from_savings_tag(tags, False)
 
     db.execute('''
         UPDATE transactions

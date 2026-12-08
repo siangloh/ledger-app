@@ -84,6 +84,8 @@ import androidx.compose.ui.unit.sp
 import com.siangloh.ledger.core.format.formatMoney
 import com.siangloh.ledger.core.format.todayDateString
 import com.siangloh.ledger.data.AppDatabase
+import com.siangloh.ledger.data.SavingsGoal
+import com.siangloh.ledger.data.SavingsGoalStore
 import com.siangloh.ledger.data.SharedLedgerEngine
 import com.siangloh.ledger.data.entities.LocalAccount
 import com.siangloh.ledger.data.entities.LocalCategory
@@ -101,7 +103,10 @@ import com.siangloh.ledger.ui.theme.LocalLedgerExtraColors
 import com.siangloh.ledger.ui.theme.Slate600
 import com.siangloh.ledger.ui.theme.Slate800
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 
 private val TypeKeys = listOf("expense", "income", "savings", "transfer")
@@ -129,6 +134,8 @@ fun SharedAddTab(
     var dateText by remember { mutableStateOf(todayDateString()) }
     var noteText by remember { mutableStateOf("") }
     var payFromSavings by remember { mutableStateOf(false) }
+    var savingsGoals by remember { mutableStateOf<List<SavingsGoal>>(emptyList()) }
+    var selectedSavingsGoalId by remember { mutableStateOf<String?>(null) }
     var detectedChannel by remember { mutableStateOf<String?>(null) }
 
     var accounts by remember { mutableStateOf<List<LocalAccount>>(emptyList()) }
@@ -137,6 +144,20 @@ fun SharedAddTab(
     var selectedToAccountId by remember { mutableStateOf<Int?>(null) }
     var isAmountFocused by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit, dataRevision) {
+        try {
+            val loadedGoals = withContext(Dispatchers.IO) { SavingsGoalStore.getAll() }
+            savingsGoals = loadedGoals
+            if (selectedSavingsGoalId != null && loadedGoals.none { it.id == selectedSavingsGoalId }) {
+                selectedSavingsGoalId = null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (err: Throwable) {
+            println("SharedAddTab savings goals load error: ${err.message}")
+        }
+    }
 
     LaunchedEffect(dataRevision) {
         try {
@@ -170,6 +191,7 @@ fun SharedAddTab(
         if (txType != "expense") {
             payFromSavings = false
         }
+        selectedSavingsGoalId = null
         if (txType == "savings") {
             selectedToAccountId = null
         } else if (txType == "transfer" && (selectedToAccountId == null || selectedToAccountId == selectedAccountId)) {
@@ -668,7 +690,7 @@ fun SharedAddTab(
             }
         }
 
-        // Pay from Savings toggle (expense only)
+        // Pay from Savings toggle + goal selector (expense only)
         if (txType == "expense") {
             val fromSavingsTitle = when (currentLang) {
                 "en" -> "Pay from Savings"
@@ -680,6 +702,16 @@ fun SharedAddTab(
                 "ms" -> "Dibelanjakan daripada simpanan tanpa mengurangkan baki bulanan"
                 else -> "从已存金额中支出，不扣减本月结余"
             }
+            val selectSavingsTitle = when (currentLang) {
+                "en" -> "Select Savings"
+                "ms" -> "Pilih Simpanan"
+                else -> "选择动用的储蓄"
+            }
+            val generalSavingsLabel = when (currentLang) {
+                "en" -> "General Savings"
+                "ms" -> "Simpanan Am"
+                else -> "一般储蓄"
+            }
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -690,52 +722,126 @@ fun SharedAddTab(
                 ),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
-                Row(
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                val next = !payFromSavings
+                                payFromSavings = next
+                                if (!next) selectedSavingsGoalId = null
+                            }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(if (payFromSavings) colorScheme.primary.copy(alpha = 0.16f) else extraColors.pillSurface),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Savings,
+                                contentDescription = null,
+                                tint = if (payFromSavings) colorScheme.primary else extraColors.subtleText,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = fromSavingsTitle,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (payFromSavings) colorScheme.onPrimaryContainer else colorScheme.onSurface
+                            )
+                            Text(
+                                text = fromSavingsSubtitle,
+                                fontSize = 11.sp,
+                                color = extraColors.subtleText
+                            )
+                        }
+                        Switch(
+                            checked = payFromSavings,
+                            onCheckedChange = { enabled ->
+                                payFromSavings = enabled
+                                if (!enabled) selectedSavingsGoalId = null
+                            },
+                            modifier = Modifier.testTag("add_switch_from_savings"),
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = colorScheme.onPrimary,
+                                checkedTrackColor = colorScheme.primary,
+                                uncheckedThumbColor = colorScheme.surface,
+                                uncheckedTrackColor = colorScheme.surfaceVariant,
+                                uncheckedBorderColor = colorScheme.outline
+                            )
+                        )
+                    }
+
+                    if (payFromSavings) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = selectSavingsTitle,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                            SavingsGoalChipRow(
+                                goals = savingsGoals,
+                                selectedGoalId = selectedSavingsGoalId,
+                                defaultOptionLabel = generalSavingsLabel,
+                                onSelect = { selectedSavingsGoalId = it }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Optional Deposit to Savings Goal selector (savings only)
+        if (txType == "savings" && savingsGoals.isNotEmpty()) {
+            val depositGoalTitle = when (currentLang) {
+                "en" -> "Deposit to Goal (Optional)"
+                "ms" -> "Simpan ke Matlamat (Pilihan)"
+                else -> "存入目标 (可选)"
+            }
+            val noneLabel = when (currentLang) {
+                "en" -> "None"
+                "ms" -> "Tiada"
+                else -> "不指定"
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+                border = BorderStroke(1.dp, colorScheme.outline),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            ) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { payFromSavings = !payFromSavings }
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(if (payFromSavings) colorScheme.primary.copy(alpha = 0.16f) else extraColors.pillSurface),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Savings,
-                            contentDescription = null,
-                            tint = if (payFromSavings) colorScheme.primary else extraColors.subtleText,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = fromSavingsTitle,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colorScheme.onSurface
-                        )
-                        Text(
-                            text = fromSavingsSubtitle,
-                            fontSize = 11.sp,
-                            color = extraColors.subtleText
-                        )
-                    }
-                    Switch(
-                        checked = payFromSavings,
-                        onCheckedChange = { payFromSavings = it },
-                        modifier = Modifier.testTag("add_switch_from_savings"),
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = colorScheme.onPrimary,
-                            checkedTrackColor = colorScheme.primary,
-                            uncheckedThumbColor = colorScheme.surface,
-                            uncheckedTrackColor = colorScheme.surfaceVariant,
-                            uncheckedBorderColor = colorScheme.outline
-                        )
+                    Text(
+                        text = depositGoalTitle,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = extraColors.subtleText,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                    SavingsGoalChipRow(
+                        goals = savingsGoals,
+                        selectedGoalId = selectedSavingsGoalId,
+                        defaultOptionLabel = noneLabel,
+                        onSelect = { selectedSavingsGoalId = it }
                     )
                 }
             }
@@ -876,6 +982,15 @@ fun SharedAddTab(
                         selectedCategory.ifBlank { categories.firstOrNull()?.name ?: "其他" }
                     }
 
+                    val selectedGoal = savingsGoals.firstOrNull { it.id == selectedSavingsGoalId }
+                    val effectiveTags = if (txType == "expense" && payFromSavings) {
+                        SharedLedgerEngine.withSavingsDeductTag("", true, selectedGoal?.name)
+                    } else {
+                        ""
+                    }
+                    val shouldDeductGoal = txType == "expense" && payFromSavings && selectedGoal != null
+                    val shouldDepositGoal = txType == "savings" && selectedGoal != null
+
                     isSaving = true
                     scope.launch {
                         try {
@@ -885,15 +1000,27 @@ fun SharedAddTab(
                                 category = effectiveCategory,
                                 amount = parsedAmount,
                                 note = noteText.trim(),
-                                tags = if (txType == "expense" && payFromSavings) SharedLedgerEngine.SAVINGS_DEDUCT_TAG else "",
+                                tags = effectiveTags,
                                 accountId = selectedAccountId,
                                 toAccountId = if (txType == "transfer" || txType == "savings") selectedToAccountId else null,
                                 source = if (detectedChannel != null) "smart_paste" else "manual",
                                 channel = detectedChannel
                             )
+                            if (shouldDeductGoal && selectedGoal != null) {
+                                withContext(Dispatchers.IO) {
+                                    SavingsGoalStore.adjustAmount(selectedGoal.id, -parsedAmount)
+                                }
+                                savingsGoals = withContext(Dispatchers.IO) { SavingsGoalStore.getAll() }
+                            } else if (shouldDepositGoal && selectedGoal != null) {
+                                withContext(Dispatchers.IO) {
+                                    SavingsGoalStore.adjustAmount(selectedGoal.id, parsedAmount)
+                                }
+                                savingsGoals = withContext(Dispatchers.IO) { SavingsGoalStore.getAll() }
+                            }
                             amountText = ""
                             noteText = ""
                             payFromSavings = false
+                            selectedSavingsGoalId = null
                             detectedChannel = null
                             showPlatformToast(SharedStrings.format1(s.savedAmountFmt, formatMoney(parsedAmount)))
                             onSaved()
@@ -940,6 +1067,71 @@ fun SharedAddTab(
                         fontWeight = FontWeight.Bold
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SavingsGoalChipRow(
+    goals: List<SavingsGoal>,
+    selectedGoalId: String?,
+    defaultOptionLabel: String,
+    onSelect: (String?) -> Unit,
+    contentHorizontalPadding: androidx.compose.ui.unit.Dp = 16.dp
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val extraColors = LocalLedgerExtraColors.current
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = contentHorizontalPadding),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item(key = "__general_savings__") {
+            val isSelected = selectedGoalId == null
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = if (isSelected) extraColors.heroTealContainer else colorScheme.surface,
+                border = BorderStroke(
+                    width = if (isSelected) 1.5.dp else 1.dp,
+                    color = if (isSelected) extraColors.heroTealContainer else colorScheme.outline
+                ),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .testTag("savings_goal_chip_general")
+                    .clickable { onSelect(null) }
+            ) {
+                Text(
+                    text = defaultOptionLabel,
+                    fontSize = 12.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (isSelected) extraColors.onHeroTeal else colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                )
+            }
+        }
+        items(goals, key = { it.id }) { goal ->
+            val isSelected = goal.id == selectedGoalId
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = if (isSelected) extraColors.heroTealContainer else colorScheme.surface,
+                border = BorderStroke(
+                    width = if (isSelected) 1.5.dp else 1.dp,
+                    color = if (isSelected) extraColors.heroTealContainer else colorScheme.outline
+                ),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .testTag("savings_goal_chip_${goal.id}")
+                    .clickable { onSelect(goal.id) }
+            ) {
+                Text(
+                    text = "${goal.emoji} ${goal.name} · RM ${formatMoney(goal.currentAmount)}",
+                    fontSize = 12.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (isSelected) extraColors.onHeroTeal else colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                )
             }
         }
     }

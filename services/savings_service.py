@@ -14,6 +14,8 @@ from typing import Any, Dict, Iterable, List, Optional
 logger = logging.getLogger(__name__)
 
 FROM_SAVINGS_TAG = "动用储蓄"
+SAVINGS_GOAL_TAG_PREFIX = "储蓄目标:"
+_SAVINGS_GOAL_TAG_PREFIXES = ("储蓄目标:", "储蓄目标：")
 _FROM_SAVINGS_ALIASES = frozenset({"动用储蓄", "from_savings"})
 _TRANSFER_CATEGORIES = frozenset({"内部划转", "转账/充值", "自转", "互转"})
 _TAG_SPLIT_RE = re.compile(r"[,，;\s]+")
@@ -54,8 +56,35 @@ def is_tx_from_savings(
     return bool(from_savings) or is_from_savings_tag(tags)
 
 
-def toggle_from_savings_tag(tags: Optional[str], enabled: bool) -> str:
-    """Add or remove '动用储蓄' in a comma-separated tags string without clobbering other tags."""
+def _strip_goal_tag_prefix(token: str) -> Optional[str]:
+    """If token starts with '储蓄目标:' (or full-width '储蓄目标：'), return the goal name."""
+    cleaned = token.strip().lstrip("#").strip()
+    for prefix in _SAVINGS_GOAL_TAG_PREFIXES:
+        if cleaned.startswith(prefix):
+            return cleaned[len(prefix):].strip()
+    return None
+
+
+def extract_savings_goal_name(tags: Optional[str]) -> Optional[str]:
+    """Extract the linked savings goal name from a comma-separated tags string, or None."""
+    if not tags:
+        return None
+    raw = str(tags).strip()
+    if not raw:
+        return None
+    for part in re.split(r"[,，]+", raw):
+        name = _strip_goal_tag_prefix(part)
+        if name:
+            return name
+    return None
+
+
+def toggle_from_savings_tag(
+    tags: Optional[str],
+    enabled: bool,
+    goal_name: Optional[str] = None,
+) -> str:
+    """Add or remove '动用储蓄' (and optional '储蓄目标:<goal_name>') in a comma-separated tags string."""
     raw = str(tags or "").strip()
     existing = []
     if raw:
@@ -65,9 +94,14 @@ def toggle_from_savings_tag(tags: Optional[str], enabled: bool) -> str:
                 continue
             if cleaned.lstrip("#").lower() in _FROM_SAVINGS_ALIASES:
                 continue
+            if _strip_goal_tag_prefix(cleaned) is not None:
+                continue
             existing.append(cleaned)
     if enabled:
         existing.append(FROM_SAVINGS_TAG)
+        clean_goal = str(goal_name or "").strip()
+        if clean_goal:
+            existing.append(f"{SAVINGS_GOAL_TAG_PREFIX}{clean_goal}")
     return ", ".join(existing)
 
 
@@ -553,6 +587,97 @@ def _parse_optional_goal_id(raw_id: Any) -> Optional[int]:
         return parsed if parsed > 0 else None
     except (TypeError, ValueError):
         return None
+
+
+def set_savings_goal_tag(tags: Optional[str], goal_name: Optional[str]) -> str:
+    """Replace any existing '储蓄目标:*' tag with '储蓄目标:<goal_name>' (or strip it if empty)."""
+    raw = str(tags or "").strip()
+    existing = []
+    if raw:
+        for part in re.split(r"[,，]+", raw):
+            cleaned = part.strip()
+            if not cleaned:
+                continue
+            if _strip_goal_tag_prefix(cleaned) is not None:
+                continue
+            existing.append(cleaned)
+    clean_goal = str(goal_name or "").strip()
+    if clean_goal:
+        existing.append(f"{SAVINGS_GOAL_TAG_PREFIX}{clean_goal}")
+    return ", ".join(existing)
+
+
+def get_savings_goal_name_by_id(user_id: Any, goal_id: Any, db: Any) -> Optional[str]:
+    """Return the savings goal's name if goal_id belongs to user_id, else None."""
+    if db is None or not user_id:
+        return None
+    parsed_id = _parse_optional_goal_id(goal_id)
+    if parsed_id is None:
+        return None
+    ensure_savings_goals_table(db)
+    row = db.execute(
+        "SELECT name FROM savings_goals WHERE id = ? AND user_id = ?",
+        (parsed_id, user_id),
+    ).fetchone()
+    if not row:
+        return None
+    name = str(_row_get(row, "name", "") or "").strip()
+    return name or None
+
+
+def apply_savings_goal_link_for_transaction(
+    user_id: Any,
+    tx_type: str,
+    amount: float,
+    goal_id: Any,
+    db: Any,
+) -> Optional[str]:
+    """
+    Validate goal_id ownership and finite amount, then adjust the linked savings goal
+    balance within the caller's active DB transaction (does NOT call db.commit()):
+      - tx_type == 'expense': deducts amount, clamped >= 0.0
+      - tx_type == 'savings': adds amount
+    Returns the goal's name so the caller can embed '储蓄目标:<name>' in tags, or None
+    if goal_id is empty, invalid, not owned by user_id, or tx_type is unsupported.
+    """
+    if db is None or not user_id:
+        return None
+    parsed_id = _parse_optional_goal_id(goal_id)
+    if parsed_id is None:
+        return None
+
+    clean_type = str(tx_type or "").strip().lower()
+    if clean_type not in ("expense", "savings"):
+        return None
+
+    try:
+        amt_val = float(amount)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(amt_val) or amt_val <= 0:
+        return None
+
+    ensure_savings_goals_table(db)
+    row = db.execute(
+        "SELECT id, name, current_amount FROM savings_goals WHERE id = ? AND user_id = ?",
+        (parsed_id, user_id),
+    ).fetchone()
+    if not row:
+        return None
+
+    old_amount = float(_row_get(row, "current_amount", 0.0) or 0.0)
+    if clean_type == "expense":
+        new_amount = round(max(0.0, old_amount - amt_val), 2)
+    else:
+        new_amount = round(max(0.0, old_amount + amt_val), 2)
+
+    now_iso = datetime.now().isoformat()
+    db.execute(
+        "UPDATE savings_goals SET current_amount = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+        (new_amount, now_iso, parsed_id, user_id),
+    )
+    goal_name = str(_row_get(row, "name", "") or "").strip()
+    return goal_name or None
 
 
 def sync_savings_goals(

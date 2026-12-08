@@ -471,4 +471,56 @@ class SavingsAndReportTest {
             SavingsGoalStore.clear()
         }
     }
+
+    @Test
+    fun savingsDeductTag_withAndWithoutGoalNameAndExtraction() {
+        // Without goalName (backwards-compatible default)
+        val generalOnly = SharedLedgerEngine.withSavingsDeductTag("work, #travel", enabled = true)
+        assertEquals("work,#travel,动用储蓄", generalOnly)
+        assertTrue(SharedLedgerEngine.isFromSavings(generalOnly))
+        assertNull(SharedLedgerEngine.extractSavingsGoalName(generalOnly))
+
+        // With specific goalName (trims surrounding whitespace, preserves other tags)
+        val withGoal = SharedLedgerEngine.withSavingsDeductTag("work, #travel", enabled = true, goalName = "  日本旅行  ")
+        assertEquals("work,#travel,动用储蓄,储蓄目标:日本旅行", withGoal)
+        assertTrue(SharedLedgerEngine.isFromSavings(withGoal))
+        assertEquals("日本旅行", SharedLedgerEngine.extractSavingsGoalName(withGoal))
+
+        // Replacing old 储蓄目标:* with a new goalName
+        val switchedGoal = SharedLedgerEngine.withSavingsDeductTag(withGoal, enabled = true, goalName = "应急基金")
+        assertEquals("work,#travel,动用储蓄,储蓄目标:应急基金", switchedGoal)
+        assertEquals("应急基金", SharedLedgerEngine.extractSavingsGoalName(switchedGoal))
+
+        // Switching back to general savings (goalName = null or blank) strips previous 储蓄目标:*
+        val backToGeneralNull = SharedLedgerEngine.withSavingsDeductTag(switchedGoal, enabled = true, goalName = null)
+        assertEquals("work,#travel,动用储蓄", backToGeneralNull)
+        assertNull(SharedLedgerEngine.extractSavingsGoalName(backToGeneralNull))
+
+        val backToGeneralBlank = SharedLedgerEngine.withSavingsDeductTag(switchedGoal, enabled = true, goalName = "   ")
+        assertEquals("work,#travel,动用储蓄", backToGeneralBlank)
+        assertNull(SharedLedgerEngine.extractSavingsGoalName(backToGeneralBlank))
+
+        // Disabling removes both SAVINGS_DEDUCT_TAG and 储蓄目标:* while preserving other tags
+        val disabled = SharedLedgerEngine.withSavingsDeductTag(switchedGoal, enabled = false)
+        assertEquals("work,#travel", disabled)
+        assertFalse(SharedLedgerEngine.isFromSavings(disabled))
+        assertNull(SharedLedgerEngine.extractSavingsGoalName(disabled))
+
+        // Disabling even if goalName is passed still strips both
+        val disabledWithGoalArg = SharedLedgerEngine.withSavingsDeductTag(
+            "from_savings, #储蓄目标:旧目标, dining",
+            enabled = false,
+            goalName = "Ignored"
+        )
+        assertEquals("dining", disabledWithGoalArg)
+        assertFalse(SharedLedgerEngine.isFromSavings(disabledWithGoalArg))
+        assertNull(SharedLedgerEngine.extractSavingsGoalName(disabledWithGoalArg))
+
+        // extractSavingsGoalName edge cases
+        assertNull(SharedLedgerEngine.extractSavingsGoalName(""))
+        assertNull(SharedLedgerEngine.extractSavingsGoalName("   "))
+        assertNull(SharedLedgerEngine.extractSavingsGoalName("work, 动用储蓄"))
+        assertNull(SharedLedgerEngine.extractSavingsGoalName("储蓄目标:   "))
+        assertEquals("Emergency Fund", SharedLedgerEngine.extractSavingsGoalName(" #储蓄目标: Emergency Fund , 动用储蓄 "))
+    }
 }

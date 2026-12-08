@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import re
 import uuid
@@ -30,7 +31,14 @@ from core.utils import (
 from services.ai_service import parse_nlp_with_llm
 from services.notification_service import parse_nlp_text
 from services.merchant_service import get_merchant_suggestions
-from services.savings_service import is_from_savings_tag
+from services.savings_service import (
+    is_from_savings_tag,
+    extract_savings_goal_name,
+    toggle_from_savings_tag,
+    set_savings_goal_tag,
+    get_savings_goal_name_by_id,
+    apply_savings_goal_link_for_transaction,
+)
 from services.category_rules_service import (
     get_category_rules,
     create_or_update_rule,
@@ -74,12 +82,14 @@ transactions_bp = Blueprint('transactions', __name__)
 def add_transaction():
     user_id = get_current_user_id()
     db = get_db()
-    f = request.form
+    f = request.get_json(silent=True) if request.is_json else request.form
+    if f is None:
+        f = request.form
     try:
         amount = float(f.get('amount') or 0)
-    except ValueError:
+    except (ValueError, TypeError):
         amount = 0
-    if amount <= 0:
+    if not math.isfinite(amount) or amount <= 0:
         if is_ajax_request():
             return jsonify({'ok': False, 'message': t('transactions.amount_must_be_positive', '金额必须是大于 0 的数字')}), 400
         flash(t('transactions.amount_must_be_positive', '金额必须是大于 0 的数字'), 'error')
@@ -92,10 +102,27 @@ def add_transaction():
 
     tx_date = f.get('date') or date.today().isoformat()
     tags = (f.get('tags') or '').strip()
-    from_savings = 1 if (tx_type == 'expense' and (f.get('from_savings') in ('1', 'true', 'on') or is_from_savings_tag(tags))) else 0
+    from_savings = 1 if (tx_type == 'expense' and (f.get('from_savings') in (1, '1', True, 'true', 'on') or is_from_savings_tag(tags))) else 0
+    savings_goal_id = f.get('savings_goal_id')
+    linked_goal_name = None
+    if ((tx_type == 'expense' and from_savings) or tx_type == 'savings') and savings_goal_id not in (None, ''):
+        linked_goal_name = apply_savings_goal_link_for_transaction(
+            user_id=user_id,
+            tx_type=tx_type,
+            amount=amount,
+            goal_id=savings_goal_id,
+            db=db,
+        )
+        if tx_type == 'expense' and from_savings:
+            tags = toggle_from_savings_tag(tags, True, goal_name=linked_goal_name)
+        elif tx_type == 'savings' and linked_goal_name:
+            tags = set_savings_goal_tag(tags, linked_goal_name)
+    elif tx_type == 'expense' and from_savings:
+        tags = toggle_from_savings_tag(tags, True, goal_name=extract_savings_goal_name(tags))
+
     from_savings_category = (f.get('from_savings_category') or '').strip() if from_savings else None
     if from_savings and not from_savings_category:
-        from_savings_category = f.get('category') or '储蓄'
+        from_savings_category = linked_goal_name or f.get('category') or '储蓄'
 
     account_id = f.get('account_id')
     try:
@@ -175,8 +202,10 @@ def add_transaction():
                 'category': f.get('category'),
                 'amount': amount,
                 'note': f.get('note', ''),
+                'tags': tags,
                 'from_savings': from_savings,
-                'from_savings_category': from_savings_category
+                'from_savings_category': from_savings_category,
+                'savings_goal_name': linked_goal_name,
             },
             'savings_pool': savings_pool,
             'total_savings_pool': total_pool,
@@ -325,6 +354,7 @@ def records():
             supported_channels=get_supported_channels_for_filter(),
             format_source_display=format_source_display,
             is_from_savings_tag=is_from_savings_tag,
+            extract_savings_goal_name=extract_savings_goal_name,
             q=q,
             filter_id=filter_id,
             page_size=page_size
@@ -358,6 +388,7 @@ def records():
             supported_channels=get_supported_channels_for_filter(),
             format_source_display=format_source_display,
             is_from_savings_tag=is_from_savings_tag,
+            extract_savings_goal_name=extract_savings_goal_name,
             q=q,
             filter_id=filter_id,
             page_size=page_size
@@ -391,6 +422,7 @@ def records():
         supported_channels=get_supported_channels_for_filter(),
         format_source_display=format_source_display,
         is_from_savings_tag=is_from_savings_tag,
+        extract_savings_goal_name=extract_savings_goal_name,
         q=q,
         filter_id=filter_id,
         categories=categories,
@@ -476,14 +508,16 @@ def edit_record(tx_id):
     user_id = get_current_user_id()
     db = get_db()
     if request.method == 'POST':
-        f = request.form
+        f = request.get_json(silent=True) if request.is_json else request.form
+        if f is None:
+            f = request.form
         tx_type = f.get('type')
         group_name = f.get('group_name') or None
         if tx_type != 'income':
             group_name = None
         try:
             amount = float(f.get('amount') or 0)
-        except ValueError:
+        except (ValueError, TypeError):
             amount = 0
         new_category = f.get('category')
 
@@ -499,7 +533,34 @@ def edit_record(tx_id):
                 )
 
         tags = (f.get('tags') or '').strip()
-        from_savings = 1 if (tx_type == 'expense' and (f.get('from_savings') in ('1', 'true', 'on') or is_from_savings_tag(tags))) else 0
+        raw_from_savings = f.get('from_savings')
+        if raw_from_savings in (0, '0', False, 'false'):
+            from_savings = 0
+        else:
+            from_savings = 1 if (tx_type == 'expense' and (raw_from_savings in (1, '1', True, 'true', 'on') or is_from_savings_tag(tags))) else 0
+
+        if from_savings:
+            if 'savings_goal_id' in f:
+                raw_gid = f.get('savings_goal_id')
+                linked_goal_name = (
+                    get_savings_goal_name_by_id(user_id=user_id, goal_id=raw_gid, db=db)
+                    if raw_gid not in (None, '')
+                    else None
+                )
+                tags = toggle_from_savings_tag(tags, True, goal_name=linked_goal_name)
+            else:
+                tags = toggle_from_savings_tag(tags, True, goal_name=extract_savings_goal_name(tags))
+        elif tx_type == 'savings' and 'savings_goal_id' in f:
+            raw_gid = f.get('savings_goal_id')
+            linked_goal_name = (
+                get_savings_goal_name_by_id(user_id=user_id, goal_id=raw_gid, db=db)
+                if raw_gid not in (None, '')
+                else None
+            )
+            tags = set_savings_goal_tag(tags, linked_goal_name)
+        else:
+            tags = toggle_from_savings_tag(tags, False)
+
         from_savings_category = (f.get('from_savings_category') or '').strip() if from_savings else None
         if from_savings and not from_savings_category:
             from_savings_category = f.get('category') or '储蓄'
@@ -524,7 +585,7 @@ def edit_record(tx_id):
                 (f.get('date'), tx_type, group_name, new_category, amount, f.get('note', ''), from_savings, from_savings_category, tags, now_iso, 'web_edit', tx_id, user_id)
             )
         db.commit()
-        bump_data_version('edit', {'id': tx_id, 'from_savings': from_savings, 'from_savings_category': from_savings_category})
+        bump_data_version('edit', {'id': tx_id, 'from_savings': from_savings, 'from_savings_category': from_savings_category}, user_id=user_id, db=db)
 
         budget_alert = None
         if tx_type == 'expense':
@@ -533,7 +594,7 @@ def edit_record(tx_id):
                 flash(budget_alert['message'], 'warning' if budget_alert['threshold'] < 100 else 'error')
 
         if is_ajax_request():
-            return jsonify({'ok': True, 'message': t('transactions.record_updated', '记录已更新'), 'budget_alert': budget_alert})
+            return jsonify({'ok': True, 'message': t('transactions.record_updated', '记录已更新'), 'tags': tags, 'budget_alert': budget_alert})
 
         flash(t('transactions.record_updated', '记录已更新'), 'success')
         return redirect(url_for('records'))
@@ -570,6 +631,7 @@ def edit_record(tx_id):
         savings_categories=savings_categories,
         savings_pool_by_category=savings_pool_by_category,
         is_from_savings_tag=is_from_savings_tag,
+        extract_savings_goal_name=extract_savings_goal_name,
     )
 
 

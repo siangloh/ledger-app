@@ -20,6 +20,7 @@ import java.util.*
 object LocalLedgerRepository {
     private const val TAG = "LocalLedgerRepository"
     const val TAG_FROM_SAVINGS = "动用储蓄"
+    const val TAG_SAVINGS_GOAL_PREFIX = "储蓄目标:"
     private val initMutex = Mutex()
     private val cloudSyncScope = kotlinx.coroutines.CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
 
@@ -29,17 +30,41 @@ object LocalLedgerRepository {
         return lower.contains(TAG_FROM_SAVINGS) || lower.contains("from_savings")
     }
 
-    fun withFromSavingsTag(tags: String, enabled: Boolean): String {
+    fun extractSavingsGoalName(tags: String): String? {
+        if (tags.isBlank()) return null
+        return tags.split(',', '，')
+            .asSequence()
+            .map { it.trim().removePrefix("#").trim() }
+            .firstNotNullOfOrNull { token ->
+                when {
+                    token.startsWith(TAG_SAVINGS_GOAL_PREFIX) ->
+                        token.removePrefix(TAG_SAVINGS_GOAL_PREFIX).trim().takeIf { it.isNotEmpty() }
+                    token.startsWith("储蓄目标：") ->
+                        token.removePrefix("储蓄目标：").trim().takeIf { it.isNotEmpty() }
+                    else -> null
+                }
+            }
+    }
+
+    fun withFromSavingsTag(tags: String, enabled: Boolean, goalName: String? = null): String {
         val tokens = tags.split(',', '，')
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .filterNot {
-                val norm = it.removePrefix("#").lowercase(Locale.ROOT)
-                norm == TAG_FROM_SAVINGS || norm == "from_savings"
+                val stripped = it.removePrefix("#").trim()
+                val norm = stripped.lowercase(Locale.ROOT)
+                norm == TAG_FROM_SAVINGS ||
+                    norm == "from_savings" ||
+                    stripped.startsWith(TAG_SAVINGS_GOAL_PREFIX) ||
+                    stripped.startsWith("储蓄目标：")
             }
             .toMutableList()
         if (enabled) {
             tokens.add(TAG_FROM_SAVINGS)
+            val cleanGoal = goalName?.trim().orEmpty()
+            if (cleanGoal.isNotEmpty()) {
+                tokens.add("$TAG_SAVINGS_GOAL_PREFIX$cleanGoal")
+            }
         }
         return tokens.joinToString(", ")
     }

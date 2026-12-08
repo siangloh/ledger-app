@@ -94,6 +94,8 @@ import com.siangloh.ledger.core.format.shiftDays
 import com.siangloh.ledger.core.format.shiftMonth
 import com.siangloh.ledger.core.format.todayDateString
 import com.siangloh.ledger.data.AppDatabase
+import com.siangloh.ledger.data.SavingsGoal
+import com.siangloh.ledger.data.SavingsGoalStore
 import com.siangloh.ledger.data.SharedLedgerEngine
 import com.siangloh.ledger.data.entities.LocalAccount
 import com.siangloh.ledger.data.entities.LocalCategory
@@ -116,6 +118,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
+import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -137,6 +140,7 @@ fun SharedRecordsTab(
     var monthTransactions by remember { mutableStateOf<List<LocalTransaction>>(emptyList()) }
     var accounts by remember { mutableStateOf<List<LocalAccount>>(emptyList()) }
     var categories by remember { mutableStateOf<List<LocalCategory>>(emptyList()) }
+    var savingsGoals by remember { mutableStateOf<List<SavingsGoal>>(emptyList()) }
     var pendingDeleteTx by remember { mutableStateOf<LocalTransaction?>(null) }
     var editingTx by remember { mutableStateOf<LocalTransaction?>(null) }
     var editAmount by remember { mutableStateOf("") }
@@ -145,6 +149,7 @@ fun SharedRecordsTab(
     var editAccountId by remember { mutableStateOf<Int?>(null) }
     var editNote by remember { mutableStateOf("") }
     var editFromSavings by remember { mutableStateOf(false) }
+    var editSavingsGoalId by remember { mutableStateOf<String?>(null) }
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var showBatchCategoryDialog by remember { mutableStateOf(false) }
     var showBatchAccountDialog by remember { mutableStateOf(false) }
@@ -188,9 +193,11 @@ fun SharedRecordsTab(
                     db.localCategoryDao().getAll()
                 )
             }
+            val loadedGoals = withContext(Dispatchers.IO) { SavingsGoalStore.getAll() }
             monthTransactions = loaded
             accounts = loadedAccounts
             categories = loadedCategories
+            savingsGoals = loadedGoals
         } catch (e: CancellationException) {
             throw e
         } catch (err: Throwable) {
@@ -536,6 +543,12 @@ fun SharedRecordsTab(
                             editAccountId = tx.accountId
                             editNote = tx.note
                             editFromSavings = SharedLedgerEngine.isFromSavings(tx.tags)
+                            val initialGoalName = SharedLedgerEngine.extractSavingsGoalName(tx.tags)
+                            editSavingsGoalId = if (initialGoalName != null) {
+                                savingsGoals.firstOrNull { it.name.trim().equals(initialGoalName, ignoreCase = true) }?.id
+                            } else {
+                                null
+                            }
                         }
                     }
                     val onCardLongClick = {
@@ -987,6 +1000,16 @@ fun SharedRecordsTab(
                             "ms" -> "Tidak mengurangkan baki bulanan"
                             else -> "从已存金额中支出，不扣减本月结余"
                         }
+                        val selectSavingsTitle = when (currentLang) {
+                            "en" -> "Select Savings"
+                            "ms" -> "Pilih Simpanan"
+                            else -> "选择动用的储蓄"
+                        }
+                        val generalSavingsLabel = when (currentLang) {
+                            "en" -> "General Savings"
+                            "ms" -> "Simpanan Am"
+                            else -> "一般储蓄"
+                        }
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = if (editFromSavings) colorScheme.primaryContainer else colorScheme.background,
@@ -997,46 +1020,79 @@ fun SharedRecordsTab(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .clickable { editFromSavings = !editFromSavings }
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Savings,
-                                    contentDescription = null,
-                                    tint = if (editFromSavings) colorScheme.primary else extraColors.subtleText,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = fromSavingsTitle,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (editFromSavings) colorScheme.onPrimaryContainer else colorScheme.onSurface
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            val next = !editFromSavings
+                                            editFromSavings = next
+                                            if (!next) editSavingsGoalId = null
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Savings,
+                                        contentDescription = null,
+                                        tint = if (editFromSavings) colorScheme.primary else extraColors.subtleText,
+                                        modifier = Modifier.size(18.dp)
                                     )
-                                    Text(
-                                        text = fromSavingsSubtitle,
-                                        fontSize = 11.sp,
-                                        color = extraColors.subtleText
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = fromSavingsTitle,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (editFromSavings) colorScheme.onPrimaryContainer else colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = fromSavingsSubtitle,
+                                            fontSize = 11.sp,
+                                            color = extraColors.subtleText
+                                        )
+                                    }
+                                    Switch(
+                                        checked = editFromSavings,
+                                        onCheckedChange = { enabled ->
+                                            editFromSavings = enabled
+                                            if (!enabled) editSavingsGoalId = null
+                                        },
+                                        modifier = Modifier.testTag("edit_switch_from_savings"),
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = extraColors.onHeroTeal,
+                                            checkedTrackColor = extraColors.heroTealContainer,
+                                            uncheckedThumbColor = colorScheme.surface,
+                                            uncheckedTrackColor = colorScheme.outline,
+                                            uncheckedBorderColor = colorScheme.outline
+                                        )
                                     )
                                 }
-                                Switch(
-                                    checked = editFromSavings,
-                                    onCheckedChange = { editFromSavings = it },
-                                    modifier = Modifier.testTag("edit_switch_from_savings"),
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = extraColors.onHeroTeal,
-                                        checkedTrackColor = extraColors.heroTealContainer,
-                                        uncheckedThumbColor = colorScheme.surface,
-                                        uncheckedTrackColor = colorScheme.outline,
-                                        uncheckedBorderColor = colorScheme.outline
-                                    )
-                                )
+
+                                if (editFromSavings) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(bottom = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = selectSavingsTitle,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.padding(horizontal = 12.dp)
+                                        )
+                                        SavingsGoalChipRow(
+                                            goals = savingsGoals,
+                                            selectedGoalId = editSavingsGoalId,
+                                            defaultOptionLabel = generalSavingsLabel,
+                                            onSelect = { editSavingsGoalId = it },
+                                            contentHorizontalPadding = 12.dp
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1063,11 +1119,18 @@ fun SharedRecordsTab(
                             showPlatformToast(s.accountsMustDiffer)
                             return@Button
                         }
+                        val nowFromSavings = editFromSavings
+                        val newSelectedGoal = if (target.type == "expense" && nowFromSavings) {
+                            savingsGoals.firstOrNull { it.id == editSavingsGoalId }
+                        } else {
+                            null
+                        }
+                        val goalsSnapshot = savingsGoals
                         editingTx = null
                         scope.launch {
                             try {
                                 val updatedTags = if (target.type == "expense") {
-                                    SharedLedgerEngine.withSavingsDeductTag(target.tags, editFromSavings)
+                                    SharedLedgerEngine.withSavingsDeductTag(target.tags, nowFromSavings, newSelectedGoal?.name)
                                 } else {
                                     target.tags
                                 }
@@ -1083,6 +1146,34 @@ fun SharedRecordsTab(
                                     newTags = updatedTags
                                 )
                                 if (updated) {
+                                    if (target.type == "expense") {
+                                        val wasFromSavings = SharedLedgerEngine.isFromSavings(target.tags)
+                                        val oldGoalName = if (wasFromSavings) {
+                                            SharedLedgerEngine.extractSavingsGoalName(target.tags)
+                                        } else {
+                                            null
+                                        }
+                                        val oldGoal = if (oldGoalName != null) {
+                                            goalsSnapshot.firstOrNull { it.name.trim().equals(oldGoalName, ignoreCase = true) }
+                                        } else {
+                                            null
+                                        }
+                                        withContext(Dispatchers.IO) {
+                                            if (oldGoal != null && newSelectedGoal != null && oldGoal.id == newSelectedGoal.id) {
+                                                val delta = target.amount - parsedAmount
+                                                if (abs(delta) > 0.0001) {
+                                                    SavingsGoalStore.adjustAmount(oldGoal.id, delta)
+                                                }
+                                            } else {
+                                                if (oldGoal != null) {
+                                                    SavingsGoalStore.adjustAmount(oldGoal.id, target.amount)
+                                                }
+                                                if (newSelectedGoal != null) {
+                                                    SavingsGoalStore.adjustAmount(newSelectedGoal.id, -parsedAmount)
+                                                }
+                                            }
+                                        }
+                                    }
                                     showPlatformToast(s.transactionUpdated)
                                     onDataChanged()
                                 }
@@ -1803,11 +1894,13 @@ private fun RecordTransactionCard(
                         lang = lang
                     )
                     if (tx.type == "expense" && SharedLedgerEngine.isFromSavings(tx.tags)) {
-                        val savingsBadgeLabel = when (lang) {
+                        val fromSavingsLabel = when (lang) {
                             "en" -> "Savings"
                             "ms" -> "Simpanan"
                             else -> "动用储蓄"
                         }
+                        val goalName = SharedLedgerEngine.extractSavingsGoalName(tx.tags)
+                        val savingsBadgeLabel = if (goalName != null) "$fromSavingsLabel · $goalName" else fromSavingsLabel
                         Surface(
                             shape = RoundedCornerShape(999.dp),
                             color = colorScheme.primaryContainer,
@@ -1819,6 +1912,7 @@ private fun RecordTransactionCard(
                                 fontWeight = FontWeight.SemiBold,
                                 color = colorScheme.primary,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }

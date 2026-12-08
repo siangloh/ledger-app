@@ -5,11 +5,14 @@ from core.db import get_db
 from services.poster_service import build_yearly_report
 from services.savings_service import (
     FROM_SAVINGS_TAG,
+    SAVINGS_GOAL_TAG_PREFIX,
     adjust_savings_goal,
     create_savings_goal,
     delete_savings_goal,
     ensure_savings_goals_table,
+    extract_savings_goal_name,
     list_savings_goals,
+    toggle_from_savings_tag,
     update_savings_goal,
 )
 
@@ -702,6 +705,209 @@ def test_savings_goals_sync_rejects_nan_infinity_and_isolates_users(logged_in_cl
         db = _open_db(flask_app)
         try:
             db.execute("DELETE FROM savings_goals WHERE user_id = ?", (other_user_id,))
+            db.execute("DELETE FROM users WHERE id = ?", (other_user_id,))
+            db.commit()
+        finally:
+            db.close()
+
+
+# ---------------------------------------------------------------------------
+# 6. Choose Specific Savings Goal when Paying from Savings Tests
+# ---------------------------------------------------------------------------
+
+def test_toggle_from_savings_tag_with_goal_name_and_extract():
+    # Enabling with goal_name embeds both tags while preserving custom tags
+    tags = toggle_from_savings_tag("旅行, 机票", True, goal_name="日本旅行基金")
+    assert FROM_SAVINGS_TAG in tags
+    assert f"{SAVINGS_GOAL_TAG_PREFIX}日本旅行基金" in tags
+    assert "旅行" in tags and "机票" in tags
+    assert extract_savings_goal_name(tags) == "日本旅行基金"
+
+    # Switching to another goal replaces the old 储蓄目标:* tag cleanly without duplicates
+    switched = toggle_from_savings_tag(tags, True, goal_name="应急储备金")
+    assert switched.count(FROM_SAVINGS_TAG) == 1
+    assert "日本旅行基金" not in switched
+    assert extract_savings_goal_name(switched) == "应急储备金"
+
+    # Enabling with goal_name=None (general savings) strips old 储蓄目标:* tag
+    general = toggle_from_savings_tag(switched, True)
+    assert FROM_SAVINGS_TAG in general
+    assert extract_savings_goal_name(general) is None
+    assert "旅行" in general
+
+    # Disabling strips both 动用储蓄 and 储蓄目标:* while keeping custom tags
+    disabled = toggle_from_savings_tag(switched, False)
+    assert FROM_SAVINGS_TAG not in disabled
+    assert extract_savings_goal_name(disabled) is None
+    assert "旅行" in disabled and "机票" in disabled
+
+    # Extraction handles leading '#' and full-width colon and returns None when absent
+    assert extract_savings_goal_name("#动用储蓄, #储蓄目标:买房首付") == "买房首付"
+    assert extract_savings_goal_name("日常, 储蓄目标：教育基金") == "教育基金"
+    assert extract_savings_goal_name("日常, 外食") is None
+    assert extract_savings_goal_name("") is None
+    assert extract_savings_goal_name(None) is None
+
+
+def test_add_expense_from_specific_savings_goal_and_cross_user_isolation(logged_in_client, flask_app, admin_user_id):
+    # Create two goals owned by admin
+    r_g1 = logged_in_client.post(
+        "/api/savings-goals",
+        json={"name": "东京旅行基金", "target_amount": 5000, "current_amount": 1000, "emoji": "✈️"},
+    )
+    assert r_g1.status_code == 201
+    g1_id = r_g1.get_json()["goal"]["id"]
+
+    r_g2 = logged_in_client.post(
+        "/api/savings-goals",
+        json={"name": "应急备用金", "target_amount": 8000, "current_amount": 500, "emoji": "🛡️"},
+    )
+    assert r_g2.status_code == 201
+    g2_id = r_g2.get_json()["goal"]["id"]
+
+    # Create another user and their private savings goal
+    other_user_id = "other-tx-goal-isolation-uid"
+    now_iso = datetime.now().isoformat()
+    other_goal_id = None
+    created_tx_ids = []
+
+    db = _open_db(flask_app)
+    try:
+        db.execute(
+            "INSERT OR IGNORE INTO users (id, username, password_hash, created_at) VALUES (?, ?, ?, ?)",
+            (other_user_id, "other_tx_goal_user", "dummy-hash", now_iso),
+        )
+        other_goal = create_savings_goal(other_user_id, "他人私密储蓄", 3000.0, 900.0, "🔒", "", db)
+        other_goal_id = other_goal["id"]
+        db.commit()
+    finally:
+        db.close()
+
+    try:
+        # 1. Add expense with from_savings=1 and savings_goal_id=g1_id
+        r_add = logged_in_client.post(
+            "/transactions/add",
+            data={
+                "type": "expense",
+                "date": "2026-12-08",
+                "amount": "320.50",
+                "category": "旅行",
+                "note": "订东京酒店",
+                "from_savings": "1",
+                "savings_goal_id": str(g1_id),
+                "tags": "酒店",
+            },
+            headers={"X-Requested-With": "XMLHttpRequest", "Accept": "application/json"},
+        )
+        assert r_add.status_code == 200
+        add_data = r_add.get_json()
+        assert add_data["ok"] is True
+        tx_id = add_data["transaction"]["id"]
+        created_tx_ids.append(tx_id)
+
+        # Verify goal balance decreased: 1000.0 - 320.50 = 679.50
+        r_goals = logged_in_client.get("/api/savings-goals")
+        g1_after = next(g for g in r_goals.get_json()["goals"] if g["id"] == g1_id)
+        assert g1_after["current_amount"] == 679.5
+
+        # Verify transaction saved with 动用储蓄 and 储蓄目标:东京旅行基金
+        db = _open_db(flask_app)
+        try:
+            row = db.execute("SELECT from_savings, tags FROM transactions WHERE id = ?", (tx_id,)).fetchone()
+            assert row["from_savings"] == 1
+            assert FROM_SAVINGS_TAG in row["tags"]
+            assert f"{SAVINGS_GOAL_TAG_PREFIX}东京旅行基金" in row["tags"]
+            assert "酒店" in row["tags"]
+        finally:
+            db.close()
+
+        # Verify /records renders badge "动用储蓄 · 东京旅行基金"
+        r_rec = logged_in_client.get("/records?q=订东京酒店")
+        assert r_rec.status_code == 200
+        rec_html = r_rec.get_data(as_text=True)
+        assert "动用储蓄 · 东京旅行基金" in rec_html
+
+        # 2. Edit record to switch savings_goal_id to g2_id -> tag updates cleanly
+        r_edit = logged_in_client.post(
+            f"/records/{tx_id}/edit",
+            data={
+                "type": "expense",
+                "date": "2026-12-08",
+                "amount": "320.50",
+                "category": "旅行",
+                "note": "订东京酒店",
+                "from_savings": "1",
+                "savings_goal_id": str(g2_id),
+                "tags": "酒店, 动用储蓄, 储蓄目标:东京旅行基金",
+            },
+            headers={"X-Requested-With": "XMLHttpRequest", "Accept": "application/json"},
+        )
+        assert r_edit.status_code == 200
+        assert r_edit.get_json()["ok"] is True
+        assert extract_savings_goal_name(r_edit.get_json()["tags"]) == "应急备用金"
+
+        # 3. Cross-user savings_goal_id must be safely ignored (no deduction, no name leak)
+        r_cross = logged_in_client.post(
+            "/transactions/add",
+            data={
+                "type": "expense",
+                "date": "2026-12-08",
+                "amount": "200.00",
+                "category": "购物",
+                "note": "跨用户目标测试",
+                "from_savings": "1",
+                "savings_goal_id": str(other_goal_id),
+            },
+            headers={"X-Requested-With": "XMLHttpRequest", "Accept": "application/json"},
+        )
+        assert r_cross.status_code == 200
+        cross_tx_id = r_cross.get_json()["transaction"]["id"]
+        created_tx_ids.append(cross_tx_id)
+
+        db = _open_db(flask_app)
+        try:
+            cross_row = db.execute("SELECT from_savings, tags FROM transactions WHERE id = ?", (cross_tx_id,)).fetchone()
+            assert cross_row["from_savings"] == 1
+            assert FROM_SAVINGS_TAG in cross_row["tags"]
+            assert extract_savings_goal_name(cross_row["tags"]) is None
+            assert "他人私密储蓄" not in cross_row["tags"]
+
+            other_goal_row = db.execute(
+                "SELECT current_amount FROM savings_goals WHERE id = ?", (other_goal_id,)
+            ).fetchone()
+            assert float(other_goal_row["current_amount"]) == 900.0
+        finally:
+            db.close()
+
+        # 4. Adding a savings transaction with savings_goal_id adds to goal balance
+        r_sav = logged_in_client.post(
+            "/transactions/add",
+            data={
+                "type": "savings",
+                "date": "2026-12-08",
+                "amount": "150.00",
+                "category": "心愿基金",
+                "note": "补充应急金",
+                "savings_goal_id": str(g2_id),
+            },
+            headers={"X-Requested-With": "XMLHttpRequest", "Accept": "application/json"},
+        )
+        assert r_sav.status_code == 200
+        sav_tx_id = r_sav.get_json()["transaction"]["id"]
+        created_tx_ids.append(sav_tx_id)
+
+        r_goals2 = logged_in_client.get("/api/savings-goals")
+        g2_after = next(g for g in r_goals2.get_json()["goals"] if g["id"] == g2_id)
+        assert g2_after["current_amount"] == 650.0
+    finally:
+        logged_in_client.delete(f"/api/savings-goals/{g1_id}")
+        logged_in_client.delete(f"/api/savings-goals/{g2_id}")
+        db = _open_db(flask_app)
+        try:
+            for tid in created_tx_ids:
+                db.execute("DELETE FROM transactions WHERE id = ?", (tid,))
+            if other_goal_id is not None:
+                db.execute("DELETE FROM savings_goals WHERE id = ?", (other_goal_id,))
             db.execute("DELETE FROM users WHERE id = ?", (other_user_id,))
             db.commit()
         finally:

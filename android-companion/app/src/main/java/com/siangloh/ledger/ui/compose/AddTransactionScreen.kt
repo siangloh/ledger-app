@@ -10,6 +10,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,6 +36,8 @@ import androidx.compose.ui.unit.sp
 import com.siangloh.ledger.R
 import com.siangloh.ledger.NetworkHelper
 import com.siangloh.ledger.data.AccountRecord
+import com.siangloh.ledger.data.AndroidSavingsGoal
+import com.siangloh.ledger.data.AndroidSavingsGoalStore
 import com.siangloh.ledger.data.AppDatabase
 import com.siangloh.ledger.data.CategoryRecord
 import com.siangloh.ledger.data.LocalLedgerRepository
@@ -67,6 +71,7 @@ fun AddTransactionScreen(
     var expenseCategories by remember { mutableStateOf<List<CategoryRecord>>(emptyList()) }
     var incomeCategories by remember { mutableStateOf<List<CategoryRecord>>(emptyList()) }
     var savingsCategories by remember { mutableStateOf<List<CategoryRecord>>(emptyList()) }
+    var savingsGoals by remember { mutableStateOf<List<AndroidSavingsGoal>>(emptyList()) }
     var showAllCategories by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var addMode by rememberSaveable { mutableIntStateOf(if (openSplitBillToken > 0) 1 else 0) } // 0 = Manual Add, 1 = Split Bill
@@ -82,6 +87,18 @@ fun AddTransactionScreen(
     LaunchedEffect(Unit) {
         draft.ensureInitialized(context)
         scope.launch {
+            savingsGoals = withContext(Dispatchers.IO) {
+                try {
+                    AndroidSavingsGoalStore.getGoals(context)
+                } catch (e: Exception) {
+                    Log.w("AddTransactionScreen", "Failed to load savings goals: ${e.message}", e)
+                    emptyList()
+                }
+            }
+            if (draft.selectedSavingsGoalId != null && savingsGoals.none { it.id == draft.selectedSavingsGoalId }) {
+                draft.selectedSavingsGoalId = null
+            }
+
             NativeLedgerApi.getAccounts(context).onSuccess {
                 accounts = it.accounts
                 val defId = it.defaultAccountId
@@ -439,12 +456,37 @@ fun AddTransactionScreen(
                             }
 
                             isSaving = true
-                            val finalTags = if (draft.txType == "expense") {
-                                LocalLedgerRepository.withFromSavingsTag(draft.tags, draft.isFromSavings)
+                            val txTypeSnapshot = draft.txType
+                            val isFromSavingsSnapshot = draft.isFromSavings
+                            val selectedGoalSnapshot = savingsGoals.firstOrNull { it.id == draft.selectedSavingsGoalId }
+                            val finalTags = if (txTypeSnapshot == "expense") {
+                                LocalLedgerRepository.withFromSavingsTag(
+                                    draft.tags,
+                                    isFromSavingsSnapshot,
+                                    if (isFromSavingsSnapshot) selectedGoalSnapshot?.name else null
+                                )
                             } else {
                                 draft.tags.trim()
                             }
                             scope.launch {
+                                suspend fun applySavingsGoalBalanceChange() {
+                                    val goal = selectedGoalSnapshot ?: return
+                                    val delta = when {
+                                        txTypeSnapshot == "expense" && isFromSavingsSnapshot -> -amt
+                                        txTypeSnapshot == "savings" -> amt
+                                        else -> 0.0
+                                    }
+                                    if (delta == 0.0) return
+                                    withContext(Dispatchers.IO) {
+                                        try {
+                                            AndroidSavingsGoalStore.adjustAmount(context, goal.id, delta)
+                                            AndroidSavingsGoalStore.syncWithServer(context)
+                                        } catch (e: Exception) {
+                                            Log.w("AddTransactionScreen", "Failed to adjust/sync savings goal ${goal.id}: ${e.message}", e)
+                                        }
+                                    }
+                                }
+
                                 val canUploadOnline = NetworkHelper.canSyncNow(context)
                                 if (!canUploadOnline) {
                                     // 处于无网络或等待 WiFi 的离线状态：零延迟（0ms）直接存入本地 Room，不阻塞等待网络超时
@@ -470,6 +512,7 @@ fun AddTransactionScreen(
                                                 )
                                             )
                                         }
+                                        applySavingsGoalBalanceChange()
                                         SyncWorker.enqueueSync(context)
                                         val wifiOnly = NetworkHelper.isWifiOnlySync(context)
                                         val tip = if (wifiOnly) {
@@ -482,6 +525,7 @@ fun AddTransactionScreen(
                                         isSaving = false
                                         onFinished()
                                     } catch (localErr: Exception) {
+                                        Log.w("AddTransactionScreen", "Offline transaction save failed: ${localErr.message}", localErr)
                                         isSaving = false
                                         Toast.makeText(context, "本地保存失败：${localErr.message}", Toast.LENGTH_LONG).show()
                                     }
@@ -501,12 +545,14 @@ fun AddTransactionScreen(
                                     toAccountId = if (draft.txType == "transfer") draft.selectedToAccountId else null,
                                     groupName = if (draft.txType == "income") draft.incomeGroup else null
                                 )
-                                isSaving = false
                                 res.onSuccess {
+                                    applySavingsGoalBalanceChange()
+                                    isSaving = false
                                     Toast.makeText(context, context.getString(R.string.add_success), Toast.LENGTH_SHORT).show()
                                     draft.clear(context)
                                     onFinished()
                                 }.onFailure { err ->
+                                    isSaving = false
                                     if (err is ServerValidationException) {
                                         // 服务端业务拒绝（如账户无效、余额不足、未登录等），明确提示用户，不伪称断网
                                         Toast.makeText(context, "⚠️ 提交未通过：${err.message}", Toast.LENGTH_LONG).show()
@@ -534,11 +580,13 @@ fun AddTransactionScreen(
                                                     )
                                                 )
                                             }
+                                            applySavingsGoalBalanceChange()
                                             SyncWorker.enqueueSync(context)
                                             Toast.makeText(context, context.getString(R.string.add_offline_saved), Toast.LENGTH_LONG).show()
                                             draft.clear(context)
                                             onFinished()
                                         } catch (localDbErr: Exception) {
+                                            Log.w("AddTransactionScreen", "Fallback offline save failed: ${localDbErr.message}", localDbErr)
                                             Toast.makeText(context, "离线保存失败：${localDbErr.message}", Toast.LENGTH_LONG).show()
                                         }
                                     } else {
@@ -1043,71 +1091,173 @@ fun AddTransactionScreen(
                 }
             }
 
-            // 3.5 支出动用储蓄开关（仅在支出模式下展示）
+            // 3.5 支出动用储蓄开关与储蓄目标选择
             if (draft.txType == "expense") {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = if (draft.isFromSavings) ledgerColors.savingsBg else colorScheme.surface,
                     shadowElevation = 1.dp,
                     border = BorderStroke(1.dp, if (draft.isFromSavings) ledgerColors.savingsBorder else colorScheme.outline),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .clickable { draft.isFromSavings = !draft.isFromSavings }
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .clickable {
+                                    val next = !draft.isFromSavings
+                                    draft.isFromSavings = next
+                                    if (!next) draft.selectedSavingsGoalId = null
+                                }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = if (draft.isFromSavings) colorScheme.primaryContainer else colorScheme.surfaceVariant,
-                                modifier = Modifier.size(34.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.Savings,
-                                        contentDescription = null,
-                                        tint = if (draft.isFromSavings) ledgerColors.savings else ledgerColors.textMuted,
-                                        modifier = Modifier.size(18.dp)
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (draft.isFromSavings) colorScheme.primaryContainer else colorScheme.surfaceVariant,
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.Savings,
+                                            contentDescription = null,
+                                            tint = if (draft.isFromSavings) ledgerColors.savings else ledgerColors.textMuted,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.tx_from_savings_label),
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colorScheme.onSurface
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = stringResource(R.string.tx_from_savings_subtitle),
+                                        fontSize = 11.5.sp,
+                                        color = ledgerColors.textMuted,
+                                        lineHeight = 15.sp
                                     )
                                 }
                             }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(R.string.tx_from_savings_label),
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colorScheme.onSurface
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(
+                                checked = draft.isFromSavings,
+                                onCheckedChange = { checked ->
+                                    draft.isFromSavings = checked
+                                    if (!checked) draft.selectedSavingsGoalId = null
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = ledgerColors.brandSolid,
+                                    uncheckedThumbColor = colorScheme.surface,
+                                    uncheckedTrackColor = colorScheme.outline
                                 )
-                                Spacer(modifier = Modifier.height(2.dp))
+                            )
+                        }
+
+                        AnimatedVisibility(visible = draft.isFromSavings) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+                            ) {
+                                HorizontalDivider(
+                                    color = ledgerColors.savingsBorder.copy(alpha = 0.6f),
+                                    thickness = 1.dp,
+                                    modifier = Modifier.padding(bottom = 10.dp)
+                                )
                                 Text(
-                                    text = stringResource(R.string.tx_from_savings_subtitle),
-                                    fontSize = 11.5.sp,
-                                    color = ledgerColors.textMuted,
-                                    lineHeight = 15.sp
+                                    text = stringResource(R.string.tx_savings_goal_select_label),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ledgerColors.savings
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                LazyRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    item(key = "general_savings") {
+                                        SavingsGoalSelectorChip(
+                                            label = stringResource(R.string.tx_savings_goal_general),
+                                            isSelected = draft.selectedSavingsGoalId == null,
+                                            onClick = { draft.selectedSavingsGoalId = null }
+                                        )
+                                    }
+                                    items(savingsGoals, key = { it.id }) { goal ->
+                                        val amountFormatted = String.format(Locale.US, "%,.2f", goal.currentAmount)
+                                        SavingsGoalSelectorChip(
+                                            label = "${goal.emoji} ${goal.name} · RM $amountFormatted",
+                                            isSelected = draft.selectedSavingsGoalId == goal.id,
+                                            onClick = { draft.selectedSavingsGoalId = goal.id }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if (draft.txType == "savings" && savingsGoals.isNotEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = colorScheme.surface,
+                    shadowElevation = 1.dp,
+                    border = BorderStroke(1.dp, colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Savings,
+                                contentDescription = null,
+                                tint = ledgerColors.savings,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.tx_deposit_goal_select_label),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colorScheme.onSurface
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            item(key = "unspecified_goal") {
+                                SavingsGoalSelectorChip(
+                                    label = stringResource(R.string.tx_deposit_goal_unspecified),
+                                    isSelected = draft.selectedSavingsGoalId == null,
+                                    onClick = { draft.selectedSavingsGoalId = null }
+                                )
+                            }
+                            items(savingsGoals, key = { it.id }) { goal ->
+                                val amountFormatted = String.format(Locale.US, "%,.2f", goal.currentAmount)
+                                SavingsGoalSelectorChip(
+                                    label = "${goal.emoji} ${goal.name} · RM $amountFormatted",
+                                    isSelected = draft.selectedSavingsGoalId == goal.id,
+                                    onClick = { draft.selectedSavingsGoalId = goal.id }
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
-                            checked = draft.isFromSavings,
-                            onCheckedChange = { draft.isFromSavings = it },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = ledgerColors.brandSolid,
-                                uncheckedThumbColor = colorScheme.surface,
-                                uncheckedTrackColor = colorScheme.outline
-                            )
-                        )
                     }
                 }
             }
@@ -1323,6 +1473,52 @@ private fun AccountChipPill(
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(15.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SavingsGoalSelectorChip(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val ledgerColors = LocalLedgerColors.current
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (isSelected) ledgerColors.brandSolid else colorScheme.surface,
+        border = BorderStroke(
+            width = if (isSelected) 1.5.dp else 1.dp,
+            color = if (isSelected) ledgerColors.brandSolid else colorScheme.outline
+        ),
+        shadowElevation = if (isSelected) 1.dp else 0.dp,
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                color = if (isSelected) Color.White else colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+            )
+            if (isSelected) {
+                Spacer(modifier = Modifier.width(5.dp))
+                Icon(
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(14.dp)
                 )
             }
         }

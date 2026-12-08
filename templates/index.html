@@ -103,6 +103,12 @@
               <option value="默认储蓄">{{ t('dashboard.default_savings') }}</option>
             {% endif %}
           </select>
+          <label class="from-savings-label" for="savingsGoalSelect" style="margin-top: 10px;">
+            {{ t('dashboard.savings_goal_label', '关联储蓄目标（选填）：') }}
+          </label>
+          <select name="savings_goal_id" id="savingsGoalSelect" class="from-savings-select" onchange="onSavingsGoalSelectChange()">
+            <option value="">一般储蓄 (不指定目标)</option>
+          </select>
         </div>
         <div class="row">
           <label>{{ t('common.date') }} <input type="date" name="date" value="{{ today }}" required></label>

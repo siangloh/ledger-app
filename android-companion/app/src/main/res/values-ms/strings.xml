@@ -1215,6 +1215,10 @@
     <string name="tx_from_savings_label">Tolak daripada Simpanan</string>
     <string name="tx_from_savings_subtitle">Dibiayai daripada simpanan tanpa mengurangkan baki bersih bulanan</string>
     <string name="tx_from_savings_badge">Dari Simpanan</string>
+    <string name="tx_savings_goal_select_label">Matlamat Simpanan</string>
+    <string name="tx_savings_goal_general">Simpanan Am</string>
+    <string name="tx_deposit_goal_select_label">Simpan ke Matlamat Simpanan (Pilihan)</string>
+    <string name="tx_deposit_goal_unspecified">Tidak Ditentukan</string>
 
     <!-- Matlamat Simpanan -->
     <string name="savings_goals_title">Matlamat Simpanan</string>
