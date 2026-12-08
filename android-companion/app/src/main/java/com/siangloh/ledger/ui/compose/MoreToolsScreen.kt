@@ -87,6 +87,8 @@ fun MoreToolsScreen(
     var isSyncing by remember { mutableStateOf(false) }
     var syncStatus by remember { mutableStateOf(SyncStatus(0L, true, "")) }
     var savingsGoalCount by remember { mutableIntStateOf(0) }
+    var activeTrip by remember { mutableStateOf<AndroidTrip?>(null) }
+    var tripCount by remember { mutableIntStateOf(0) }
 
     // Settings & Permissions states
     var isListeningEnabled by remember {
@@ -127,13 +129,16 @@ fun MoreToolsScreen(
                 } else null
                 val status = SyncStatusHelper.getStatus(context)
                 val goalCount = AndroidSavingsGoalStore.getGoals(context).size
-                Triple(cachedTools, status, goalCount)
+                val loadedTrips = AndroidTripStore.getTrips(context)
+                Pair(Triple(cachedTools, status, goalCount), loadedTrips)
             }
-            if (toolsSummary == null && localSnap.first != null) {
-                toolsSummary = localSnap.first
+            if (toolsSummary == null && localSnap.first.first != null) {
+                toolsSummary = localSnap.first.first
             }
-            syncStatus = localSnap.second
-            savingsGoalCount = localSnap.third
+            syncStatus = localSnap.first.second
+            savingsGoalCount = localSnap.first.third
+            activeTrip = localSnap.second.firstOrNull { it.isActive }
+            tripCount = localSnap.second.size
 
             // 0. Load User Categories
             try {
@@ -387,6 +392,14 @@ fun MoreToolsScreen(
                     }
                 )
             }
+            "trips" -> {
+                TripsScreen(
+                    onBack = {
+                        activeSubPage = null
+                        refreshAll()
+                    }
+                )
+            }
             else -> {
                 val ledgerColors = LocalLedgerColors.current
                 Scaffold(
@@ -563,7 +576,11 @@ fun MoreToolsScreen(
                         FinanceBentoTile(
                             icon = Icons.Rounded.Flag,
                             title = stringResource(R.string.savings_goals_title),
-                            subtitle = stringResource(R.string.savings_goals_count_short_fmt, savingsGoalCount),
+                            subtitle = if (savingsGoalCount == 1) {
+                                stringResource(R.string.savings_goals_count_one_fmt, savingsGoalCount)
+                            } else {
+                                stringResource(R.string.savings_goals_count_short_fmt, savingsGoalCount)
+                            },
                             modifier = Modifier.weight(1f),
                             onClick = { activeSubPage = "savings_goals" }
                         )
@@ -575,6 +592,22 @@ fun MoreToolsScreen(
                             onClick = { activeSubPage = "financial_report" }
                         )
                     }
+                    val tripSubtitle = when {
+                        activeTrip != null -> stringResource(
+                            R.string.trip_mode_active_short_fmt,
+                            "${activeTrip!!.emoji} ${activeTrip!!.name}"
+                        )
+                        tripCount == 1 -> stringResource(R.string.trip_mode_count_one_fmt, tripCount)
+                        tripCount > 1 -> stringResource(R.string.trip_mode_count_fmt, tripCount)
+                        else -> stringResource(R.string.trip_mode_subtitle)
+                    }
+                    FinanceBentoTile(
+                        icon = Icons.Rounded.FlightTakeoff,
+                        title = stringResource(R.string.trip_mode_title),
+                        subtitle = tripSubtitle,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { activeSubPage = "trips" }
+                    )
                 }
             }
 

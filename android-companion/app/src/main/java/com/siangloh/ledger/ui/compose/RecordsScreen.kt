@@ -48,6 +48,7 @@ import com.siangloh.ledger.data.SavedFilterRecord
 import com.siangloh.ledger.data.AccountRecord
 import com.siangloh.ledger.data.AndroidSavingsGoal
 import com.siangloh.ledger.data.AndroidSavingsGoalStore
+import com.siangloh.ledger.data.AndroidTripStore
 import com.siangloh.ledger.data.entities.PendingTransaction
 import com.siangloh.ledger.sync.SyncWorker
 import com.siangloh.ledger.ui.compose.components.BrandIcon
@@ -2360,8 +2361,12 @@ fun TransactionCard(
     val savingsGoalName = remember(tx.tags, isFromSavings) {
         if (isFromSavings) LocalLedgerRepository.extractSavingsGoalName(tx.tags) else null
     }
-    val displayTag = remember(tx.tags, isFromSavings, context) {
-        val raw = if (isFromSavings) LocalLedgerRepository.withFromSavingsTag(tx.tags, false) else tx.tags
+    val tripName = remember(tx.tags) {
+        AndroidTripStore.extractTripName(tx.tags)
+    }
+    val displayTag = remember(tx.tags, isFromSavings, tripName, context) {
+        val withoutSavings = if (isFromSavings) LocalLedgerRepository.withFromSavingsTag(tx.tags, false) else tx.tags
+        val raw = if (!tripName.isNullOrBlank()) AndroidTripStore.withTripTag(withoutSavings, null) else withoutSavings
         if (raw.isNotBlank()) CategoryUiHelper.getLocalizedTagName(context, raw) else ""
     }
 
@@ -2489,6 +2494,25 @@ fun TransactionCard(
                                 text = fromSavingsBadgeText,
                                 fontSize = 10.sp,
                                 color = ledgerColors.savings,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+
+                    // (2.6) 旅行账本行程微胶囊
+                    if (!tripName.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = ledgerColors.infoBg,
+                            border = BorderStroke(0.6.dp, ledgerColors.infoBorder)
+                        ) {
+                            Text(
+                                text = "✈️ $tripName",
+                                fontSize = 10.sp,
+                                color = ledgerColors.info,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

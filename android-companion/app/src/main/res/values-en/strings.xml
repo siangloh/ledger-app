@@ -1304,4 +1304,54 @@
     <string name="appearance_mode_system">System</string>
     <string name="appearance_mode_light">Light</string>
     <string name="appearance_mode_dark">Dark</string>
+    <!-- Extended Categories & Pluralization -->
+    <string name="category_rent">Rent</string>
+    <string name="category_telecom">Telecom</string>
+    <string name="savings_goals_count_one_fmt">%1$d goal</string>
+
+    <!-- Trip Mode -->
+    <string name="trip_mode_title">Trip Mode</string>
+    <string name="trip_mode_subtitle">Track trip expenses</string>
+    <string name="trip_mode_active_short_fmt">Active · %1$s</string>
+    <string name="trip_mode_count_one_fmt">%1$d trip</string>
+    <string name="trip_mode_count_fmt">%1$d trips</string>
+    <string name="trip_active_banner_label">Active Trip</string>
+    <string name="trip_active_badge">Active</string>
+    <string name="trip_end_btn">End Trip</string>
+    <string name="trip_activate_btn">Activate</string>
+    <string name="trip_add_btn">New Trip</string>
+    <string name="trip_empty_title">No trips yet</string>
+    <string name="trip_empty_desc">Group travel expenses automatically and convert foreign currencies to MYR on the fly</string>
+    <string name="trip_add_first_btn">Create First Trip</string>
+    <string name="trip_total_spend_label">Total Trip Spend</string>
+    <string name="trip_record_count_one_fmt">%1$d record</string>
+    <string name="trip_record_count_fmt">%1$d records</string>
+    <string name="trip_budget_progress_fmt">Budget RM %1$s</string>
+    <string name="trip_budget_remaining_fmt">Remaining RM %1$s</string>
+    <string name="trip_budget_over_fmt">Over by RM %1$s</string>
+    <string name="trip_category_breakdown_title">Category Breakdown</string>
+    <string name="trip_transactions_title">Trip Expenses</string>
+    <string name="trip_transactions_empty">No expenses recorded for this trip yet. Activate this trip to tag new expenses automatically.</string>
+    <string name="trip_dialog_add_title">New Trip</string>
+    <string name="trip_dialog_edit_title">Edit Trip</string>
+    <string name="trip_name_label">Trip Name</string>
+    <string name="trip_name_placeholder">e.g. Tokyo Trip, Penang Getaway</string>
+    <string name="trip_budget_label">Trip Budget (Optional, MYR)</string>
+    <string name="trip_start_date_label">Start Date (Optional)</string>
+    <string name="trip_end_date_label">End Date (Optional)</string>
+    <string name="trip_date_placeholder">YYYY-MM-DD</string>
+    <string name="trip_currency_label">Trip Currency</string>
+    <string name="trip_exchange_rate_label_fmt">Exchange Rate (1 %1$s to MYR)</string>
+    <string name="trip_set_active_label">Set as active trip</string>
+    <string name="trip_invalid_name">Please enter a trip name</string>
+    <string name="trip_invalid_rate">Please enter a valid exchange rate greater than 0</string>
+    <string name="trip_saved_toast">Trip saved</string>
+    <string name="trip_activated_toast_fmt">Activated trip \"%1$s\"</string>
+    <string name="trip_ended_toast">Active trip ended</string>
+    <string name="trip_delete_title">Delete Trip?</string>
+    <string name="trip_delete_msg_fmt">Delete \"%1$s\"? Your existing transaction records will remain intact.</string>
+    <string name="trip_deleted_toast">Trip deleted</string>
+    <string name="trip_add_include_desc">Include in active trip pocket</string>
+    <string name="trip_fx_input_label_fmt">Foreign Amount (%1$s → MYR)</string>
+    <string name="trip_fx_rate_hint_fmt">Auto-converted at 1 %1$s = RM %2$s</string>
 </resources>

@@ -439,6 +439,9 @@ function onTypeChange() {
 
   populateCategories();
   syncSegStyles();
+  if (typeof window.syncQuickAddTripBar === 'function') {
+    window.syncQuickAddTripBar();
+  }
 }
 
 function toggleMoreSheet(force) {
@@ -929,6 +932,8 @@ function attachQuickAddFormAjax() {
           if (noteInput) noteInput.value = '';
           const tagsInput = form.querySelector('input[name="tags"]');
           if (tagsInput) tagsInput.value = '';
+          const fxAmtInput = document.getElementById('quickAddFxAmount');
+          if (fxAmtInput) fxAmtInput.value = '';
 
           // 连续记账：自动重新聚焦金额输入框
           if (isContinuous && amountInput) {
@@ -6704,6 +6709,537 @@ window.toggleBudgetDashExpand = function () {
     document.addEventListener('htmx:afterSwap', function (evt) {
       if (evt.detail && evt.detail.target && evt.detail.target.id === 'mainContainer') {
         window.loadSavingsGoals();
+      }
+    });
+  }
+})();
+
+// ===========================================================================
+// Trip Mode (旅行账本 / Travel Pocket + Optional Foreign Currency Conversion)
+// ===========================================================================
+(function () {
+  let _tripsCache = [];
+  let _activeTripCache = null;
+  let _selectedTripId = null;
+
+  function getCsrfToken() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute('content') || '' : '';
+  }
+
+  function showTripNotice(msg, isError) {
+    if (typeof Swal !== 'undefined') {
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: isError ? 'error' : 'success',
+        title: msg,
+        showConfirmButton: false,
+        timer: 2600,
+        timerProgressBar: true,
+        customClass: { popup: 'app-swal-toast' }
+      });
+    } else if (isError) {
+      alert(msg);
+    }
+  }
+
+  function renderQuickAddTripBar() {
+    const bar = document.getElementById('quickAddTripBar');
+    if (!bar) return;
+    const checkedType = document.querySelector('#quickAddForm input[name="type"]:checked');
+    const isExpense = !checkedType || checkedType.value === 'expense';
+    const trip = _activeTripCache;
+
+    if (!trip || !isExpense) {
+      bar.style.display = 'none';
+      const hiddenName = document.getElementById('quickAddTripNameInput');
+      if (hiddenName) hiddenName.value = '';
+      return;
+    }
+
+    bar.style.display = 'block';
+    const emojiEl = document.getElementById('quickAddTripEmoji');
+    const nameEl = document.getElementById('quickAddTripName');
+    const toggleCb = document.getElementById('quickAddIncludeTrip');
+    const hiddenName = document.getElementById('quickAddTripNameInput');
+    const fxBox = document.getElementById('quickAddFxBox');
+    const fxLabel = document.getElementById('quickAddFxCurrencyLabel');
+    const fxHint = document.getElementById('quickAddFxRateHint');
+
+    if (emojiEl) emojiEl.textContent = trip.emoji || '✈️';
+    if (nameEl) nameEl.textContent = trip.name || '';
+
+    const include = !toggleCb || toggleCb.checked;
+    if (hiddenName) {
+      hiddenName.value = include ? (trip.name || '') : '';
+    }
+
+    const currency = (trip.currency || 'MYR').toUpperCase();
+    const rate = Number(trip.exchange_rate || 1);
+    if (fxBox) {
+      if (include && currency !== 'MYR' && rate > 0) {
+        fxBox.style.display = 'block';
+        if (fxLabel) fxLabel.textContent = `外币消费 (${currency})`;
+        if (fxHint) fxHint.textContent = `1 ${currency} = ${rate} MYR · 自动折算为 MYR`;
+      } else {
+        fxBox.style.display = 'none';
+      }
+    }
+  }
+
+  window.syncQuickAddTripBar = renderQuickAddTripBar;
+
+  window.onQuickAddTripToggleChange = function () {
+    renderQuickAddTripBar();
+  };
+
+  window.onQuickAddFxAmountInput = function () {
+    const fxInput = document.getElementById('quickAddFxAmount');
+    const amtInput = document.getElementById('quickAddAmount');
+    if (!fxInput || !amtInput || !_activeTripCache) return;
+    const raw = parseFloat(fxInput.value);
+    const rate = Number(_activeTripCache.exchange_rate || 1);
+    if (!isNaN(raw) && isFinite(raw) && raw >= 0 && isFinite(rate) && rate > 0) {
+      amtInput.value = (raw * rate).toFixed(2);
+    }
+  };
+
+  window.loadActiveTripForQuickAdd = async function () {
+    const bar = document.getElementById('quickAddTripBar');
+    if (!bar) return;
+    try {
+      const resp = await fetch('/api/trips', { credentials: 'same-origin' });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (data && data.ok) {
+        _tripsCache = data.trips || [];
+        _activeTripCache = data.active_trip || null;
+        renderQuickAddTripBar();
+      }
+    } catch (err) {
+      console.error('Failed to load active trip for quick add:', err);
+    }
+  };
+
+  function renderTripsList(trips) {
+    const grid = document.getElementById('tripsGrid');
+    const banner = document.getElementById('activeTripBanner');
+    if (!grid) return;
+
+    const list = trips || [];
+    const active = list.find(function (t) { return !!t.is_active; }) || null;
+    _activeTripCache = active;
+
+    if (banner) {
+      if (active) {
+        banner.style.display = 'flex';
+        const bEmoji = document.getElementById('activeTripBannerEmoji');
+        const bName = document.getElementById('activeTripBannerName');
+        const bFx = document.getElementById('activeTripBannerFx');
+        if (bEmoji) bEmoji.textContent = active.emoji || '✈️';
+        if (bName) bName.textContent = active.name || '';
+        if (bFx) {
+          bFx.textContent = active.currency && active.currency !== 'MYR'
+            ? `(${active.currency} · 1 ${active.currency} = ${active.exchange_rate} MYR)`
+            : '(MYR)';
+        }
+      } else {
+        banner.style.display = 'none';
+      }
+    }
+
+    if (list.length === 0) {
+      grid.innerHTML =
+        '<div class="trips-empty" style="grid-column: 1 / -1;">' +
+        '  <div style="font-size:32px; margin-bottom:8px;">✈️</div>' +
+        '  <div style="font-size:15px; font-weight:600; color:var(--ink); margin-bottom:4px;">还没有创建旅行账本</div>' +
+        '  <div style="font-size:13px; margin-bottom:14px;">新建行程并开启行程模式，出行期间的每笔消费可自动归集统计。</div>' +
+        '  <button type="button" class="btn-primary btn-sm" onclick="openTripModal()">+ 新建第一个行程</button>' +
+        '</div>';
+      return;
+    }
+
+    grid.innerHTML = list.map(function (trip) {
+      const budget = Number(trip.budget || 0);
+      const spent = Number(trip.total_spent || 0);
+      const pct = budget > 0 ? Math.min(100, Math.max(0, (spent / budget) * 100)) : 0;
+      const isOver = budget > 0 && spent > budget;
+      const dateLabel = (trip.start_date || trip.end_date)
+        ? `${escapeHtml(trip.start_date || '待定')} ~ ${escapeHtml(trip.end_date || '待定')}`
+        : '未设定日期';
+      const fxHtml = (trip.currency && trip.currency !== 'MYR')
+        ? `<div class="trip-fx-chip">💱 ${escapeHtml(trip.currency)} · 1 ${escapeHtml(trip.currency)} = ${trip.exchange_rate} MYR</div>`
+        : '';
+      const statusBadge = trip.is_active
+        ? '<span class="trip-status-pill active">进行中</span>'
+        : '<span class="trip-status-pill idle">未开启</span>';
+      const activeToggleBtn = trip.is_active
+        ? `<button type="button" class="btn-secondary btn-sm" style="flex:1; font-size:12px;" onclick="event.stopPropagation(); deactivateTripMode()">结束行程</button>`
+        : `<button type="button" class="btn-primary btn-sm" style="flex:1; font-size:12px;" onclick="event.stopPropagation(); activateTripMode(${trip.id})">开启行程</button>`;
+      const budgetText = budget > 0 ? `预算 ${formatMoney(budget)}` : '不限预算';
+      const selectedClass = _selectedTripId === trip.id ? ' is-selected' : '';
+
+      return (
+        `<div class="trip-card ${trip.is_active ? 'is-active' : ''}${selectedClass}" onclick="openTripDetail(${trip.id})">` +
+        `  <div class="trip-card-top">` +
+        `    <div class="trip-card-title-wrap">` +
+        `      <span class="trip-emoji">${escapeHtml(trip.emoji || '✈️')}</span>` +
+        `      <div style="min-width:0;">` +
+        `        <div class="trip-name">${escapeHtml(trip.name)}</div>` +
+        `        <div class="trip-dates">${dateLabel} · ${trip.tx_count || 0} 笔消费</div>` +
+        `      </div>` +
+        `    </div>` +
+        `    ${statusBadge}` +
+        `  </div>` +
+        `  ${fxHtml}` +
+        `  <div>` +
+        (budget > 0
+          ? `<div class="trip-progress-track" style="margin-bottom:6px;"><div class="trip-progress-fill ${isOver ? 'over' : ''}" style="width:${pct.toFixed(1)}%;"></div></div>`
+          : '') +
+        `    <div class="trip-card-nums">` +
+        `      <span>已花费 <strong>${formatMoney(spent)}</strong></span>` +
+        `      <span>${budgetText}</span>` +
+        `    </div>` +
+        `  </div>` +
+        `  <div class="trip-card-actions">` +
+        `    ${activeToggleBtn}` +
+        `    <button type="button" class="btn-secondary btn-sm" style="font-size:12px;" onclick="event.stopPropagation(); openTripDetail(${trip.id})">账单</button>` +
+        `    <button type="button" class="btn-secondary btn-sm" style="font-size:12px;" onclick="event.stopPropagation(); openTripModal(${trip.id})">编辑</button>` +
+        `    <button type="button" class="btn-secondary btn-sm" style="font-size:12px; color:var(--rose);" onclick="event.stopPropagation(); deleteTripItem(${trip.id})">删除</button>` +
+        `  </div>` +
+        `</div>`
+      );
+    }).join('');
+  }
+
+  window.loadTripsPage = async function (prefetchedTrips) {
+    const grid = document.getElementById('tripsGrid');
+    if (!grid) return;
+    if (Array.isArray(prefetchedTrips)) {
+      _tripsCache = prefetchedTrips;
+      renderTripsList(_tripsCache);
+      return;
+    }
+    try {
+      const resp = await fetch('/api/trips', { credentials: 'same-origin' });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (data && data.ok) {
+        _tripsCache = data.trips || [];
+        _activeTripCache = data.active_trip || null;
+        renderTripsList(_tripsCache);
+      }
+    } catch (err) {
+      console.error('Failed to load trips:', err);
+    }
+  };
+
+  window.onTripCurrencyChange = function () {
+    const curSel = document.getElementById('tripCurrencyInput');
+    const rateInput = document.getElementById('tripExchangeRateInput');
+    const rateLabel = document.getElementById('tripExchangeRateLabel');
+    if (!curSel || !rateInput) return;
+    const cur = (curSel.value || 'MYR').toUpperCase();
+    if (cur === 'MYR') {
+      rateInput.value = '1';
+      rateInput.disabled = true;
+      if (rateLabel) rateLabel.style.opacity = '0.6';
+    } else {
+      rateInput.disabled = false;
+      if (rateLabel) rateLabel.style.opacity = '1';
+    }
+  };
+
+  window.openTripModal = function (tripId) {
+    const idEl = document.getElementById('tripIdInput');
+    const titleEl = document.getElementById('tripModalTitle');
+    const emojiEl = document.getElementById('tripEmojiInput');
+    const nameEl = document.getElementById('tripNameInput');
+    const startEl = document.getElementById('tripStartDateInput');
+    const endEl = document.getElementById('tripEndDateInput');
+    const budgetEl = document.getElementById('tripBudgetInput');
+    const currencyEl = document.getElementById('tripCurrencyInput');
+    const rateEl = document.getElementById('tripExchangeRateInput');
+    const activeEl = document.getElementById('tripActivateInput');
+    if (!idEl || !nameEl) return;
+
+    const existing = tripId ? _tripsCache.find(function (t) { return t.id === tripId; }) : null;
+    if (existing) {
+      idEl.value = String(existing.id);
+      if (titleEl) titleEl.textContent = '编辑行程';
+      emojiEl.value = existing.emoji || '✈️';
+      nameEl.value = existing.name || '';
+      startEl.value = existing.start_date || '';
+      endEl.value = existing.end_date || '';
+      budgetEl.value = existing.budget || 0;
+      currencyEl.value = (existing.currency || 'MYR').toUpperCase();
+      rateEl.value = existing.exchange_rate || 1;
+      activeEl.checked = !!existing.is_active;
+    } else {
+      idEl.value = '';
+      if (titleEl) titleEl.textContent = '新建行程';
+      emojiEl.value = '✈️';
+      nameEl.value = '';
+      startEl.value = '';
+      endEl.value = '';
+      budgetEl.value = '0';
+      currencyEl.value = 'MYR';
+      rateEl.value = '1';
+      activeEl.checked = !_activeTripCache;
+    }
+    window.onTripCurrencyChange();
+    window.openModal('tripFormModal');
+  };
+
+  window.submitTripForm = async function (event) {
+    event.preventDefault();
+    const tripId = document.getElementById('tripIdInput').value.trim();
+    const currency = (document.getElementById('tripCurrencyInput').value || 'MYR').trim().toUpperCase();
+    const rateVal = currency === 'MYR' ? 1.0 : parseFloat(document.getElementById('tripExchangeRateInput').value);
+    const payload = {
+      emoji: (document.getElementById('tripEmojiInput').value || '✈️').trim(),
+      name: (document.getElementById('tripNameInput').value || '').trim(),
+      start_date: (document.getElementById('tripStartDateInput').value || '').trim(),
+      end_date: (document.getElementById('tripEndDateInput').value || '').trim(),
+      budget: parseFloat(document.getElementById('tripBudgetInput').value || '0'),
+      currency: currency,
+      exchange_rate: rateVal,
+      is_active: !!document.getElementById('tripActivateInput').checked
+    };
+
+    const url = tripId ? `/api/trips/${encodeURIComponent(tripId)}` : '/api/trips';
+    const method = tripId ? 'PUT' : 'POST';
+
+    try {
+      const resp = await fetch(url, {
+        method: method,
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken()
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        showTripNotice((data && data.message) || '保存失败，请检查输入', true);
+        return;
+      }
+      window.closeModal('tripFormModal');
+      showTripNotice(tripId ? '行程已更新' : '行程已创建', false);
+      await window.loadTripsPage();
+      if (_selectedTripId && Number(tripId) === _selectedTripId) {
+        window.openTripDetail(_selectedTripId);
+      }
+    } catch (err) {
+      console.error('Failed to save trip:', err);
+      showTripNotice('网络异常，请稍后重试', true);
+    }
+  };
+
+  window.activateTripMode = async function (tripId) {
+    try {
+      const resp = await fetch(`/api/trips/${encodeURIComponent(tripId)}/activate`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-CSRFToken': getCsrfToken() }
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        showTripNotice((data && data.message) || '开启失败', true);
+        return;
+      }
+      showTripNotice('已开启行程模式', false);
+      await window.loadTripsPage();
+      if (_selectedTripId === tripId) {
+        window.openTripDetail(tripId);
+      }
+    } catch (err) {
+      console.error('Failed to activate trip:', err);
+      showTripNotice('网络异常，请稍后重试', true);
+    }
+  };
+
+  window.deactivateTripMode = async function () {
+    try {
+      const resp = await fetch('/api/trips/deactivate', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-CSRFToken': getCsrfToken() }
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        showTripNotice((data && data.message) || '操作失败', true);
+        return;
+      }
+      showTripNotice('已结束行程模式', false);
+      await window.loadTripsPage();
+      if (_selectedTripId) {
+        window.openTripDetail(_selectedTripId);
+      }
+    } catch (err) {
+      console.error('Failed to deactivate trip:', err);
+      showTripNotice('网络异常，请稍后重试', true);
+    }
+  };
+
+  window.deleteTripItem = async function (tripId) {
+    const trip = _tripsCache.find(function (t) { return t.id === tripId; });
+    const label = trip ? trip.name : '该行程';
+    if (!confirm(`确定要删除旅行账本「${label}」吗？（不会删除已记录的历史交易）`)) return;
+    try {
+      const resp = await fetch(`/api/trips/${encodeURIComponent(tripId)}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        headers: { 'X-CSRFToken': getCsrfToken() }
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        showTripNotice((data && data.message) || '删除失败', true);
+        return;
+      }
+      if (_selectedTripId === tripId) {
+        window.closeTripDetail();
+      }
+      showTripNotice('行程已删除', false);
+      await window.loadTripsPage();
+    } catch (err) {
+      console.error('Failed to delete trip:', err);
+      showTripNotice('网络异常，请稍后重试', true);
+    }
+  };
+
+  window.closeTripDetail = function () {
+    _selectedTripId = null;
+    const panel = document.getElementById('tripDetailPanel');
+    if (panel) panel.style.display = 'none';
+    renderTripsList(_tripsCache);
+  };
+
+  window.openTripDetail = async function (tripId) {
+    const panel = document.getElementById('tripDetailPanel');
+    if (!panel) return;
+    _selectedTripId = tripId;
+    renderTripsList(_tripsCache);
+    try {
+      const resp = await fetch(`/api/trips/${encodeURIComponent(tripId)}/summary`, { credentials: 'same-origin' });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        showTripNotice((data && data.message) || '加载行程详情失败', true);
+        return;
+      }
+      const trip = data.trip || {};
+      panel.style.display = 'block';
+      document.getElementById('tripDetailEmoji').textContent = trip.emoji || '✈️';
+      document.getElementById('tripDetailName').textContent = trip.name || '';
+      const dateStr = (trip.start_date || trip.end_date)
+        ? `${trip.start_date || '待定'} ~ ${trip.end_date || '待定'}`
+        : '未设定日期';
+      const fxStr = trip.currency && trip.currency !== 'MYR'
+        ? ` · ${trip.currency} (1 ${trip.currency} = ${trip.exchange_rate} MYR)`
+        : ' · MYR';
+      document.getElementById('tripDetailMeta').textContent = dateStr + fxStr;
+
+      const badge = document.getElementById('tripDetailStatusBadge');
+      if (badge) {
+        badge.className = 'trip-status-pill ' + (trip.is_active ? 'active' : 'idle');
+        badge.textContent = trip.is_active ? '进行中' : '未开启';
+      }
+
+      document.getElementById('tripDetailSpent').textContent = formatMoney(data.total_spent || 0);
+      const budget = Number(trip.budget || 0);
+      document.getElementById('tripDetailBudget').textContent = budget > 0 ? formatMoney(budget) : '不限预算';
+      document.getElementById('tripDetailTxCount').textContent = `${data.tx_count || 0} 笔`;
+
+      const remainLabel = document.getElementById('tripDetailRemainLabel');
+      const remainEl = document.getElementById('tripDetailRemain');
+      const barWrap = document.getElementById('tripDetailBudgetBarWrap');
+      const barFill = document.getElementById('tripDetailBudgetBar');
+      const barPct = document.getElementById('tripDetailBudgetPct');
+
+      if (budget > 0) {
+        const rem = Number(data.remaining_budget || 0);
+        if (rem < 0) {
+          remainLabel.textContent = '超出预算';
+          remainEl.textContent = formatMoney(Math.abs(rem));
+          remainEl.style.color = 'var(--rose)';
+        } else {
+          remainLabel.textContent = '剩余预算';
+          remainEl.textContent = formatMoney(rem);
+          remainEl.style.color = 'var(--green)';
+        }
+        barWrap.style.display = 'block';
+        const pct = Number(data.budget_pct || 0);
+        barPct.textContent = `${pct.toFixed(1)}%`;
+        barFill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+        barFill.className = 'trip-progress-fill' + (data.is_over_budget ? ' over' : '');
+      } else {
+        remainLabel.textContent = '剩余预算';
+        remainEl.textContent = '—';
+        remainEl.style.color = 'var(--ink)';
+        barWrap.style.display = 'none';
+      }
+
+      const catWrap = document.getElementById('tripDetailCategories');
+      const cats = data.category_breakdown || [];
+      if (cats.length === 0) {
+        catWrap.innerHTML = '<div style="font-size:13px; color:var(--muted);">暂无行程支出记录</div>';
+      } else {
+        catWrap.innerHTML = cats.map(function (c) {
+          const pct = Math.min(100, Math.max(0, Number(c.pct || 0)));
+          return (
+            '<div class="trip-cat-row">' +
+            '  <div class="trip-cat-head">' +
+            `    <span><strong>${escapeHtml(c.category)}</strong> <span style="color:var(--muted); font-size:12px;">(${c.count} 笔)</span></span>` +
+            `    <span>${formatMoney(c.amount)} · ${pct.toFixed(1)}%</span>` +
+            '  </div>' +
+            '  <div class="trip-progress-track">' +
+            `    <div class="trip-progress-fill" style="width:${pct}%;"></div>` +
+            '  </div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      const txWrap = document.getElementById('tripDetailTxList');
+      const txs = data.transactions || [];
+      if (txs.length === 0) {
+        txWrap.innerHTML = '<div style="font-size:13px; color:var(--muted);">暂无关联消费明细，可在首页快速记账中自动归入本行程。</div>';
+      } else {
+        txWrap.innerHTML = txs.map(function (tx) {
+          return (
+            '<div class="trip-tx-item">' +
+            '  <div class="trip-tx-meta">' +
+            `    <div class="trip-tx-title">${escapeHtml(tx.category || '其他')}${tx.note ? ' · ' + escapeHtml(tx.note) : ''}</div>` +
+            `    <div class="trip-tx-sub">${escapeHtml(tx.date || '')}</div>` +
+            '  </div>' +
+            `  <div class="trip-tx-amt">-${formatMoney(tx.amount)}</div>` +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (err) {
+      console.error('Failed to load trip summary:', err);
+      showTripNotice('加载行程详情失败', true);
+    }
+  };
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('DOMContentLoaded', function () {
+      window.loadActiveTripForQuickAdd();
+      if (document.getElementById('tripsGrid') && !Array.isArray(window.INITIAL_TRIPS_DATA)) {
+        window.loadTripsPage();
+      }
+    });
+    document.addEventListener('htmx:afterSwap', function (evt) {
+      if (evt.detail && evt.detail.target && evt.detail.target.id === 'mainContainer') {
+        window.loadActiveTripForQuickAdd();
+        if (document.getElementById('tripsGrid')) {
+          window.loadTripsPage();
+        }
       }
     });
   }

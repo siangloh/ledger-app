@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.FlightTakeoff
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
@@ -91,6 +92,7 @@ import com.siangloh.ledger.data.RecurringBillStore
 import com.siangloh.ledger.data.SharedLedgerEngine
 import com.siangloh.ledger.data.SyncHardening
 import com.siangloh.ledger.data.SyncStateStore
+import com.siangloh.ledger.data.TripModeStore
 import com.siangloh.ledger.platform.LocaleStateHolder
 import com.siangloh.ledger.platform.PlatformBiometricAuth
 import com.siangloh.ledger.platform.PlatformCapabilities
@@ -137,6 +139,9 @@ private data class MoreExtraCopy(
     val themeSwitchedFmt: String,
     val savingsGoalsTitle: String,
     val savingsGoalsSubtitle: String,
+    val tripsTitle: String,
+    val tripsSubtitle: String,
+    val tripsActiveSubtitleFmt: String,
     val reportTitle: String,
     val reportSubtitle: String,
     val syncStatusTitle: String,
@@ -158,6 +163,9 @@ private fun moreExtraCopyFor(lang: String): MoreExtraCopy = when (lang) {
         themeSwitchedFmt = "Appearance set to %s",
         savingsGoalsTitle = "Savings Goals",
         savingsGoalsSubtitle = "Set target jars for emergency funds, travel, or milestones",
+        tripsTitle = "Trip Mode",
+        tripsSubtitle = "Track trip budgets, spending breakdown, and foreign currencies",
+        tripsActiveSubtitleFmt = "Active: %s",
         reportTitle = "Financial Report",
         reportSubtitle = "Monthly & annual cashflow insights, exportable reports & summaries",
         syncStatusTitle = "Data Sync Status",
@@ -177,6 +185,9 @@ private fun moreExtraCopyFor(lang: String): MoreExtraCopy = when (lang) {
         themeSwitchedFmt = "Tema ditukar kepada %s",
         savingsGoalsTitle = "Matlamat Simpanan",
         savingsGoalsSubtitle = "Tetapkan tabung sasaran untuk dana kecemasan atau impian",
+        tripsTitle = "Mod Percutian",
+        tripsSubtitle = "Jejak bajet percutian, pecahan kategori dan mata wang asing",
+        tripsActiveSubtitleFmt = "Aktif: %s",
         reportTitle = "Laporan Kewangan",
         reportSubtitle = "Ringkasan bulanan & tahunan, boleh dieksport sebagai laporan",
         syncStatusTitle = "Status Penyegerakan Data",
@@ -196,6 +207,9 @@ private fun moreExtraCopyFor(lang: String): MoreExtraCopy = when (lang) {
         themeSwitchedFmt = "已切换为%s外观",
         savingsGoalsTitle = "储蓄目标罐",
         savingsGoalsSubtitle = "为应急基金、旅行或心愿计划设定专项储蓄目标",
+        tripsTitle = "旅行账本",
+        tripsSubtitle = "独立追踪旅行预算、分类支出与外币自动换算",
+        tripsActiveSubtitleFmt = "进行中：%s",
         reportTitle = "月度与年度财务报告",
         reportSubtitle = "生成收支画像与分类汇总，支持导出报告与分享摘要",
         syncStatusTitle = "数据同步状态",
@@ -249,7 +263,9 @@ fun SharedMoreTab(
     var showSplitBillDialog by remember { mutableStateOf(false) }
     var showCategoriesDialog by remember { mutableStateOf(false) }
     var showSavingsGoalsPage by remember { mutableStateOf(false) }
+    var showTripsPage by remember { mutableStateOf(false) }
     var showReportPage by remember { mutableStateOf(false) }
+    val activeTrip = remember(dataRevision, showTripsPage) { TripModeStore.getActiveTrip() }
     var syncState by remember(dataRevision) { mutableStateOf(SyncStateStore.getState()) }
     var isSyncing by remember { mutableStateOf(false) }
 
@@ -267,6 +283,15 @@ fun SharedMoreTab(
             dataRevision = dataRevision,
             onDataChanged = onDataChanged,
             onBack = { showSavingsGoalsPage = false }
+        )
+        return
+    }
+
+    if (showTripsPage) {
+        SharedTripsScreen(
+            dataRevision = dataRevision,
+            onDataChanged = onDataChanged,
+            onBack = { showTripsPage = false }
         )
         return
     }
@@ -748,6 +773,20 @@ fun SharedMoreTab(
                     subtitle = extraCopy.savingsGoalsSubtitle,
                     testTag = "more_btn_savings_goals",
                     onClick = { showSavingsGoalsPage = true }
+                )
+
+                HorizontalDivider(color = colorScheme.outlineVariant)
+
+                SmartToolActionRow(
+                    icon = Icons.Rounded.FlightTakeoff,
+                    title = extraCopy.tripsTitle,
+                    subtitle = if (activeTrip != null) {
+                        SharedStrings.format1(extraCopy.tripsActiveSubtitleFmt, "${activeTrip.emoji} ${activeTrip.name}")
+                    } else {
+                        extraCopy.tripsSubtitle
+                    },
+                    testTag = "more_btn_trips",
+                    onClick = { showTripsPage = true }
                 )
 
                 HorizontalDivider(color = colorScheme.outlineVariant)

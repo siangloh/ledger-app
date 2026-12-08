@@ -87,6 +87,8 @@ import com.siangloh.ledger.data.AppDatabase
 import com.siangloh.ledger.data.SavingsGoal
 import com.siangloh.ledger.data.SavingsGoalStore
 import com.siangloh.ledger.data.SharedLedgerEngine
+import com.siangloh.ledger.data.TripModeStore
+import com.siangloh.ledger.data.TripRecord
 import com.siangloh.ledger.data.entities.LocalAccount
 import com.siangloh.ledger.data.entities.LocalCategory
 import com.siangloh.ledger.parser.SmartPasteHelper
@@ -136,6 +138,9 @@ fun SharedAddTab(
     var payFromSavings by remember { mutableStateOf(false) }
     var savingsGoals by remember { mutableStateOf<List<SavingsGoal>>(emptyList()) }
     var selectedSavingsGoalId by remember { mutableStateOf<String?>(null) }
+    var activeTrip by remember { mutableStateOf<TripRecord?>(null) }
+    var includeInTrip by remember { mutableStateOf(true) }
+    var foreignAmountText by remember { mutableStateOf("") }
     var detectedChannel by remember { mutableStateOf<String?>(null) }
 
     var accounts by remember { mutableStateOf<List<LocalAccount>>(emptyList()) }
@@ -147,15 +152,22 @@ fun SharedAddTab(
 
     LaunchedEffect(Unit, dataRevision) {
         try {
-            val loadedGoals = withContext(Dispatchers.IO) { SavingsGoalStore.getAll() }
+            val (loadedGoals, loadedTrip) = withContext(Dispatchers.IO) {
+                SavingsGoalStore.getAll() to TripModeStore.getActiveTrip()
+            }
             savingsGoals = loadedGoals
             if (selectedSavingsGoalId != null && loadedGoals.none { it.id == selectedSavingsGoalId }) {
                 selectedSavingsGoalId = null
             }
+            if (loadedTrip?.id != activeTrip?.id) {
+                includeInTrip = true
+                foreignAmountText = ""
+            }
+            activeTrip = loadedTrip
         } catch (e: CancellationException) {
             throw e
         } catch (err: Throwable) {
-            println("SharedAddTab savings goals load error: ${err.message}")
+            println("SharedAddTab savings/trip load error: ${err.message}")
         }
     }
 
@@ -380,6 +392,142 @@ fun SharedAddTab(
             activeTextColor = Color.White,
             itemTestTagPrefix = "add_type"
         )
+
+        // Active Trip Mode compact banner (expense only)
+        val currentActiveTrip = activeTrip
+        if (txType == "expense" && currentActiveTrip != null) {
+            val tripAutoLabel = when (currentLang) {
+                "en" -> "Auto-tagged to trip"
+                "ms" -> "Ditag automatik ke percutian"
+                else -> "自动归入行程"
+            }
+            val tripExcludedLabel = when (currentLang) {
+                "en" -> "Excluded from this trip"
+                "ms" -> "Tidak dimasukkan ke percutian ini"
+                else -> "本次支出不归入行程"
+            }
+            val foreignPlaceholder = when (currentLang) {
+                "en" -> "Enter ${currentActiveTrip.currency} amount"
+                "ms" -> "Masukkan jumlah ${currentActiveTrip.currency}"
+                else -> "输入 ${currentActiveTrip.currency} 金额自动换算 MYR"
+            }
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("add_trip_banner"),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (includeInTrip) colorScheme.primaryContainer else colorScheme.surface
+                ),
+                border = BorderStroke(
+                    width = if (includeInTrip) 1.5.dp else 1.dp,
+                    color = if (includeInTrip) colorScheme.primary.copy(alpha = 0.45f) else colorScheme.outline
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(text = currentActiveTrip.emoji, fontSize = 20.sp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${currentActiveTrip.name} · ${if (includeInTrip) tripAutoLabel else tripExcludedLabel}",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (includeInTrip) colorScheme.onPrimaryContainer else colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (includeInTrip && currentActiveTrip.currency != "MYR" && currentActiveTrip.exchangeRate > 0.0) {
+                                Text(
+                                    text = "1 ${currentActiveTrip.currency} ≈ RM ${currentActiveTrip.exchangeRate}",
+                                    fontSize = 11.sp,
+                                    color = extraColors.subtleText
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = includeInTrip,
+                            onCheckedChange = { enabled ->
+                                includeInTrip = enabled
+                                if (!enabled) foreignAmountText = ""
+                            },
+                            modifier = Modifier.testTag("add_switch_trip_mode"),
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = colorScheme.onPrimary,
+                                checkedTrackColor = colorScheme.primary,
+                                uncheckedThumbColor = colorScheme.surface,
+                                uncheckedTrackColor = colorScheme.surfaceVariant,
+                                uncheckedBorderColor = colorScheme.outline
+                            )
+                        )
+                    }
+
+                    if (includeInTrip && currentActiveTrip.currency != "MYR" && currentActiveTrip.exchangeRate > 0.0) {
+                        OutlinedTextField(
+                            value = foreignAmountText,
+                            onValueChange = { raw ->
+                                val sanitized = sanitizeDecimalInput(raw)
+                                if (sanitized != null) {
+                                    foreignAmountText = sanitized
+                                    val foreignVal = sanitized.toDoubleOrNull()
+                                    if (foreignVal != null && foreignVal > 0.0) {
+                                        val convertedMyr = TripModeStore.convertForeignToMyr(
+                                            foreignAmount = foreignVal,
+                                            exchangeRate = currentActiveTrip.exchangeRate
+                                        )
+                                        amountText = formatMoney(convertedMyr, decimals = 2, grouping = false)
+                                    } else if (sanitized.isEmpty()) {
+                                        amountText = ""
+                                    }
+                                }
+                            },
+                            prefix = {
+                                Text(
+                                    text = "${currentActiveTrip.currency} ",
+                                    fontWeight = FontWeight.Bold,
+                                    color = colorScheme.primary
+                                )
+                            },
+                            placeholder = {
+                                Text(
+                                    text = foreignPlaceholder,
+                                    fontSize = 12.sp,
+                                    color = extraColors.subtleText
+                                )
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Decimal,
+                                imeAction = ImeAction.Done
+                            ),
+                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = colorScheme.surface,
+                                unfocusedContainerColor = colorScheme.surface,
+                                focusedBorderColor = colorScheme.primary,
+                                unfocusedBorderColor = colorScheme.outline,
+                                focusedTextColor = colorScheme.onSurface,
+                                unfocusedTextColor = colorScheme.onSurface,
+                                cursorColor = colorScheme.primary
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("add_trip_foreign_amount")
+                        )
+                    }
+                }
+            }
+        }
 
         // Amount input card + quick-add chips
         Card(
@@ -983,10 +1131,29 @@ fun SharedAddTab(
                     }
 
                     val selectedGoal = savingsGoals.firstOrNull { it.id == selectedSavingsGoalId }
-                    val effectiveTags = if (txType == "expense" && payFromSavings) {
+                    val baseTags = if (txType == "expense" && payFromSavings) {
                         SharedLedgerEngine.withSavingsDeductTag("", true, selectedGoal?.name)
                     } else {
                         ""
+                    }
+                    val tripForSave = if (txType == "expense" && includeInTrip) activeTrip else null
+                    val effectiveTags = TripModeStore.withTripTag(baseTags, tripForSave?.name)
+                    val trimmedForeign = foreignAmountText.trim()
+                    val rawNote = noteText.trim()
+                    val effectiveNote = if (
+                        tripForSave != null &&
+                        tripForSave.currency != "MYR" &&
+                        trimmedForeign.isNotBlank() &&
+                        (trimmedForeign.toDoubleOrNull() ?: 0.0) > 0.0
+                    ) {
+                        val foreignBadge = "[${tripForSave.currency} $trimmedForeign]"
+                        when {
+                            rawNote.contains(foreignBadge) -> rawNote
+                            rawNote.isBlank() -> foreignBadge
+                            else -> "$rawNote $foreignBadge"
+                        }
+                    } else {
+                        rawNote
                     }
                     val shouldDeductGoal = txType == "expense" && payFromSavings && selectedGoal != null
                     val shouldDepositGoal = txType == "savings" && selectedGoal != null
@@ -999,7 +1166,7 @@ fun SharedAddTab(
                                 type = txType,
                                 category = effectiveCategory,
                                 amount = parsedAmount,
-                                note = noteText.trim(),
+                                note = effectiveNote,
                                 tags = effectiveTags,
                                 accountId = selectedAccountId,
                                 toAccountId = if (txType == "transfer" || txType == "savings") selectedToAccountId else null,
@@ -1018,6 +1185,7 @@ fun SharedAddTab(
                                 savingsGoals = withContext(Dispatchers.IO) { SavingsGoalStore.getAll() }
                             }
                             amountText = ""
+                            foreignAmountText = ""
                             noteText = ""
                             payFromSavings = false
                             selectedSavingsGoalId = null

@@ -38,6 +38,8 @@ import com.siangloh.ledger.NetworkHelper
 import com.siangloh.ledger.data.AccountRecord
 import com.siangloh.ledger.data.AndroidSavingsGoal
 import com.siangloh.ledger.data.AndroidSavingsGoalStore
+import com.siangloh.ledger.data.AndroidTrip
+import com.siangloh.ledger.data.AndroidTripStore
 import com.siangloh.ledger.data.AppDatabase
 import com.siangloh.ledger.data.CategoryRecord
 import com.siangloh.ledger.data.LocalLedgerRepository
@@ -72,6 +74,9 @@ fun AddTransactionScreen(
     var incomeCategories by remember { mutableStateOf<List<CategoryRecord>>(emptyList()) }
     var savingsCategories by remember { mutableStateOf<List<CategoryRecord>>(emptyList()) }
     var savingsGoals by remember { mutableStateOf<List<AndroidSavingsGoal>>(emptyList()) }
+    var activeTrip by remember { mutableStateOf<AndroidTrip?>(null) }
+    var includeInTrip by remember { mutableStateOf(true) }
+    var foreignAmountText by remember { mutableStateOf("") }
     var showAllCategories by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var addMode by rememberSaveable { mutableIntStateOf(if (openSplitBillToken > 0) 1 else 0) } // 0 = Manual Add, 1 = Split Bill
@@ -93,6 +98,14 @@ fun AddTransactionScreen(
                 } catch (e: Exception) {
                     Log.w("AddTransactionScreen", "Failed to load savings goals: ${e.message}", e)
                     emptyList()
+                }
+            }
+            activeTrip = withContext(Dispatchers.IO) {
+                try {
+                    AndroidTripStore.getActiveTrip(context)
+                } catch (e: Exception) {
+                    Log.w("AddTransactionScreen", "Failed to load active trip: ${e.message}", e)
+                    null
                 }
             }
             if (draft.selectedSavingsGoalId != null && savingsGoals.none { it.id == draft.selectedSavingsGoalId }) {
@@ -234,7 +247,10 @@ fun AddTransactionScreen(
                                 color = colorScheme.surfaceVariant,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(20.dp))
-                                    .clickable { draft.clear(context) }
+                                    .clickable {
+                                        draft.clear(context)
+                                        foreignAmountText = ""
+                                    }
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -459,7 +475,10 @@ fun AddTransactionScreen(
                             val txTypeSnapshot = draft.txType
                             val isFromSavingsSnapshot = draft.isFromSavings
                             val selectedGoalSnapshot = savingsGoals.firstOrNull { it.id == draft.selectedSavingsGoalId }
-                            val finalTags = if (txTypeSnapshot == "expense") {
+                            val activeTripSnapshot = activeTrip
+                            val includeInTripSnapshot = includeInTrip
+                            val foreignAmtSnapshot = foreignAmountText.trim().toDoubleOrNull()
+                            val baseTags = if (txTypeSnapshot == "expense") {
                                 LocalLedgerRepository.withFromSavingsTag(
                                     draft.tags,
                                     isFromSavingsSnapshot,
@@ -467,6 +486,37 @@ fun AddTransactionScreen(
                                 )
                             } else {
                                 draft.tags.trim()
+                            }
+                            val finalTags = if (txTypeSnapshot == "expense" && activeTripSnapshot != null) {
+                                AndroidTripStore.withTripTag(
+                                    baseTags,
+                                    if (includeInTripSnapshot) activeTripSnapshot.name else null
+                                )
+                            } else {
+                                baseTags
+                            }
+                            val fxTagSuffix = if (
+                                txTypeSnapshot == "expense" &&
+                                includeInTripSnapshot &&
+                                activeTripSnapshot != null &&
+                                activeTripSnapshot.currency != "MYR" &&
+                                foreignAmtSnapshot != null &&
+                                foreignAmtSnapshot > 0.0
+                            ) {
+                                val fxFormatted = if (foreignAmtSnapshot % 1.0 == 0.0) {
+                                    foreignAmtSnapshot.toLong().toString()
+                                } else {
+                                    String.format(Locale.US, "%.2f", foreignAmtSnapshot)
+                                }
+                                "[${activeTripSnapshot.currency} $fxFormatted]"
+                            } else {
+                                ""
+                            }
+                            val baseNoteTrimmed = draft.note.trim()
+                            val finalNoteOnline = if (fxTagSuffix.isNotEmpty() && !baseNoteTrimmed.contains(fxTagSuffix)) {
+                                if (baseNoteTrimmed.isNotEmpty()) "$baseNoteTrimmed $fxTagSuffix" else fxTagSuffix
+                            } else {
+                                draft.note
                             }
                             scope.launch {
                                 suspend fun applySavingsGoalBalanceChange() {
@@ -493,8 +543,13 @@ fun AddTransactionScreen(
                                     try {
                                         withContext(Dispatchers.IO) {
                                             val db = AppDatabase.getInstance(context)
-                                            val rawNote = draft.note.trim().ifBlank {
+                                            val fallbackNote = draft.note.trim().ifBlank {
                                                 if (draft.txType == "transfer") "内部转账" else draft.selectedCategory
+                                            }
+                                            val rawNote = if (fxTagSuffix.isNotEmpty() && !fallbackNote.contains(fxTagSuffix)) {
+                                                "$fallbackNote $fxTagSuffix"
+                                            } else {
+                                                fallbackNote
                                             }
                                             db.pendingTransactionDao().insert(
                                                 PendingTransaction(
@@ -522,6 +577,7 @@ fun AddTransactionScreen(
                                         }
                                         Toast.makeText(context, tip, Toast.LENGTH_LONG).show()
                                         draft.clear(context)
+                                        foreignAmountText = ""
                                         isSaving = false
                                         onFinished()
                                     } catch (localErr: Exception) {
@@ -539,7 +595,7 @@ fun AddTransactionScreen(
                                     amount = amt,
                                     category = draft.selectedCategory,
                                     date = draft.dateStr,
-                                    note = draft.note,
+                                    note = finalNoteOnline,
                                     tags = finalTags,
                                     accountId = draft.selectedAccountId,
                                     toAccountId = if (draft.txType == "transfer") draft.selectedToAccountId else null,
@@ -550,6 +606,7 @@ fun AddTransactionScreen(
                                     isSaving = false
                                     Toast.makeText(context, context.getString(R.string.add_success), Toast.LENGTH_SHORT).show()
                                     draft.clear(context)
+                                    foreignAmountText = ""
                                     onFinished()
                                 }.onFailure { err ->
                                     isSaving = false
@@ -561,8 +618,13 @@ fun AddTransactionScreen(
                                         try {
                                             withContext(Dispatchers.IO) {
                                                 val db = AppDatabase.getInstance(context)
-                                                val rawNote = draft.note.trim().ifBlank {
+                                                val fallbackNote = draft.note.trim().ifBlank {
                                                     if (draft.txType == "transfer") "内部转账" else draft.selectedCategory
+                                                }
+                                                val rawNote = if (fxTagSuffix.isNotEmpty() && !fallbackNote.contains(fxTagSuffix)) {
+                                                    "$fallbackNote $fxTagSuffix"
+                                                } else {
+                                                    fallbackNote
                                                 }
                                                 db.pendingTransactionDao().insert(
                                                     PendingTransaction(
@@ -584,6 +646,7 @@ fun AddTransactionScreen(
                                             SyncWorker.enqueueSync(context)
                                             Toast.makeText(context, context.getString(R.string.add_offline_saved), Toast.LENGTH_LONG).show()
                                             draft.clear(context)
+                                            foreignAmountText = ""
                                             onFinished()
                                         } catch (localDbErr: Exception) {
                                             Log.w("AddTransactionScreen", "Fallback offline save failed: ${localDbErr.message}", localDbErr)
@@ -1084,6 +1147,138 @@ fun AddTransactionScreen(
                                     account = acc,
                                     isSelected = isSelected,
                                     onClick = { draft.selectedToAccountId = acc.id }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3.4 旅行账本模式卡片（存在进行中行程时自动展示，支持一键排除与外币换算）
+            val currentActiveTrip = activeTrip
+            if (draft.txType == "expense" && currentActiveTrip != null) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (includeInTrip) ledgerColors.infoBg else colorScheme.surface,
+                    shadowElevation = 1.dp,
+                    border = BorderStroke(
+                        1.dp,
+                        if (includeInTrip) ledgerColors.infoBorder else colorScheme.outline
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .clickable { includeInTrip = !includeInTrip }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (includeInTrip) colorScheme.surface else colorScheme.surfaceVariant,
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(text = currentActiveTrip.emoji, fontSize = 17.sp)
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${currentActiveTrip.emoji} ${currentActiveTrip.name}",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = stringResource(R.string.trip_add_include_desc),
+                                        fontSize = 11.5.sp,
+                                        color = ledgerColors.textMuted,
+                                        lineHeight = 15.sp
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(
+                                checked = includeInTrip,
+                                onCheckedChange = { includeInTrip = it },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = ledgerColors.brandSolid,
+                                    uncheckedThumbColor = colorScheme.surface,
+                                    uncheckedTrackColor = colorScheme.outline
+                                )
+                            )
+                        }
+
+                        AnimatedVisibility(
+                            visible = includeInTrip && currentActiveTrip.currency != "MYR" && currentActiveTrip.exchangeRate > 0.0
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+                            ) {
+                                HorizontalDivider(
+                                    color = ledgerColors.infoBorder.copy(alpha = 0.6f),
+                                    thickness = 1.dp,
+                                    modifier = Modifier.padding(bottom = 10.dp)
+                                )
+                                OutlinedTextField(
+                                    value = foreignAmountText,
+                                    onValueChange = { input ->
+                                        if (input.isEmpty() || input.matches(Regex("^\\d*\\.?\\d{0,2}$"))) {
+                                            foreignAmountText = input
+                                            val parsed = input.toDoubleOrNull()
+                                            if (parsed != null && parsed > 0.0) {
+                                                val converted = AndroidTripStore.convertForeignToMyr(
+                                                    parsed,
+                                                    currentActiveTrip.exchangeRate
+                                                )
+                                                draft.amountText = String.format(Locale.US, "%.2f", converted)
+                                            }
+                                        }
+                                    },
+                                    label = {
+                                        Text(
+                                            text = stringResource(
+                                                R.string.trip_fx_input_label_fmt,
+                                                currentActiveTrip.currency
+                                            ),
+                                            fontSize = 12.sp
+                                        )
+                                    },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textStyle = LocalTextStyle.current.copy(fontSize = 13.5.sp),
+                                    colors = ledgerInputColors(containerColor = colorScheme.surface)
+                                )
+                                Spacer(modifier = Modifier.height(5.dp))
+                                val rateStr = String.format(Locale.US, "%.4f", currentActiveTrip.exchangeRate)
+                                    .trimEnd('0')
+                                    .trimEnd('.')
+                                Text(
+                                    text = stringResource(
+                                        R.string.trip_fx_rate_hint_fmt,
+                                        currentActiveTrip.currency,
+                                        rateStr
+                                    ),
+                                    fontSize = 11.sp,
+                                    color = ledgerColors.info,
+                                    fontWeight = FontWeight.Medium
                                 )
                             }
                         }

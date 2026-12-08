@@ -24,6 +24,9 @@
       <a href="{{ url_for('index', month=next_month) }}" class="month-nav-arrow" hx-get="{{ url_for('index', month=next_month) }}" hx-target="#mainContainer" hx-swap="innerHTML show:window:top" hx-push-url="true">{{ t('dashboard.next_month') }} &rarr;</a>
     </div>
     <div class="month-nav-actions">
+      <a href="{{ url_for('analytics.trips_page') }}" class="btn-poster-pill" style="text-decoration:none;" title="管理旅行账本与行程预算" hx-get="{{ url_for('analytics.trips_page') }}" hx-target="#mainContainer" hx-swap="innerHTML show:window:top" hx-push-url="true">
+        <span>✈️ 旅行账本</span>
+      </a>
       <a href="{{ url_for('analytics.financial_report_page', mode='month', period=month) }}" class="btn-poster-pill" style="text-decoration:none;" title="查看月度/年度财务报告与打印导出">
         <span>📊 财务报告</span>
       </a>
@@ -109,6 +112,26 @@
           <select name="savings_goal_id" id="savingsGoalSelect" class="from-savings-select" onchange="onSavingsGoalSelectChange()">
             <option value="">一般储蓄 (不指定目标)</option>
           </select>
+        </div>
+        <div id="quickAddTripBar" style="display:none; margin: 6px 0 10px; padding: 10px 12px; border-radius: 10px; background: var(--primary-subtle, #f0fdfa); border: 1px solid var(--primary, #0f766e);">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:13px; cursor:pointer; user-select:none; color:var(--ink, #111827);">
+              <input type="checkbox" id="quickAddIncludeTrip" name="include_in_trip" value="1" checked onchange="onQuickAddTripToggleChange()">
+              <span id="quickAddTripEmoji">✈️</span>
+              <span>自动归入行程：<strong id="quickAddTripName"></strong></span>
+            </label>
+            <a href="{{ url_for('analytics.trips_page') }}" style="font-size:12px; color:var(--primary, #0f766e); text-decoration:none; font-weight:600;" hx-get="{{ url_for('analytics.trips_page') }}" hx-target="#mainContainer" hx-swap="innerHTML show:window:top" hx-push-url="true">管理行程 ›</a>
+          </div>
+          <input type="hidden" name="trip_name" id="quickAddTripNameInput" value="">
+          <div id="quickAddFxBox" style="display:none; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border, #cbd5e1);">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <label style="flex:1; min-width:160px; font-size:12.5px; color:var(--ink-soft, #475569); margin:0;">
+                <span id="quickAddFxCurrencyLabel">外币金额</span>
+                <input type="number" step="0.01" min="0" id="quickAddFxAmount" placeholder="输入外币金额自动折算" oninput="onQuickAddFxAmountInput()" style="width:100%; margin-top:3px;">
+              </label>
+              <div id="quickAddFxRateHint" style="font-size:12px; color:var(--muted, #64748b); align-self:flex-end; padding-bottom:6px;"></div>
+            </div>
+          </div>
         </div>
         <div class="row">
           <label>{{ t('common.date') }} <input type="date" name="date" value="{{ today }}" required></label>

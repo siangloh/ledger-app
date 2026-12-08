@@ -20,6 +20,14 @@ from services.savings_service import (
 from services.cashflow_analysis_service import (
     get_monthly_cashflow_summary, update_bill_payment, update_bill, confirm_scheduled_transaction,
 )
+from services.trip_service import (
+    list_trips,
+    create_trip,
+    update_trip,
+    delete_trip,
+    set_active_trip,
+    get_trip_summary,
+)
 
 analytics_bp = Blueprint('analytics', __name__)
 
@@ -699,5 +707,147 @@ def financial_report_page():
         current_month=today.strftime('%Y-%m'),
         current_year=today.year,
     )
+
+
+# ---------------------------------------------------------------------------
+# Trip Mode (旅行账本 / Travel Pocket)
+# ---------------------------------------------------------------------------
+
+@analytics_bp.route('/trips', methods=['GET'], endpoint='trips_page')
+def trips_page():
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({'ok': False, 'message': 'Unauthorized'}), 401
+    db = get_db()
+    trips = list_trips(user_id=user_id, db=db)
+    active_trip = next((item for item in trips if item.get('is_active')), None)
+    return render_template(
+        'trips.html',
+        trips=trips,
+        active_trip=active_trip,
+        today=date.today().isoformat(),
+    )
+
+
+@analytics_bp.route('/api/trips', methods=['GET'], endpoint='api_trips_list')
+def api_trips_list():
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({'ok': False, 'message': 'Unauthorized'}), 401
+    db = get_db()
+    trips = list_trips(user_id=user_id, db=db)
+    active_trip = next((item for item in trips if item.get('is_active')), None)
+    return jsonify({
+        'ok': True,
+        'trips': trips,
+        'active_trip': active_trip,
+    })
+
+
+@analytics_bp.route('/api/trips', methods=['POST'], endpoint='api_trips_create')
+def api_trips_create():
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({'ok': False, 'message': 'Unauthorized'}), 401
+    payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return jsonify({'ok': False, 'message': '请求数据格式无效'}), 400
+    db = get_db()
+    try:
+        trip = create_trip(
+            user_id=user_id,
+            name=payload.get('name', ''),
+            emoji=payload.get('emoji', '✈️'),
+            budget=payload.get('budget', 0.0),
+            start_date=payload.get('start_date', ''),
+            end_date=payload.get('end_date', ''),
+            currency=payload.get('currency', 'MYR'),
+            exchange_rate=payload.get('exchange_rate', 1.0),
+            is_active=payload.get('is_active') in (True, 1, '1', 'true', 'True'),
+            db=db,
+        )
+        return jsonify({'ok': True, 'trip': trip}), 201
+    except ValueError as err:
+        return jsonify({'ok': False, 'message': str(err)}), 400
+
+
+@analytics_bp.route('/api/trips/<int:trip_id>', methods=['PUT'], endpoint='api_trips_update')
+def api_trips_update(trip_id: int):
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({'ok': False, 'message': 'Unauthorized'}), 401
+    payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return jsonify({'ok': False, 'message': '请求数据格式无效'}), 400
+    db = get_db()
+    try:
+        is_active_arg = None
+        if 'is_active' in payload:
+            is_active_arg = payload.get('is_active') in (True, 1, '1', 'true', 'True')
+        trip = update_trip(
+            user_id=user_id,
+            trip_id=trip_id,
+            name=payload.get('name') if 'name' in payload else None,
+            emoji=payload.get('emoji') if 'emoji' in payload else None,
+            budget=payload.get('budget') if 'budget' in payload else None,
+            start_date=payload.get('start_date') if 'start_date' in payload else None,
+            end_date=payload.get('end_date') if 'end_date' in payload else None,
+            currency=payload.get('currency') if 'currency' in payload else None,
+            exchange_rate=payload.get('exchange_rate') if 'exchange_rate' in payload else None,
+            is_active=is_active_arg,
+            db=db,
+        )
+        if trip is None:
+            return jsonify({'ok': False, 'message': '未找到该行程'}), 404
+        return jsonify({'ok': True, 'trip': trip})
+    except ValueError as err:
+        return jsonify({'ok': False, 'message': str(err)}), 400
+
+
+@analytics_bp.route('/api/trips/<int:trip_id>', methods=['DELETE'], endpoint='api_trips_delete')
+def api_trips_delete(trip_id: int):
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({'ok': False, 'message': 'Unauthorized'}), 401
+    db = get_db()
+    deleted = delete_trip(user_id=user_id, trip_id=trip_id, db=db)
+    if not deleted:
+        return jsonify({'ok': False, 'message': '未找到该行程'}), 404
+    return jsonify({'ok': True})
+
+
+@analytics_bp.route('/api/trips/<int:trip_id>/activate', methods=['POST'], endpoint='api_trips_activate')
+def api_trips_activate(trip_id: int):
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({'ok': False, 'message': 'Unauthorized'}), 401
+    db = get_db()
+    trip = set_active_trip(user_id=user_id, trip_id=trip_id, db=db)
+    if trip is None:
+        return jsonify({'ok': False, 'message': '未找到该行程'}), 404
+    return jsonify({'ok': True, 'trip': trip})
+
+
+@analytics_bp.route('/api/trips/deactivate', methods=['POST'], endpoint='api_trips_deactivate')
+def api_trips_deactivate():
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({'ok': False, 'message': 'Unauthorized'}), 401
+    db = get_db()
+    set_active_trip(user_id=user_id, trip_id=None, db=db)
+    return jsonify({'ok': True, 'active_trip': None})
+
+
+@analytics_bp.route('/api/trips/<int:trip_id>/summary', methods=['GET'], endpoint='api_trips_summary')
+def api_trips_summary(trip_id: int):
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({'ok': False, 'message': 'Unauthorized'}), 401
+    db = get_db()
+    summary = get_trip_summary(user_id=user_id, trip_id=trip_id, db=db)
+    if summary is None:
+        return jsonify({'ok': False, 'message': '未找到该行程'}), 404
+    return jsonify({'ok': True, **summary})
+
 
 

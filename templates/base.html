@@ -140,10 +140,16 @@
                 <!-- 工具 dropdown -->
                 <div class="nav-group">
                     <button
-                        class="nav-group-trigger {% if request.endpoint.split('.')[-1] in ('categories_page','category_insights_page','import_page','import_upload','import_confirm') %}active{% endif %}">
+                        class="nav-group-trigger {% if request.endpoint.split('.')[-1] in ('categories_page','category_insights_page','trips_page','import_page','import_upload','import_confirm') %}active{% endif %}">
                         {{ t('nav.tools') }} <span class="nav-chevron">▾</span>
                     </button>
                     <div class="nav-dropdown">
+                        <a href="{{ url_for('analytics.trips_page') }}"
+                            class="{{ 'active' if request.endpoint.split('.')[-1] == 'trips_page' }}" data-nav="trips"
+                            hx-get="{{ url_for('analytics.trips_page') }}" hx-target="#mainContainer"
+                            hx-swap="innerHTML show:window:top" hx-push-url="true">
+                            <span class="nav-icon">✈️</span>旅行账本
+                        </a>
                         <a href="{{ url_for('category_insights_page') }}"
                             class="{{ 'active' if request.endpoint.split('.')[-1] == 'category_insights_page' }}" data-nav="insights"
                             hx-get="{{ url_for('category_insights_page') }}" hx-target="#mainContainer"
@@ -277,6 +283,13 @@
             <!-- 模块 1: 财务核心工具 (4列清晰网格，原生应用体验) -->
             <div class="sheet-section-title">{{ t('nav.sheet_sec_finance', '财务工具') }}</div>
             <div class="sheet-action-grid">
+                <a href="{{ url_for('analytics.trips_page') }}"
+                    class="sheet-action-btn {{ 'active' if request.endpoint.split('.')[-1] == 'trips_page' }}" data-nav="trips"
+                    hx-get="{{ url_for('analytics.trips_page') }}" hx-target="#mainContainer"
+                    hx-swap="innerHTML show:window:top" hx-push-url="true" onclick="toggleMoreSheet(false)">
+                    <div class="sheet-action-icon-wrap">✈️</div>
+                    <span class="sheet-action-label">旅行账本</span>
+                </a>
                 <a href="{{ url_for('category_insights_page') }}"
                     class="sheet-action-btn {{ 'active' if request.endpoint.split('.')[-1] == 'category_insights_page' }}" data-nav="insights"
                     hx-get="{{ url_for('category_insights_page') }}" hx-target="#mainContainer"
@@ -429,7 +442,7 @@
     <script src="{{ url_for('static', filename='vendor/htmx.min.js') }}"></script>
     <script src="{{ url_for('static', filename='vendor/sweetalert2.all.min.js') }}" defer></script>
     <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}" defer></script>
-    <script src="{{ url_for('static', filename='app.js') }}?v=20261208_v1"></script>
+    <script src="{{ url_for('static', filename='app.js') }}?v=20261208_v2"></script>
     <script>
         // Nav dropdown: hover (CSS) + click to pin open/close
         (function () {

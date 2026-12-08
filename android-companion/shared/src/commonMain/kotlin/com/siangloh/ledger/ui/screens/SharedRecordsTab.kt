@@ -97,6 +97,7 @@ import com.siangloh.ledger.data.AppDatabase
 import com.siangloh.ledger.data.SavingsGoal
 import com.siangloh.ledger.data.SavingsGoalStore
 import com.siangloh.ledger.data.SharedLedgerEngine
+import com.siangloh.ledger.data.TripModeStore
 import com.siangloh.ledger.data.entities.LocalAccount
 import com.siangloh.ledger.data.entities.LocalCategory
 import com.siangloh.ledger.data.entities.LocalTransaction
@@ -1911,6 +1912,24 @@ private fun RecordTransactionCard(
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    val tripName = remember(tx.tags) { TripModeStore.extractTripName(tx.tags) }
+                    if (tripName != null) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = colorScheme.secondaryContainer,
+                            border = BorderStroke(0.75.dp, colorScheme.outline)
+                        ) {
+                            Text(
+                                text = "✈️ $tripName",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colorScheme.onSecondaryContainer,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)

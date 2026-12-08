@@ -39,6 +39,11 @@ from services.savings_service import (
     get_savings_goal_name_by_id,
     apply_savings_goal_link_for_transaction,
 )
+from services.trip_service import (
+    extract_trip_name,
+    set_trip_tag,
+    get_active_trip,
+)
 from services.category_rules_service import (
     get_category_rules,
     create_or_update_rule,
@@ -119,6 +124,18 @@ def add_transaction():
             tags = set_savings_goal_tag(tags, linked_goal_name)
     elif tx_type == 'expense' and from_savings:
         tags = toggle_from_savings_tag(tags, True, goal_name=extract_savings_goal_name(tags))
+
+    raw_trip_name = (f.get('trip_name') or '').strip()
+    include_in_trip = f.get('include_in_trip') in (1, '1', True, 'true', 'True', 'on')
+    if tx_type == 'expense':
+        if raw_trip_name:
+            tags = set_trip_tag(tags, raw_trip_name)
+        elif include_in_trip:
+            active_trip = get_active_trip(user_id=user_id, db=db)
+            if active_trip and active_trip.get('name'):
+                tags = set_trip_tag(tags, active_trip['name'])
+    elif raw_trip_name:
+        tags = set_trip_tag(tags, raw_trip_name)
 
     from_savings_category = (f.get('from_savings_category') or '').strip() if from_savings else None
     if from_savings and not from_savings_category:
@@ -206,6 +223,7 @@ def add_transaction():
                 'from_savings': from_savings,
                 'from_savings_category': from_savings_category,
                 'savings_goal_name': linked_goal_name,
+                'trip_name': extract_trip_name(tags),
             },
             'savings_pool': savings_pool,
             'total_savings_pool': total_pool,
@@ -355,6 +373,7 @@ def records():
             format_source_display=format_source_display,
             is_from_savings_tag=is_from_savings_tag,
             extract_savings_goal_name=extract_savings_goal_name,
+            extract_trip_name=extract_trip_name,
             q=q,
             filter_id=filter_id,
             page_size=page_size
@@ -389,6 +408,7 @@ def records():
             format_source_display=format_source_display,
             is_from_savings_tag=is_from_savings_tag,
             extract_savings_goal_name=extract_savings_goal_name,
+            extract_trip_name=extract_trip_name,
             q=q,
             filter_id=filter_id,
             page_size=page_size
@@ -423,6 +443,7 @@ def records():
         format_source_display=format_source_display,
         is_from_savings_tag=is_from_savings_tag,
         extract_savings_goal_name=extract_savings_goal_name,
+        extract_trip_name=extract_trip_name,
         q=q,
         filter_id=filter_id,
         categories=categories,

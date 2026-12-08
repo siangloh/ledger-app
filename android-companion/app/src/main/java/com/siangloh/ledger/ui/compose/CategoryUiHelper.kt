@@ -123,7 +123,9 @@ object CategoryUiHelper {
             clean.contains("交通") || clean.contains("打车") || clean.contains("油费") || clean.contains("停车") || clean.contains("grab") ||
                 clean.contains("transport") || clean.contains("pengangkutan") -> "🚗"
             clean.contains("杂货") || clean.contains("超市") || clean.contains("生活") || clean.contains("grocer") || clean.contains("runcit") -> "🛒"
-            clean.contains("账单") || clean.contains("水费") || clean.contains("电费") || clean.contains("话费") || clean.contains("网费") ||
+            clean.contains("通讯") || clean.contains("通信") || clean.contains("话费") || clean.contains("网费") || clean.contains("宽带") ||
+                clean.contains("telecom") || clean.contains("telekomunikasi") -> "📱"
+            clean.contains("账单") || clean.contains("水费") || clean.contains("电费") ||
                 clean.contains("bill") || clean.contains("bil") || clean.contains("utilit") -> "💡"
             clean.contains("购") || clean.contains("衣服") || clean.contains("鞋") || clean.contains("shop") || clean.contains("beli") -> "🛍️"
             clean.contains("娱乐") || clean.contains("电影") || clean.contains("游戏") || clean.contains("聚会") ||
@@ -213,7 +215,7 @@ object CategoryUiHelper {
             clean.contains("杂货") || clean.contains("超市") || clean.contains("生活") || clean.contains("grocer") || clean.contains("runcit") ->
                 tonalIconSpec(Icons.Rounded.ShoppingCart, Emerald700, Emerald50, Emerald400, isDark)
             clean.contains("通讯") || clean.contains("通信") || clean.contains("话费") || clean.contains("网费") || clean.contains("宽带") ||
-                clean.contains("telecom") || clean.contains("phone") || clean.contains("mobile") || clean.contains("internet") || clean.contains("wifi") ->
+                clean.contains("telecom") || clean.contains("telekomunikasi") || clean.contains("phone") || clean.contains("mobile") || clean.contains("internet") || clean.contains("wifi") ->
                 tonalIconSpec(Icons.Rounded.PhoneIphone, Color(0xFF4F46E5), Color(0xFFEEF2FF), Color(0xFF818CF8), isDark)
             clean.contains("账单") || clean.contains("水费") || clean.contains("电费") ||
                 clean.contains("bill") || clean.contains("bil") || clean.contains("utilit") ->
@@ -247,6 +249,8 @@ object CategoryUiHelper {
             clean.contains("餐") || clean.contains("food") || clean.contains("makan") -> if (isDark) Color(0xFFFB923C) else Color(0xFFF97316)
             clean.contains("交通") || clean.contains("transport") || clean.contains("pengangkutan") -> if (isDark) Sky400 else Sky500
             clean.contains("杂货") || clean.contains("grocer") || clean.contains("runcit") -> if (isDark) Emerald400 else Emerald500
+            clean.contains("通讯") || clean.contains("通信") || clean.contains("telecom") || clean.contains("telekomunikasi") -> if (isDark) Color(0xFF818CF8) else Color(0xFF4F46E5)
+            clean.contains("房租") || clean.contains("rent") || clean.contains("sewa") -> if (isDark) Teal300 else Teal700
             clean.contains("账单") || clean.contains("bill") || clean.contains("bil") -> if (isDark) Color(0xFFFBBF24) else Amber500
             clean.contains("购") || clean.contains("shop") || clean.contains("beli") -> if (isDark) Color(0xFFFB7185) else Rose500
             clean.contains("娱乐") || clean.contains("entertain") || clean.contains("hiburan") -> if (isDark) Sky400 else Sky500
@@ -312,11 +316,13 @@ object CategoryUiHelper {
             clean.contains("餐") || clean.contains("food") || clean.contains("makan") || clean.contains("dining") -> context.getString(R.string.category_dining)
             clean.contains("交通") || clean.contains("transport") || clean.contains("pengangkutan") -> context.getString(R.string.category_transport)
             clean.contains("买菜") || clean.contains("杂货") || clean.contains("grocer") || clean.contains("runcit") -> context.getString(R.string.category_groceries)
+            clean.contains("通讯") || clean.contains("通信") || clean.contains("telecom") || clean.contains("telekomunikasi") -> context.getString(R.string.category_telecom)
             clean.contains("账单") || clean.contains("bill") || clean.contains("bil") || clean.contains("utilit") -> context.getString(R.string.category_bills)
             clean.contains("购") || clean.contains("shop") || clean.contains("beli") -> context.getString(R.string.category_shopping)
             clean.contains("娱乐") || clean.contains("entertain") || clean.contains("hiburan") || clean.contains("game") -> context.getString(R.string.category_entertainment)
             clean.contains("医疗") || clean.contains("medic") || clean.contains("health") || clean.contains("perubatan") -> context.getString(R.string.category_medical)
-            clean.contains("住") || clean.contains("house") || clean.contains("rent") || clean.contains("sewa") -> context.getString(R.string.category_housing)
+            clean.contains("房租") || clean.contains("rent") || clean.contains("sewa") -> context.getString(R.string.category_rent)
+            clean.contains("住") || clean.contains("house") || clean.contains("housing") -> context.getString(R.string.category_housing)
             clean.contains("教") || clean.contains("edu") || clean.contains("pendidikan") -> context.getString(R.string.category_education)
             clean.contains("宠") || clean.contains("pet") -> context.getString(R.string.category_pets)
             clean.contains("旅") || clean.contains("travel") || clean.contains("cuti") -> context.getString(R.string.category_travel)

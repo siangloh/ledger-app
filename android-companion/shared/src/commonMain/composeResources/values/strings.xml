@@ -1234,4 +1234,54 @@
     <string name="appearance_mode_system">跟随系统</string>
     <string name="appearance_mode_light">浅色</string>
     <string name="appearance_mode_dark">深色</string>
+    <!-- 扩展分类与单复数 -->
+    <string name="category_rent">房租</string>
+    <string name="category_telecom">通讯</string>
+    <string name="savings_goals_count_one_fmt">%1$d 个目标</string>
+
+    <!-- 旅行账本 -->
+    <string name="trip_mode_title">旅行账本</string>
+    <string name="trip_mode_subtitle">独立核算行程花销</string>
+    <string name="trip_mode_active_short_fmt">进行中 · %1$s</string>
+    <string name="trip_mode_count_one_fmt">%1$d 个行程</string>
+    <string name="trip_mode_count_fmt">%1$d 个行程</string>
+    <string name="trip_active_banner_label">当前行程进行中</string>
+    <string name="trip_active_badge">进行中</string>
+    <string name="trip_end_btn">结束行程</string>
+    <string name="trip_activate_btn">开启行程</string>
+    <string name="trip_add_btn">新建行程</string>
+    <string name="trip_empty_title">暂无旅行账本</string>
+    <string name="trip_empty_desc">开启行程模式后，旅行期间的每笔消费将自动归集统计，还支持外币即时换算</string>
+    <string name="trip_add_first_btn">创建首个行程</string>
+    <string name="trip_total_spend_label">行程累计支出</string>
+    <string name="trip_record_count_one_fmt">%1$d 笔记录</string>
+    <string name="trip_record_count_fmt">%1$d 笔记录</string>
+    <string name="trip_budget_progress_fmt">预算 RM %1$s</string>
+    <string name="trip_budget_remaining_fmt">剩余 RM %1$s</string>
+    <string name="trip_budget_over_fmt">超支 RM %1$s</string>
+    <string name="trip_category_breakdown_title">支出分类构成</string>
+    <string name="trip_transactions_title">行程账单明细</string>
+    <string name="trip_transactions_empty">该行程暂无关联支出，开启行程后记一笔即可自动归入</string>
+    <string name="trip_dialog_add_title">新建行程</string>
+    <string name="trip_dialog_edit_title">编辑行程</string>
+    <string name="trip_name_label">行程名称</string>
+    <string name="trip_name_placeholder">例如：东京五日游、槟城周末行</string>
+    <string name="trip_budget_label">行程预算（可选，MYR）</string>
+    <string name="trip_start_date_label">开始日期（可选）</string>
+    <string name="trip_end_date_label">结束日期（可选）</string>
+    <string name="trip_date_placeholder">YYYY-MM-DD</string>
+    <string name="trip_currency_label">消费币种</string>
+    <string name="trip_exchange_rate_label_fmt">汇率（1 %1$s 约合 MYR）</string>
+    <string name="trip_set_active_label">立即设为当前进行中行程</string>
+    <string name="trip_invalid_name">请输入行程名称</string>
+    <string name="trip_invalid_rate">请输入大于 0 的有效汇率</string>
+    <string name="trip_saved_toast">行程已保存</string>
+    <string name="trip_activated_toast_fmt">已开启行程「%1$s」</string>
+    <string name="trip_ended_toast">已结束当前行程</string>
+    <string name="trip_delete_title">确认删除行程？</string>
+    <string name="trip_delete_msg_fmt">确定要删除「%1$s」吗？历史账单记录不会被删除。</string>
+    <string name="trip_deleted_toast">已删除行程</string>
+    <string name="trip_add_include_desc">自动归入当前旅行账本</string>
+    <string name="trip_fx_input_label_fmt">外币金额（%1$s → MYR）</string>
+    <string name="trip_fx_rate_hint_fmt">按 1 %1$s = RM %2$s 自动换算</string>
 </resources>

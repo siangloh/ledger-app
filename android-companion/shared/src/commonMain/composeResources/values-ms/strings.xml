@@ -1234,4 +1234,54 @@
     <string name="appearance_mode_system">Sistem</string>
     <string name="appearance_mode_light">Cerah</string>
     <string name="appearance_mode_dark">Gelap</string>
+    <!-- Kategori Tambahan & Bentuk Tunggal -->
+    <string name="category_rent">Sewa</string>
+    <string name="category_telecom">Telekomunikasi</string>
+    <string name="savings_goals_count_one_fmt">%1$d matlamat</string>
+
+    <!-- Mod Perjalanan -->
+    <string name="trip_mode_title">Mod Perjalanan</string>
+    <string name="trip_mode_subtitle">Jejak belanja perjalanan</string>
+    <string name="trip_mode_active_short_fmt">Aktif · %1$s</string>
+    <string name="trip_mode_count_one_fmt">%1$d perjalanan</string>
+    <string name="trip_mode_count_fmt">%1$d perjalanan</string>
+    <string name="trip_active_banner_label">Perjalanan Aktif</string>
+    <string name="trip_active_badge">Aktif</string>
+    <string name="trip_end_btn">Tamat</string>
+    <string name="trip_activate_btn">Aktifkan</string>
+    <string name="trip_add_btn">Perjalanan Baharu</string>
+    <string name="trip_empty_title">Tiada perjalanan lagi</string>
+    <string name="trip_empty_desc">Kumpulkan perbelanjaan perjalanan secara automatik dan tukar mata wang asing ke MYR dengan mudah</string>
+    <string name="trip_add_first_btn">Cipta Perjalanan Pertama</string>
+    <string name="trip_total_spend_label">Jumlah Belanja Perjalanan</string>
+    <string name="trip_record_count_one_fmt">%1$d rekod</string>
+    <string name="trip_record_count_fmt">%1$d rekod</string>
+    <string name="trip_budget_progress_fmt">Bajet RM %1$s</string>
+    <string name="trip_budget_remaining_fmt">Baki RM %1$s</string>
+    <string name="trip_budget_over_fmt">Melebihi RM %1$s</string>
+    <string name="trip_category_breakdown_title">Pecahan Kategori</string>
+    <string name="trip_transactions_title">Perbelanjaan Perjalanan</string>
+    <string name="trip_transactions_empty">Tiada perbelanjaan untuk perjalanan ini lagi. Aktifkan perjalanan ini untuk menanda perbelanjaan baharu secara automatik.</string>
+    <string name="trip_dialog_add_title">Perjalanan Baharu</string>
+    <string name="trip_dialog_edit_title">Edit Perjalanan</string>
+    <string name="trip_name_label">Nama Perjalanan</string>
+    <string name="trip_name_placeholder">cth. Percutian Tokyo, Cuti Pulau Pinang</string>
+    <string name="trip_budget_label">Bajet Perjalanan (Pilihan, MYR)</string>
+    <string name="trip_start_date_label">Tarikh Mula (Pilihan)</string>
+    <string name="trip_end_date_label">Tarikh Tamat (Pilihan)</string>
+    <string name="trip_date_placeholder">YYYY-MM-DD</string>
+    <string name="trip_currency_label">Mata Wang Perjalanan</string>
+    <string name="trip_exchange_rate_label_fmt">Kadar Tukaran (1 %1$s ke MYR)</string>
+    <string name="trip_set_active_label">Tetapkan sebagai perjalanan aktif</string>
+    <string name="trip_invalid_name">Sila masukkan nama perjalanan</string>
+    <string name="trip_invalid_rate">Sila masukkan kadar tukaran yang sah melebihi 0</string>
+    <string name="trip_saved_toast">Perjalanan disimpan</string>
+    <string name="trip_activated_toast_fmt">Perjalanan \"%1$s\" diaktifkan</string>
+    <string name="trip_ended_toast">Perjalanan aktif ditamatkan</string>
+    <string name="trip_delete_title">Padam Perjalanan?</string>
+    <string name="trip_delete_msg_fmt">Padam \"%1$s\"? Rekod transaksi sedia ada anda tidak akan dipadamkan.</string>
+    <string name="trip_deleted_toast">Perjalanan dipadamkan</string>
+    <string name="trip_add_include_desc">Sertakan dalam poket perjalanan aktif</string>
+    <string name="trip_fx_input_label_fmt">Jumlah Asing (%1$s → MYR)</string>
+    <string name="trip_fx_rate_hint_fmt">Ditukar automatik pada 1 %1$s = RM %2$s</string>
 </resources>

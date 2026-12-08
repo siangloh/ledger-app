@@ -1,0 +1,454 @@
+{% extends layout|default('base.html') %}
+{% block title %}旅行账本 - {{ t('nav.brand') }}{% endblock %}
+{% block content %}
+<style>
+  .trips-shell {
+    max-width: 1080px;
+    margin: 0 auto 48px;
+  }
+  .trips-hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 20px 22px;
+    border-radius: var(--radius-lg, 16px);
+    background: var(--surface, #ffffff);
+    border: 1px solid var(--border, #e2e8f0);
+    box-shadow: var(--shadow-card);
+    margin-bottom: 18px;
+  }
+  .trips-hero-title {
+    margin: 0 0 4px;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--ink, #111827);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .trips-hero-sub {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--muted, #64748b);
+  }
+  .active-trip-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 18px;
+    border-radius: var(--radius-md, 12px);
+    background: var(--primary-subtle, #f0fdfa);
+    border: 1px solid var(--primary, #0f766e);
+    color: var(--ink, #111827);
+    margin-bottom: 18px;
+  }
+  .active-trip-banner-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 14px;
+  }
+  .trips-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+  .trip-card {
+    background: var(--surface, #ffffff);
+    border: 1px solid var(--border, #e2e8f0);
+    border-radius: var(--radius-md, 14px);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease;
+    cursor: pointer;
+    box-shadow: var(--shadow-card);
+  }
+  .trip-card:hover {
+    border-color: var(--primary, #0f766e);
+    box-shadow: var(--shadow-card-hover);
+  }
+  .trip-card.is-active {
+    border-color: var(--primary, #0f766e);
+    box-shadow: 0 0 0 1px var(--primary, #0f766e), var(--shadow-card);
+  }
+  .trip-card.is-selected {
+    background: var(--surface-soft, #f1f5f9);
+  }
+  .trip-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .trip-card-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .trip-emoji {
+    font-size: 26px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .trip-name {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink, #111827);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .trip-dates {
+    font-size: 12px;
+    color: var(--muted, #64748b);
+    margin-top: 2px;
+  }
+  .trip-status-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .trip-status-pill.active {
+    background: var(--primary-subtle, #f0fdfa);
+    color: var(--primary, #0f766e);
+    border: 1px solid var(--primary, #0f766e);
+  }
+  .trip-status-pill.idle {
+    background: var(--surface-soft, #f1f5f9);
+    color: var(--muted, #64748b);
+    border: 1px solid var(--border, #e2e8f0);
+  }
+  .trip-fx-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    color: var(--ink-soft, #475569);
+    background: var(--surface-soft, #f1f5f9);
+    border: 1px solid var(--border, #e2e8f0);
+    padding: 2px 8px;
+    border-radius: 8px;
+    width: fit-content;
+  }
+  .trip-progress-track {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--border, #e2e8f0);
+    overflow: hidden;
+  }
+  .trip-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--primary, #0f766e);
+    transition: width 0.3s ease;
+  }
+  .trip-progress-fill.over {
+    background: var(--rose, #b91c1c);
+  }
+  .trip-card-nums {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12.5px;
+    color: var(--muted, #64748b);
+  }
+  .trip-card-nums strong {
+    color: var(--ink, #111827);
+  }
+  .trip-card-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding-top: 4px;
+    border-top: 1px solid var(--border-soft, #f1f5f9);
+  }
+  .trip-detail-panel {
+    background: var(--surface, #ffffff);
+    border: 1px solid var(--border, #e2e8f0);
+    border-radius: var(--radius-lg, 16px);
+    padding: 22px;
+    box-shadow: var(--shadow-card);
+  }
+  .trip-detail-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border, #e2e8f0);
+    margin-bottom: 18px;
+  }
+  .trip-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .trip-kpi-card {
+    background: var(--surface-soft, #f1f5f9);
+    border: 1px solid var(--border, #e2e8f0);
+    border-radius: 12px;
+    padding: 14px;
+  }
+  .trip-kpi-label {
+    font-size: 12px;
+    color: var(--muted, #64748b);
+    margin-bottom: 4px;
+  }
+  .trip-kpi-val {
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--ink, #111827);
+  }
+  .trip-detail-columns {
+    display: grid;
+    grid-template-columns: minmax(240px, 1fr) minmax(300px, 1.4fr);
+    gap: 20px;
+  }
+  @media (max-width: 768px) {
+    .trip-detail-columns {
+      grid-template-columns: 1fr;
+    }
+  }
+  .trip-cat-row {
+    margin-bottom: 12px;
+  }
+  .trip-cat-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 5px;
+    color: var(--ink, #111827);
+  }
+  .trip-tx-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 420px;
+    overflow-y: auto;
+  }
+  .trip-tx-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--surface-soft, #f1f5f9);
+    border: 1px solid var(--border, #e2e8f0);
+  }
+  .trip-tx-meta {
+    min-width: 0;
+  }
+  .trip-tx-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink, #111827);
+  }
+  .trip-tx-sub {
+    font-size: 12px;
+    color: var(--muted, #64748b);
+    margin-top: 2px;
+  }
+  .trip-tx-amt {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--rose, #b91c1c);
+    white-space: nowrap;
+  }
+  .trips-empty {
+    text-align: center;
+    padding: 40px 20px;
+    background: var(--surface, #ffffff);
+    border: 1px dashed var(--border, #e2e8f0);
+    border-radius: var(--radius-lg, 16px);
+    color: var(--muted, #64748b);
+  }
+</style>
+
+<div class="trips-shell" id="tripsPageRoot">
+  <div class="trips-hero">
+    <div>
+      <h2 class="trips-hero-title"><span>✈️</span><span>旅行账本</span></h2>
+      <p class="trips-hero-sub">独立归集每次出行的开销与预算，支持外币消费实时折算，随时复盘行程明细。</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a href="{{ url_for('index') }}" class="btn-secondary btn-sm" style="text-decoration:none;" hx-get="{{ url_for('index') }}" hx-target="#mainContainer" hx-swap="innerHTML show:window:top" hx-push-url="true">返回首页</a>
+      <button type="button" class="btn-primary btn-sm" onclick="openTripModal()">+ 新建行程</button>
+    </div>
+  </div>
+
+  <div id="activeTripBanner" class="active-trip-banner" {% if not active_trip %}style="display:none;"{% endif %}>
+    <div class="active-trip-banner-meta">
+      <span id="activeTripBannerEmoji" style="font-size:20px;">{{ active_trip.emoji if active_trip else '✈️' }}</span>
+      <div>
+        <strong>行程模式进行中：</strong><span id="activeTripBannerName">{{ active_trip.name if active_trip else '' }}</span>
+        <span id="activeTripBannerFx" style="margin-left:8px; font-size:12.5px; color:var(--muted);">{% if active_trip and active_trip.currency != 'MYR' %}({{ active_trip.currency }} · 1 {{ active_trip.currency }} = {{ active_trip.exchange_rate }} MYR){% elif active_trip %}(MYR){% endif %}</span>
+      </div>
+    </div>
+    <button type="button" class="btn-secondary btn-sm" onclick="deactivateTripMode()">结束行程模式</button>
+  </div>
+
+  <div id="tripsGrid" class="trips-grid">
+    {% if trips %}
+      {% for trip in trips %}
+      <div class="trip-card {{ 'is-active' if trip.is_active }}" onclick="openTripDetail({{ trip.id }})">
+        <div class="trip-card-top">
+          <div class="trip-card-title-wrap">
+            <span class="trip-emoji">{{ trip.emoji }}</span>
+            <div style="min-width:0;">
+              <div class="trip-name">{{ trip.name }}</div>
+              <div class="trip-dates">{{ (trip.start_date ~ ' ~ ' ~ trip.end_date) if (trip.start_date or trip.end_date) else '未设定日期' }} · {{ trip.tx_count }} 笔消费</div>
+            </div>
+          </div>
+          <span class="trip-status-pill {{ 'active' if trip.is_active else 'idle' }}">{{ '进行中' if trip.is_active else '未开启' }}</span>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+    <div class="trips-empty" style="grid-column: 1 / -1;">正在加载行程列表...</div>
+    {% endif %}
+  </div>
+
+  <section id="tripDetailPanel" class="trip-detail-panel" style="display:none;">
+    <div class="trip-detail-header">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span id="tripDetailEmoji" style="font-size:26px;">✈️</span>
+        <div>
+          <h3 id="tripDetailName" style="margin:0; font-size:18px; color:var(--ink);">行程详情</h3>
+          <div id="tripDetailMeta" style="font-size:12.5px; color:var(--muted); margin-top:2px;"></div>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <span id="tripDetailStatusBadge" class="trip-status-pill idle">未开启</span>
+        <button type="button" class="btn-secondary btn-sm" onclick="closeTripDetail()">收起详情</button>
+      </div>
+    </div>
+
+    <div class="trip-kpi-grid">
+      <div class="trip-kpi-card">
+        <div class="trip-kpi-label">累计支出</div>
+        <div class="trip-kpi-val" id="tripDetailSpent">RM 0.00</div>
+      </div>
+      <div class="trip-kpi-card">
+        <div class="trip-kpi-label">行程预算</div>
+        <div class="trip-kpi-val" id="tripDetailBudget">未设定</div>
+      </div>
+      <div class="trip-kpi-card">
+        <div class="trip-kpi-label" id="tripDetailRemainLabel">剩余预算</div>
+        <div class="trip-kpi-val" id="tripDetailRemain">—</div>
+      </div>
+      <div class="trip-kpi-card">
+        <div class="trip-kpi-label">消费笔数</div>
+        <div class="trip-kpi-val" id="tripDetailTxCount">0 笔</div>
+      </div>
+    </div>
+
+    <div id="tripDetailBudgetBarWrap" style="margin-bottom:20px; display:none;">
+      <div style="display:flex; justify-content:space-between; font-size:12.5px; color:var(--muted); margin-bottom:6px;">
+        <span>预算使用进度</span>
+        <strong id="tripDetailBudgetPct" style="color:var(--ink);">0%</strong>
+      </div>
+      <div class="trip-progress-track" style="height:10px;">
+        <div id="tripDetailBudgetBar" class="trip-progress-fill" style="width:0%;"></div>
+      </div>
+    </div>
+
+    <div class="trip-detail-columns">
+      <div>
+        <h4 style="margin:0 0 12px; font-size:15px; color:var(--ink);">支出分类占比</h4>
+        <div id="tripDetailCategories"></div>
+      </div>
+      <div>
+        <h4 style="margin:0 0 12px; font-size:15px; color:var(--ink);">行程消费明细</h4>
+        <div id="tripDetailTxList" class="trip-tx-list"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- 新建 / 编辑行程弹窗 -->
+<div id="tripFormModal" class="modal-overlay" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:1200; align-items:center; justify-content:center; padding:16px;">
+  <div class="modal-content" style="background:var(--surface,#ffffff); color:var(--ink,#0f172a); border:1px solid var(--border,#e2e8f0); border-radius:16px; padding:22px; width:100%; max-width:460px; box-shadow:0 20px 50px rgba(0,0,0,0.2);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h3 id="tripModalTitle" style="margin:0; font-size:17px;">新建行程</h3>
+      <button type="button" onclick="closeModal('tripFormModal')" style="border:none; background:transparent; font-size:20px; cursor:pointer; color:var(--muted,#64748b);">&times;</button>
+    </div>
+    <form id="tripForm" onsubmit="submitTripForm(event)">
+      <input type="hidden" id="tripIdInput" value="">
+      <div style="display:flex; gap:10px; margin-bottom:12px;">
+        <label style="width:76px; font-size:13px;">图标
+          <input type="text" id="tripEmojiInput" value="✈️" maxlength="8" style="width:100%; margin-top:4px; text-align:center;">
+        </label>
+        <label style="flex:1; font-size:13px;">行程名称
+          <input type="text" id="tripNameInput" placeholder="例如：东京五日游、槟城周末行" required maxlength="80" style="width:100%; margin-top:4px;">
+        </label>
+      </div>
+      <div style="display:flex; gap:10px; margin-bottom:12px;">
+        <label style="flex:1; font-size:13px;">开始日期（选填）
+          <input type="date" id="tripStartDateInput" style="width:100%; margin-top:4px;">
+        </label>
+        <label style="flex:1; font-size:13px;">结束日期（选填）
+          <input type="date" id="tripEndDateInput" style="width:100%; margin-top:4px;">
+        </label>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label style="display:block; font-size:13px;">总预算 ({{ current_user_currency|default('RM') }}，0 表示不限)
+          <input type="number" id="tripBudgetInput" step="0.01" min="0" value="0" placeholder="0.00" style="width:100%; margin-top:4px;">
+        </label>
+      </div>
+      <div style="display:flex; gap:10px; margin-bottom:12px;">
+        <label style="flex:1; font-size:13px;">消费币种
+          <select id="tripCurrencyInput" onchange="onTripCurrencyChange()" style="width:100%; margin-top:4px;">
+            <option value="MYR">MYR (马来西亚林吉特)</option>
+            <option value="JPY">JPY (日元)</option>
+            <option value="THB">THB (泰铢)</option>
+            <option value="SGD">SGD (新加坡元)</option>
+            <option value="USD">USD (美元)</option>
+            <option value="CNY">CNY (人民币)</option>
+            <option value="TWD">TWD (新台币)</option>
+            <option value="KRW">KRW (韩元)</option>
+            <option value="HKD">HKD (港币)</option>
+            <option value="EUR">EUR (欧元)</option>
+            <option value="GBP">GBP (英镑)</option>
+            <option value="AUD">AUD (澳元)</option>
+            <option value="IDR">IDR (印尼盾)</option>
+            <option value="VND">VND (越南盾)</option>
+          </select>
+        </label>
+        <label style="flex:1; font-size:13px;" id="tripExchangeRateLabel">参考汇率 (1 外币 = ? MYR)
+          <input type="number" id="tripExchangeRateInput" step="0.000001" min="0.000001" value="1" placeholder="1.0" style="width:100%; margin-top:4px;">
+        </label>
+      </div>
+      <div style="margin-bottom:16px;">
+        <label style="display:inline-flex; align-items:center; gap:6px; font-size:13px; cursor:pointer; user-select:none;">
+          <input type="checkbox" id="tripActivateInput">
+          <span>保存后立即开启行程模式</span>
+        </label>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn-secondary btn-sm" onclick="closeModal('tripFormModal')">取消</button>
+        <button type="submit" class="btn-primary btn-sm">保存行程</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  window.INITIAL_TRIPS_DATA = {{ trips | default([]) | tojson }};
+  if (typeof window.loadTripsPage === 'function') {
+    window.loadTripsPage(window.INITIAL_TRIPS_DATA);
+  }
+</script>
+{% endblock %}

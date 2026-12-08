@@ -1061,6 +1061,22 @@ def init_db(app_logger=None):
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )''')
     db.execute('CREATE INDEX IF NOT EXISTS idx_savings_goals_user_id ON savings_goals(user_id)')
+    db.execute('''
+    CREATE TABLE IF NOT EXISTS trips (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        emoji TEXT DEFAULT '✈️',
+        budget REAL NOT NULL DEFAULT 0,
+        start_date TEXT DEFAULT '',
+        end_date TEXT DEFAULT '',
+        currency TEXT NOT NULL DEFAULT 'MYR',
+        exchange_rate REAL NOT NULL DEFAULT 1.0,
+        is_active INTEGER NOT NULL DEFAULT 0,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )''')
+    db.execute('CREATE INDEX IF NOT EXISTS idx_trips_user_id ON trips(user_id)')
     db.commit()
     try:
         from services.savings_service import mark_savings_goals_table_ready
