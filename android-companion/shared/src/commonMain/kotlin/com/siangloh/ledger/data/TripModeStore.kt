@@ -75,7 +75,7 @@ object TripModeStore {
     fun getActiveTrip(): TripRecord? = getAll().firstOrNull { it.isActive }
 
     fun upsert(trip: TripRecord) {
-        val cleanName = trip.name.trim()
+        val cleanName = trip.name.replace(',', ' ').replace(Regex("\\s+"), " ").trim()
         if (cleanName.isBlank()) return
 
         val current = getAll().toMutableList()
@@ -167,7 +167,7 @@ object TripModeStore {
             .map { it.trim() }
             .filter { it.isNotEmpty() && !isTripTag(it) }
             .toMutableList()
-        val trimmedTrip = tripName?.trim()
+        val trimmedTrip = tripName?.replace(',', ' ')?.replace(Regex("\\s+"), " ")?.trim()
         if (!trimmedTrip.isNullOrBlank()) {
             cleaned.add("$TRIP_TAG_PREFIX$trimmedTrip")
         }

@@ -1064,7 +1064,7 @@ def init_db(app_logger=None):
     db.execute('''
     CREATE TABLE IF NOT EXISTS trips (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        user_id INTEGER NOT NULL,
+        user_id TEXT NOT NULL,
         name TEXT NOT NULL,
         emoji TEXT DEFAULT '✈️',
         budget REAL NOT NULL DEFAULT 0,
@@ -1080,10 +1080,12 @@ def init_db(app_logger=None):
     db.commit()
     try:
         from services.savings_service import mark_savings_goals_table_ready
+        from services.trip_service import mark_trips_table_ready
         target_key = ("turso", TURSO_URL) if (TURSO_URL and TURSO_AUTH_TOKEN) else ("file", DB_PATH)
         mark_savings_goals_table_ready(target_key)
+        mark_trips_table_ready(target_key)
     except Exception as e:
-        logger.debug("Could not mark savings_goals table ready: %s", e)
+        logger.debug("Could not mark savings_goals/trips tables ready: %s", e)
 
     # 确保 admin 用户具备默认分类
     init_user_default_categories(db, admin_id)

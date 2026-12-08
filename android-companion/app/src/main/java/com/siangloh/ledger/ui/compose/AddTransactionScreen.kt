@@ -411,7 +411,12 @@ fun AddTransactionScreen(
                                             .weight(1f)
                                             .fillMaxHeight()
                                             .clip(RoundedCornerShape(9.dp))
-                                            .clickable { draft.txType = typeKey }
+                                            .clickable {
+                                                draft.txType = typeKey
+                                                if (typeKey != "expense") {
+                                                    foreignAmountText = ""
+                                                }
+                                            }
                                             .padding(horizontal = 2.dp)
                                     ) {
                                         Text(
@@ -503,11 +508,9 @@ fun AddTransactionScreen(
                                 foreignAmtSnapshot != null &&
                                 foreignAmtSnapshot > 0.0
                             ) {
-                                val fxFormatted = if (foreignAmtSnapshot % 1.0 == 0.0) {
-                                    foreignAmtSnapshot.toLong().toString()
-                                } else {
-                                    String.format(Locale.US, "%.2f", foreignAmtSnapshot)
-                                }
+                                val fxFormatted = String.format(Locale.US, "%.2f", foreignAmtSnapshot)
+                                    .trimEnd('0')
+                                    .trimEnd('.')
                                 "[${activeTripSnapshot.currency} $fxFormatted]"
                             } else {
                                 ""
@@ -707,6 +710,7 @@ fun AddTransactionScreen(
                     onRecordTotalPaid = { totalAmt, merchantNote ->
                         draft.txType = "expense"
                         draft.amountText = String.format(Locale.US, "%.2f", totalAmt)
+                        foreignAmountText = ""
                         draft.note = merchantNote
                         addMode = 0
                     }
@@ -784,6 +788,7 @@ fun AddTransactionScreen(
                             onValueChange = {
                                 if (it.isEmpty() || it.matches(Regex("""^\d*\.?\d{0,2}$"""))) {
                                     draft.amountText = it
+                                    foreignAmountText = ""
                                 }
                             },
                             placeholder = {
@@ -800,7 +805,10 @@ fun AddTransactionScreen(
                             trailingIcon = if (draft.amountText.isNotEmpty()) {
                                 {
                                     IconButton(
-                                        onClick = { draft.amountText = "" },
+                                        onClick = {
+                                            draft.amountText = ""
+                                            foreignAmountText = ""
+                                        },
                                         modifier = Modifier.size(32.dp)
                                     ) {
                                         Icon(
@@ -853,6 +861,7 @@ fun AddTransactionScreen(
                                     .clickable {
                                         val current = draft.amountText.toDoubleOrNull() ?: 0.0
                                         draft.amountText = String.format(Locale.US, "%.2f", current + quickAmt.toDouble())
+                                        foreignAmountText = ""
                                     }
                             ) {
                                 Text(
@@ -1247,6 +1256,8 @@ fun AddTransactionScreen(
                                                     currentActiveTrip.exchangeRate
                                                 )
                                                 draft.amountText = String.format(Locale.US, "%.2f", converted)
+                                            } else {
+                                                draft.amountText = ""
                                             }
                                         }
                                     },

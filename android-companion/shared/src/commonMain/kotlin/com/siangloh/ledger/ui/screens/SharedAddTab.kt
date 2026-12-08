@@ -202,6 +202,7 @@ fun SharedAddTab(
     LaunchedEffect(txType) {
         if (txType != "expense") {
             payFromSavings = false
+            foreignAmountText = ""
         }
         selectedSavingsGoalId = null
         if (txType == "savings") {
@@ -247,6 +248,7 @@ fun SharedAddTab(
         val targetTypeIdx = TypeKeys.indexOf(parsed.type).takeIf { it >= 0 } ?: 0
         selectedTypeIndex = targetTypeIdx
         amountText = formatMoney(parsed.amount, decimals = 2, grouping = false)
+        foreignAmountText = ""
         selectedCategory = parsed.category
         if (parsed.date.isNotBlank()) {
             dateText = parsed.date
@@ -485,7 +487,7 @@ fun SharedAddTab(
                                             exchangeRate = currentActiveTrip.exchangeRate
                                         )
                                         amountText = formatMoney(convertedMyr, decimals = 2, grouping = false)
-                                    } else if (sanitized.isEmpty()) {
+                                    } else {
                                         amountText = ""
                                     }
                                 }
@@ -577,6 +579,7 @@ fun SharedAddTab(
                                 val sanitized = sanitizeDecimalInput(raw)
                                 if (sanitized != null) {
                                     amountText = sanitized
+                                    foreignAmountText = ""
                                 }
                             },
                             singleLine = true,
@@ -599,7 +602,10 @@ fun SharedAddTab(
                     }
                     if (amountText.isNotEmpty()) {
                         IconButton(
-                            onClick = { amountText = "" },
+                            onClick = {
+                                amountText = ""
+                                foreignAmountText = ""
+                            },
                             modifier = Modifier.size(32.dp)
                         ) {
                             Icon(
@@ -630,6 +636,7 @@ fun SharedAddTab(
                                     val current = amountText.toDoubleOrNull() ?: 0.0
                                     val updated = current + increment
                                     amountText = formatMoney(updated, decimals = 2, grouping = false)
+                                    foreignAmountText = ""
                                 }
                         ) {
                             Text(
@@ -1138,15 +1145,18 @@ fun SharedAddTab(
                     }
                     val tripForSave = if (txType == "expense" && includeInTrip) activeTrip else null
                     val effectiveTags = TripModeStore.withTripTag(baseTags, tripForSave?.name)
-                    val trimmedForeign = foreignAmountText.trim()
+                    val foreignVal = foreignAmountText.trim().toDoubleOrNull()
                     val rawNote = noteText.trim()
                     val effectiveNote = if (
                         tripForSave != null &&
                         tripForSave.currency != "MYR" &&
-                        trimmedForeign.isNotBlank() &&
-                        (trimmedForeign.toDoubleOrNull() ?: 0.0) > 0.0
+                        foreignVal != null &&
+                        foreignVal > 0.0
                     ) {
-                        val foreignBadge = "[${tripForSave.currency} $trimmedForeign]"
+                        val formattedForeign = formatMoney(foreignVal, decimals = 2, grouping = false)
+                            .trimEnd('0')
+                            .trimEnd('.')
+                        val foreignBadge = "[${tripForSave.currency} $formattedForeign]"
                         when {
                             rawNote.contains(foreignBadge) -> rawNote
                             rawNote.isBlank() -> foreignBadge

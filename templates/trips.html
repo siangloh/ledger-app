@@ -294,7 +294,7 @@
       <span id="activeTripBannerEmoji" style="font-size:20px;">{{ active_trip.emoji if active_trip else '✈️' }}</span>
       <div>
         <strong>行程模式进行中：</strong><span id="activeTripBannerName">{{ active_trip.name if active_trip else '' }}</span>
-        <span id="activeTripBannerFx" style="margin-left:8px; font-size:12.5px; color:var(--muted);">{% if active_trip and active_trip.currency != 'MYR' %}({{ active_trip.currency }} · 1 {{ active_trip.currency }} = {{ active_trip.exchange_rate }} MYR){% elif active_trip %}(MYR){% endif %}</span>
+        <span id="activeTripBannerFx" style="margin-left:8px; font-size:12.5px; color:var(--ink-soft);">{% if active_trip and active_trip.currency != 'MYR' %}({{ active_trip.currency }} · 1 {{ active_trip.currency }} = {{ active_trip.exchange_rate }} MYR){% elif active_trip %}(MYR){% endif %}</span>
       </div>
     </div>
     <button type="button" class="btn-secondary btn-sm" onclick="deactivateTripMode()">结束行程模式</button>
@@ -428,7 +428,7 @@
           </select>
         </label>
         <label style="flex:1; font-size:13px;" id="tripExchangeRateLabel">参考汇率 (1 外币 = ? MYR)
-          <input type="number" id="tripExchangeRateInput" step="0.000001" min="0.000001" value="1" placeholder="1.0" style="width:100%; margin-top:4px;">
+          <input type="number" id="tripExchangeRateInput" step="0.000001" min="0.000001" value="1" placeholder="1.0" required style="width:100%; margin-top:4px;">
         </label>
       </div>
       <div style="margin-bottom:16px;">

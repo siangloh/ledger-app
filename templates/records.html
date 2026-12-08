@@ -1387,6 +1387,21 @@ async function openEditRecordModal(txId) {
           const badgeTitle = badgeGoalName ? `${fromSavTitle} · ${escHtml(badgeGoalName)}` : fromSavTitle;
           typeHtml += ` <span class="tag tag-savings from-savings-badge" style="margin-left: 4px; font-size: 10px; padding: 2px 6px;" title="${badgeTitle}">${badgeText}</span>`;
         }
+        let tripBadgeName = '';
+        if (v.tags) {
+          const rawTagParts = v.tags.split(/[,，]+/);
+          for (let i = 0; i < rawTagParts.length; i++) {
+            const cleanedTag = rawTagParts[i].trim().replace(/^#+/, '').trim();
+            if (cleanedTag.startsWith('行程:') || cleanedTag.startsWith('行程：')) {
+              const candidate = cleanedTag.slice(3).trim();
+              if (candidate) { tripBadgeName = candidate; break; }
+            }
+          }
+        }
+        if (tripBadgeName) {
+          const escTrip = escHtml(tripBadgeName);
+          typeHtml += ` <span class="tag trip-badge-pill" style="margin-left: 4px; font-size: 10px; padding: 2px 6px; background: var(--primary-subtle, #f0fdfa); color: var(--primary, #0f766e); border: 1px solid var(--primary, #0f766e); border-radius: 10px;" title="旅行账本：${escTrip}">✈️ ${escTrip}</span>`;
+        }
         typeCol.innerHTML = typeHtml;
       }
 
@@ -1407,7 +1422,7 @@ async function openEditRecordModal(txId) {
       if (catCol) {
         const catLabel = window.t_cat ? window.t_cat(v.category) : v.category;
         catCol.title = catLabel;
-        catCol.innerHTML = `<strong>${catLabel}</strong>`;
+        catCol.innerHTML = `<strong>${escHtml(catLabel)}</strong>`;
       }
 
       // 更新金额列
@@ -1425,15 +1440,16 @@ async function openEditRecordModal(txId) {
         let tagsHtml = '';
         if (v.tags) {
           const isFromSavRow = v.type === 'expense' && (v.from_savings || (typeof window.hasFromSavingsTag === 'function' && window.hasFromSavingsTag(v.tags)));
-          const pills = v.tags.split(',').map(s => s.trim()).filter(t => {
+          const pills = v.tags.split(/[,，]+/).map(s => s.trim()).filter(t => {
             if (!t) return false;
+            const clean = t.replace(/^#+/, '').trim().toLowerCase();
+            if (clean.startsWith('行程:') || clean.startsWith('行程：')) return false;
             if (isFromSavRow) {
-              const clean = t.replace(/^#+/, '').toLowerCase();
               if (clean === '动用储蓄' || clean === 'from_savings' || clean.startsWith('储蓄目标:') || clean.startsWith('储蓄目标：')) return false;
             }
             return true;
           }).map(t =>
-            `<span class="tag tag-pill-sm" style="font-size: 10px; padding: 1px 6px; background: var(--surface-soft); color: var(--muted); border-radius: 10px; border: 1px solid var(--border);">#${t}</span>`
+            `<span class="tag tag-pill-sm" style="font-size: 10px; padding: 1px 6px; background: var(--surface-soft); color: var(--muted); border-radius: 10px; border: 1px solid var(--border);">#${escHtml(t)}</span>`
           ).join(' ');
           if (pills) {
             tagsHtml = `<div class="record-tags-box" style="margin-top: 3px; display: flex; gap: 4px; flex-wrap: wrap;">${pills}</div>`;

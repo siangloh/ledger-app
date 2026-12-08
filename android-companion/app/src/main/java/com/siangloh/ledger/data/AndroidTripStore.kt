@@ -53,6 +53,13 @@ object AndroidTripStore {
         return (value * 100.0).roundToLong() / 100.0
     }
 
+    private fun sanitizeTripName(raw: String): String {
+        return raw.replace(',', ' ')
+            .replace('，', ' ')
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
+
     private fun normalizeTrip(trip: AndroidTrip): AndroidTrip {
         val cleanCurrency = trip.currency.trim().uppercase(Locale.ROOT).ifBlank { "MYR" }
         val cleanRate = when {
@@ -62,7 +69,7 @@ object AndroidTripStore {
         }
         return trip.copy(
             id = trip.id.trim().ifBlank { UUID.randomUUID().toString() },
-            name = trip.name.trim(),
+            name = sanitizeTripName(trip.name),
             emoji = trip.emoji.trim().ifBlank { "✈️" },
             budget = roundCurrency(max(0.0, if (trip.budget.isFinite()) trip.budget else 0.0)),
             startDate = trip.startDate.trim(),
@@ -75,7 +82,7 @@ object AndroidTripStore {
     private fun parseTripJson(obj: JSONObject): AndroidTrip? {
         val rawId = obj.opt("id")?.toString()?.trim().orEmpty()
         val id = rawId.ifBlank { UUID.randomUUID().toString() }
-        val name = obj.optString("name", "").trim()
+        val name = sanitizeTripName(obj.optString("name", ""))
         if (name.isEmpty()) return null
         val emoji = obj.optString("emoji", "✈️").trim().ifBlank { "✈️" }
         val rawBudget = obj.optDouble("budget", 0.0)
@@ -231,7 +238,7 @@ object AndroidTripStore {
                 stripped.startsWith(TAG_TRIP_PREFIX) || stripped.startsWith(TAG_TRIP_PREFIX_FULLWIDTH)
             }
             .toMutableList()
-        val cleanTrip = tripName?.trim().orEmpty()
+        val cleanTrip = tripName?.let { sanitizeTripName(it) }.orEmpty()
         if (cleanTrip.isNotEmpty()) {
             tokens.add("$TAG_TRIP_PREFIX$cleanTrip")
         }

@@ -407,9 +407,43 @@ fun TripsScreen(
             onDismiss = { editingTrip = null },
             onSave = { updatedTrip ->
                 scope.launch {
-                    trips = withContext(Dispatchers.IO) {
-                        AndroidTripStore.upsertTrip(context, updatedTrip)
+                    val (updatedTrips, updatedTxs) = withContext(Dispatchers.IO) {
+                        val savedTrips = AndroidTripStore.upsertTrip(context, updatedTrip)
+                        val savedTrip = savedTrips.firstOrNull { it.id == updatedTrip.id }
+                        val oldName = target.name.trim()
+                        val newName = (savedTrip?.name ?: updatedTrip.name).trim()
+                        val dao = AppDatabase.getInstance(context).localTransactionDao()
+                        val currentTxs = try {
+                            dao.getAll()
+                        } catch (e: Exception) {
+                            Log.w(TRIPS_SCREEN_TAG, "Failed to read transactions for trip rename migration: ${e.message}", e)
+                            emptyList()
+                        }
+                        val migratedTxs = if (oldName.isNotEmpty() && newName.isNotEmpty() && oldName != newName) {
+                            val nowMs = System.currentTimeMillis()
+                            currentTxs.map { tx ->
+                                val matchedTripName = AndroidTripStore.extractTripName(tx.tags)
+                                if (matchedTripName != null && matchedTripName.equals(oldName, ignoreCase = true)) {
+                                    val newTags = AndroidTripStore.withTripTag(tx.tags, newName)
+                                    val updatedTx = tx.copy(tags = newTags, updatedAt = nowMs)
+                                    try {
+                                        dao.update(updatedTx)
+                                        updatedTx
+                                    } catch (e: Exception) {
+                                        Log.w(TRIPS_SCREEN_TAG, "Failed to migrate trip tag for tx ${tx.id}: ${e.message}", e)
+                                        tx
+                                    }
+                                } else {
+                                    tx
+                                }
+                            }
+                        } else {
+                            currentTxs
+                        }
+                        savedTrips to migratedTxs
                     }
+                    trips = updatedTrips
+                    allTransactions = updatedTxs
                     editingTrip = null
                     Toast.makeText(
                         context,
@@ -667,7 +701,8 @@ private fun TripListCard(
                                         fontSize = 11.5.sp,
                                         color = ledgerColors.textMuted,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
                                     )
                                 }
                                 if (trip.currency != "MYR") {
@@ -681,6 +716,8 @@ private fun TripListCard(
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = ledgerColors.info,
+                                            maxLines = 1,
+                                            softWrap = false,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }

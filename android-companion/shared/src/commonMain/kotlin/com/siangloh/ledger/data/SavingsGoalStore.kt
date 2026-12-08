@@ -43,7 +43,7 @@ object SavingsGoalStore {
     }
 
     fun upsert(goal: SavingsGoal) {
-        val cleanName = goal.name.trim()
+        val cleanName = goal.name.replace(',', ' ').replace(Regex("\\s+"), " ").trim()
         if (cleanName.isBlank()) return
         val current = getAll().toMutableList()
         val normalizedId = goal.id.trim().ifBlank {
@@ -110,7 +110,7 @@ object SavingsGoalStore {
     fun mergeRemoteGoals(remote: List<SavingsGoal>): List<SavingsGoal> {
         val merged = getAll().toMutableList()
         for (incoming in remote) {
-            val cleanName = incoming.name.trim()
+            val cleanName = incoming.name.replace(',', ' ').replace(Regex("\\s+"), " ").trim()
             if (cleanName.isBlank()) continue
             val cleanId = incoming.id.trim()
             val safeTarget = if (incoming.targetAmount.isFinite() && incoming.targetAmount > 0.0) {

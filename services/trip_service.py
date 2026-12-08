@@ -74,7 +74,7 @@ def set_trip_tag(tags: Optional[str], trip_name: Optional[str]) -> str:
             if _strip_trip_tag_prefix(cleaned) is not None:
                 continue
             existing.append(cleaned)
-    clean_trip = str(trip_name or "").strip()
+    clean_trip = re.sub(r"\s+", " ", re.sub(r"[,，]+", " ", str(trip_name or ""))).strip()
     if clean_trip:
         existing.append(f"{TRIP_TAG_PREFIX}{clean_trip}")
     return ", ".join(existing)
@@ -94,15 +94,44 @@ def convert_foreign_to_myr(amount: Any, rate: Any) -> float:
     return round(result, 2)
 
 
+_ENSURED_TRIPS_TARGETS: set = set()
+
+
+def mark_trips_table_ready(target_key: Any) -> None:
+    """Record that trips DDL has already been initialized for target_key."""
+    if target_key is not None:
+        _ENSURED_TRIPS_TARGETS.add(target_key)
+
+
+def _get_db_target_key(db: Any) -> Optional[Any]:
+    """Return a cache key for known persistent DB targets, or None for ad-hoc connections."""
+    db_url = getattr(db, "url", None)
+    if db_url:
+        return ("turso", db_url)
+    try:
+        from flask import g, has_request_context
+        if has_request_context() and getattr(g, "db", None) is db:
+            from core import config as _cfg
+            if _cfg.TURSO_URL and _cfg.TURSO_AUTH_TOKEN:
+                return ("turso", _cfg.TURSO_URL)
+            return ("file", _cfg.DB_PATH)
+    except Exception as exc:
+        logger.debug("Could not resolve trips DB target key: %s", exc)
+    return None
+
+
 def ensure_trips_table(db: Any) -> None:
     """Ensure the trips table and user_id index exist on the given DB connection."""
     if db is None:
         raise ValueError("缺少数据库连接")
+    target_key = _get_db_target_key(db)
+    if target_key is not None and target_key in _ENSURED_TRIPS_TARGETS:
+        return
     db.execute(
         """
         CREATE TABLE IF NOT EXISTS trips (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
+            user_id TEXT NOT NULL,
             name TEXT NOT NULL,
             emoji TEXT DEFAULT '✈️',
             budget REAL NOT NULL DEFAULT 0,
@@ -120,6 +149,8 @@ def ensure_trips_table(db: Any) -> None:
         db.execute("CREATE INDEX IF NOT EXISTS idx_trips_user_id ON trips(user_id)")
     except Exception as exc:
         logger.debug("Could not create idx_trips_user_id: %s", exc)
+    if target_key is not None:
+        _ENSURED_TRIPS_TARGETS.add(target_key)
 
 
 def _bump_trip_version(event_type: str, user_id: Any, trip_id: Optional[int], db: Any) -> None:
@@ -144,7 +175,7 @@ def _validate_trip_fields(
     currency: Optional[str],
     exchange_rate: Any,
 ) -> Dict[str, Any]:
-    clean_name = str(name or "").strip()
+    clean_name = re.sub(r"\s+", " ", re.sub(r"[,，]+", " ", str(name or ""))).strip()
     if not clean_name:
         raise ValueError("行程名称不能为空")
     if len(clean_name) > 80:
@@ -161,13 +192,18 @@ def _validate_trip_fields(
 
     clean_currency = (str(currency or "MYR").strip().upper() or "MYR")[:10]
 
-    rate_val = _parse_finite_float(
-        1.0 if exchange_rate in (None, "") else exchange_rate,
-        "汇率必须是大于 0 的有效数字",
-    )
-    if rate_val <= 0:
-        raise ValueError("汇率必须大于 0")
-    rate_val = round(rate_val, 6)
+    if clean_currency == "MYR":
+        rate_val = 1.0
+    else:
+        if exchange_rate in (None, ""):
+            raise ValueError("外币行程必须填写大于 0 的有效汇率")
+        rate_val = _parse_finite_float(
+            exchange_rate,
+            "汇率必须是大于 0 的有效数字",
+        )
+        if rate_val <= 0:
+            raise ValueError("汇率必须大于 0")
+        rate_val = round(rate_val, 6)
 
     clean_start = str(start_date or "").strip()[:20]
     clean_end = str(end_date or "").strip()[:20]
@@ -243,7 +279,7 @@ def _serialize_trip(row: Any, stats: Optional[Dict[str, Any]] = None) -> Dict[st
     }
 
 
-def list_trips(user_id: int, db: Any) -> List[Dict[str, Any]]:
+def list_trips(user_id: Any, db: Any) -> List[Dict[str, Any]]:
     """Return all trips for user_id with computed total_spent and tx_count."""
     if db is None or not user_id:
         return []
@@ -262,7 +298,7 @@ def list_trips(user_id: int, db: Any) -> List[Dict[str, Any]]:
     return [_serialize_trip(r, stats_map.get(_row_get(r, "name", ""))) for r in rows]
 
 
-def get_active_trip(user_id: int, db: Any) -> Optional[Dict[str, Any]]:
+def get_active_trip(user_id: Any, db: Any) -> Optional[Dict[str, Any]]:
     """Return the currently active trip for user_id, or None."""
     if db is None or not user_id:
         return None
@@ -285,14 +321,14 @@ def get_active_trip(user_id: int, db: Any) -> Optional[Dict[str, Any]]:
 
 
 def create_trip(
-    user_id: int,
+    user_id: Any,
     name: str,
     emoji: str = "✈️",
     budget: float = 0.0,
     start_date: str = "",
     end_date: str = "",
     currency: str = "MYR",
-    exchange_rate: float = 1.0,
+    exchange_rate: Any = None,
     is_active: bool = False,
     db: Any = None,
 ) -> Dict[str, Any]:
@@ -341,7 +377,7 @@ def create_trip(
 
 
 def update_trip(
-    user_id: int,
+    user_id: Any,
     trip_id: int,
     name: Optional[str] = None,
     emoji: Optional[str] = None,
@@ -364,14 +400,25 @@ def update_trip(
     if not existing:
         return None
 
+    old_name = str(_row_get(existing, "name") or "").strip()
+    existing_currency = (str(_row_get(existing, "currency") or "MYR").strip().upper() or "MYR")[:10]
+    target_currency = existing_currency if currency is None else (str(currency or "MYR").strip().upper() or "MYR")[:10]
+    if exchange_rate is None:
+        if target_currency != existing_currency and target_currency != "MYR":
+            effective_rate = None
+        else:
+            effective_rate = _row_get(existing, "exchange_rate")
+    else:
+        effective_rate = exchange_rate
+
     fields = _validate_trip_fields(
-        name=_row_get(existing, "name") if name is None else name,
+        name=old_name if name is None else name,
         emoji=_row_get(existing, "emoji") if emoji is None else emoji,
         budget=_row_get(existing, "budget") if budget is None else budget,
         start_date=_row_get(existing, "start_date") if start_date is None else start_date,
         end_date=_row_get(existing, "end_date") if end_date is None else end_date,
-        currency=_row_get(existing, "currency") if currency is None else currency,
-        exchange_rate=_row_get(existing, "exchange_rate") if exchange_rate is None else exchange_rate,
+        currency=target_currency,
+        exchange_rate=effective_rate,
     )
     active_int = int(_row_get(existing, "is_active", 0)) if is_active is None else (1 if is_active else 0)
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -403,6 +450,29 @@ def update_trip(
             user_id,
         ),
     )
+
+    new_name = fields["name"]
+    if old_name and new_name != old_name:
+        old_lower = old_name.lower()
+        tx_rows = db.execute(
+            """
+            SELECT id, tags
+            FROM transactions
+            WHERE user_id = ? AND tags IS NOT NULL AND tags != ''
+            """,
+            (user_id,),
+        ).fetchall()
+        for tx in tx_rows:
+            tx_tags = _row_get(tx, "tags")
+            extracted = extract_trip_name(tx_tags)
+            if extracted and extracted.lower() == old_lower:
+                updated_tags = set_trip_tag(tx_tags, new_name)
+                if updated_tags != tx_tags:
+                    db.execute(
+                        "UPDATE transactions SET tags = ? WHERE id = ? AND user_id = ?",
+                        (updated_tags, _row_get(tx, "id"), user_id),
+                    )
+
     db.commit()
     _bump_trip_version("trip_update", user_id, trip_id, db)
 
@@ -411,7 +481,7 @@ def update_trip(
     return _serialize_trip(row, stats_map.get(fields["name"]))
 
 
-def delete_trip(user_id: int, trip_id: int, db: Any) -> bool:
+def delete_trip(user_id: Any, trip_id: int, db: Any) -> bool:
     """Delete a trip owned by user_id. Returns True if a row was deleted."""
     if db is None or not user_id:
         raise ValueError("缺少数据库连接或用户信息")
@@ -424,7 +494,7 @@ def delete_trip(user_id: int, trip_id: int, db: Any) -> bool:
     return deleted
 
 
-def set_active_trip(user_id: int, trip_id: Optional[int], db: Any) -> Optional[Dict[str, Any]]:
+def set_active_trip(user_id: Any, trip_id: Optional[int], db: Any) -> Optional[Dict[str, Any]]:
     """
     Atomically set the user's active trip (or deactivate all trips if trip_id is None).
     Returns the activated trip dict, or None when deactivated / trip not found.
@@ -466,7 +536,7 @@ def set_active_trip(user_id: int, trip_id: Optional[int], db: Any) -> Optional[D
     return _serialize_trip(row, stats_map.get(_row_get(row, "name", "")))
 
 
-def get_trip_summary(user_id: int, trip_id: int, db: Any) -> Optional[Dict[str, Any]]:
+def get_trip_summary(user_id: Any, trip_id: int, db: Any) -> Optional[Dict[str, Any]]:
     """
     Return full Trip Pocket summary:
     trip metadata, total_spent, remaining_budget, budget_ratio, category_breakdown (sorted desc with ratio),

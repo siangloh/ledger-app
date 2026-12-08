@@ -6721,6 +6721,7 @@ window.toggleBudgetDashExpand = function () {
   let _tripsCache = [];
   let _activeTripCache = null;
   let _selectedTripId = null;
+  let _tripsHydratedFromInitial = false;
 
   function getCsrfToken() {
     const meta = document.querySelector('meta[name="csrf-token"]');
@@ -6918,6 +6919,8 @@ window.toggleBudgetDashExpand = function () {
     if (!grid) return;
     if (Array.isArray(prefetchedTrips)) {
       _tripsCache = prefetchedTrips;
+      _activeTripCache = prefetchedTrips.find(function (t) { return t.is_active; }) || null;
+      _tripsHydratedFromInitial = true;
       renderTripsList(_tripsCache);
       return;
     }
@@ -6944,9 +6947,11 @@ window.toggleBudgetDashExpand = function () {
     if (cur === 'MYR') {
       rateInput.value = '1';
       rateInput.disabled = true;
+      rateInput.required = false;
       if (rateLabel) rateLabel.style.opacity = '0.6';
     } else {
       rateInput.disabled = false;
+      rateInput.required = true;
       if (rateLabel) rateLabel.style.opacity = '1';
     }
   };
@@ -6996,7 +7001,12 @@ window.toggleBudgetDashExpand = function () {
     event.preventDefault();
     const tripId = document.getElementById('tripIdInput').value.trim();
     const currency = (document.getElementById('tripCurrencyInput').value || 'MYR').trim().toUpperCase();
-    const rateVal = currency === 'MYR' ? 1.0 : parseFloat(document.getElementById('tripExchangeRateInput').value);
+    const rawRate = (document.getElementById('tripExchangeRateInput').value || '').trim();
+    const rateVal = currency === 'MYR' ? 1.0 : parseFloat(rawRate);
+    if (currency !== 'MYR' && (!rawRate || !Number.isFinite(rateVal) || rateVal <= 0)) {
+      showTripNotice('外币行程请填写大于 0 的有效汇率', true);
+      return;
+    }
     const payload = {
       emoji: (document.getElementById('tripEmojiInput').value || '✈️').trim(),
       name: (document.getElementById('tripNameInput').value || '').trim(),
@@ -7230,15 +7240,30 @@ window.toggleBudgetDashExpand = function () {
   if (typeof document !== 'undefined') {
     document.addEventListener('DOMContentLoaded', function () {
       window.loadActiveTripForQuickAdd();
-      if (document.getElementById('tripsGrid') && !Array.isArray(window.INITIAL_TRIPS_DATA)) {
-        window.loadTripsPage();
+      if (document.getElementById('tripsGrid')) {
+        if (Array.isArray(window.INITIAL_TRIPS_DATA)) {
+          window.loadTripsPage(window.INITIAL_TRIPS_DATA);
+          _tripsHydratedFromInitial = false;
+          window.INITIAL_TRIPS_DATA = null;
+        } else {
+          window.loadTripsPage();
+        }
       }
     });
     document.addEventListener('htmx:afterSwap', function (evt) {
       if (evt.detail && evt.detail.target && evt.detail.target.id === 'mainContainer') {
         window.loadActiveTripForQuickAdd();
         if (document.getElementById('tripsGrid')) {
-          window.loadTripsPage();
+          if (_tripsHydratedFromInitial) {
+            _tripsHydratedFromInitial = false;
+            window.INITIAL_TRIPS_DATA = null;
+          } else if (Array.isArray(window.INITIAL_TRIPS_DATA)) {
+            window.loadTripsPage(window.INITIAL_TRIPS_DATA);
+            _tripsHydratedFromInitial = false;
+            window.INITIAL_TRIPS_DATA = null;
+          } else {
+            window.loadTripsPage();
+          }
         }
       }
     });

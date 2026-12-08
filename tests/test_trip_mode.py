@@ -200,7 +200,7 @@ def test_trip_api_crud_validation_and_page_render(logged_in_client, flask_app, a
     assert anon.get("/trips").status_code in (302, 401)
     assert anon.get("/api/trips").status_code in (302, 401)
 
-    # Reject NaN / Infinity / negative budget / zero exchange_rate with 400
+    # Reject NaN / Infinity / negative budget / zero or blank exchange_rate on non-MYR with 400
     for bad_payload in (
         {"name": "Bad1", "budget": "NaN"},
         {"name": "Bad2", "budget": "Infinity"},
@@ -208,7 +208,10 @@ def test_trip_api_crud_validation_and_page_render(logged_in_client, flask_app, a
         {"name": "Bad4", "currency": "JPY", "exchange_rate": "NaN"},
         {"name": "Bad5", "currency": "JPY", "exchange_rate": "Infinity"},
         {"name": "Bad6", "currency": "JPY", "exchange_rate": 0},
+        {"name": "Bad7", "currency": "JPY", "exchange_rate": None},
+        {"name": "Bad8", "currency": "JPY", "exchange_rate": ""},
         {"name": "", "budget": 100},
+        {"name": " , ， ", "budget": 100},
     ):
         resp = logged_in_client.post("/api/trips", json=bad_payload)
         assert resp.status_code == 400, f"Expected 400 for {bad_payload}, got {resp.status_code}"
@@ -347,3 +350,119 @@ def test_trip_cross_user_isolation(logged_in_client, flask_app, admin_user_id):
             db.commit()
         finally:
             db.close()
+
+
+def test_trip_rename_migrates_transaction_tags_and_sanitizes_commas(flask_app, admin_user_id):
+    db = _open_db(flask_app)
+    created_tx_ids = []
+    trip_id = None
+    try:
+        ensure_trips_table(db)
+
+        # Comma sanitization on create
+        trip = create_trip(
+            user_id=admin_user_id,
+            name="Tokyo, Japan，2026",
+            emoji="🗼",
+            budget=3000.0,
+            currency="JPY",
+            exchange_rate=0.03,
+            db=db,
+        )
+        trip_id = trip["id"]
+        assert trip["name"] == "Tokyo Japan 2026"
+
+        now_iso = datetime.now().isoformat()
+        tx_rows = [
+            (admin_user_id, "2026-12-02", "expense", "餐饮", 120.0, "拉面", "动用储蓄, 储蓄目标:旅行基金, 行程:tokyo japan 2026, 美食", now_iso),
+            (admin_user_id, "2026-12-03", "expense", "交通", 80.0, "地铁", "行程:Tokyo Japan 2026", now_iso),
+            (admin_user_id, "2026-12-03", "expense", "餐饮", 50.0, "无关消费", "行程:其他行程", now_iso),
+        ]
+        for row in tx_rows:
+            cur = db.execute(
+                """
+                INSERT INTO transactions (user_id, date, type, category, amount, note, tags, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                row,
+            )
+            created_tx_ids.append(cur.lastrowid)
+        db.commit()
+
+        # Rename trip (with comma to verify sanitization on update too)
+        renamed = update_trip(
+            user_id=admin_user_id,
+            trip_id=trip_id,
+            name="关西, 大阪行",
+            db=db,
+        )
+        assert renamed is not None
+        assert renamed["name"] == "关西 大阪行"
+        assert renamed["total_spent"] == 200.0
+        assert renamed["tx_count"] == 2
+
+        # Summary and list_trips both preserve linked transactions under new name
+        summary = get_trip_summary(admin_user_id, trip_id, db)
+        assert summary["total_spent"] == 200.0
+        assert summary["tx_count"] == 2
+
+        # Verify tags on first tx preserved other tags and migrated trip tag
+        row0 = db.execute("SELECT tags FROM transactions WHERE id = ?", (created_tx_ids[0],)).fetchone()
+        assert "动用储蓄" in row0["tags"]
+        assert "储蓄目标:旅行基金" in row0["tags"]
+        assert "美食" in row0["tags"]
+        assert extract_trip_name(row0["tags"]) == "关西 大阪行"
+
+        # Unrelated trip tx remains untouched
+        row2 = db.execute("SELECT tags FROM transactions WHERE id = ?", (created_tx_ids[2],)).fetchone()
+        assert extract_trip_name(row2["tags"]) == "其他行程"
+    finally:
+        if trip_id is not None:
+            delete_trip(admin_user_id, trip_id, db)
+        if created_tx_ids:
+            placeholders = ",".join("?" for _ in created_tx_ids)
+            db.execute(f"DELETE FROM transactions WHERE id IN ({placeholders})", created_tx_ids)
+            db.commit()
+        db.close()
+
+
+def test_non_myr_trip_requires_valid_exchange_rate(flask_app, admin_user_id):
+    db = _open_db(flask_app)
+    trip_id = None
+    try:
+        ensure_trips_table(db)
+
+        # Creating a non-MYR trip without exchange_rate or with blank/invalid rate must fail
+        for bad_rate in (None, "", 0, -0.5, math.nan, math.inf):
+            with pytest.raises(ValueError):
+                create_trip(
+                    user_id=admin_user_id,
+                    name="首尔行",
+                    currency="KRW",
+                    exchange_rate=bad_rate,
+                    db=db,
+                )
+
+        # MYR trip can omit exchange_rate and defaults to 1.0
+        myr_trip = create_trip(user_id=admin_user_id, name="槟城行", currency="MYR", db=db)
+        trip_id = myr_trip["id"]
+        assert myr_trip["exchange_rate"] == 1.0
+
+        # Switching MYR trip to non-MYR without providing a valid exchange_rate must fail
+        with pytest.raises(ValueError):
+            update_trip(user_id=admin_user_id, trip_id=trip_id, currency="JPY", exchange_rate=None, db=db)
+
+        # Switching to non-MYR with valid rate succeeds
+        jpy_trip = update_trip(user_id=admin_user_id, trip_id=trip_id, currency="JPY", exchange_rate=0.0295, db=db)
+        assert jpy_trip["currency"] == "JPY"
+        assert jpy_trip["exchange_rate"] == 0.0295
+
+        # Updating only budget on existing JPY trip keeps its exchange_rate
+        budget_updated = update_trip(user_id=admin_user_id, trip_id=trip_id, budget=1500.0, db=db)
+        assert budget_updated["currency"] == "JPY"
+        assert budget_updated["exchange_rate"] == 0.0295
+        assert budget_updated["budget"] == 1500.0
+    finally:
+        if trip_id is not None:
+            delete_trip(admin_user_id, trip_id, db)
+        db.close()

@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -839,7 +840,7 @@ private fun TripListCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -854,7 +855,10 @@ private fun TripListCard(
                     },
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = colorScheme.onSurfaceVariant
+                    color = colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = when {
@@ -870,7 +874,9 @@ private fun TripListCard(
                     },
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    color = if (isOverBudget) extraColors.expense else extraColors.subtleText
+                    color = if (isOverBudget) extraColors.expense else extraColors.subtleText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
@@ -1046,7 +1052,8 @@ private fun TripPocketDetailView(
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = SharedStrings.format2(
@@ -1055,7 +1062,10 @@ private fun TripPocketDetailView(
                                         formatMoney(trip.budget)
                                     ),
                                     fontSize = 12.sp,
-                                    color = extraColors.onHeroTeal.copy(alpha = 0.9f)
+                                    color = extraColors.onHeroTeal.copy(alpha = 0.9f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
                                 Text(
                                     text = if (isOverBudget) {
@@ -1071,20 +1081,24 @@ private fun TripPocketDetailView(
                                     },
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = extraColors.onHeroTeal
+                                    color = extraColors.onHeroTeal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = SharedStrings.format1(copy.recordCountFmt, summary.txCount),
                                 fontSize = 12.sp,
-                                color = extraColors.onHeroTeal.copy(alpha = 0.9f)
+                                color = extraColors.onHeroTeal.copy(alpha = 0.9f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             val metaRight = buildList {
                                 if (dateRangeLabel.isNotBlank()) add(dateRangeLabel)
@@ -1096,7 +1110,9 @@ private fun TripPocketDetailView(
                                     fontSize = 11.sp,
                                     color = extraColors.onHeroTeal.copy(alpha = 0.85f),
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
                         }
@@ -1396,31 +1412,26 @@ private fun TripEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(
-                        value = startDate,
-                        onValueChange = { if (it.length <= 10) startDate = it },
-                        label = { Text(copy.startDateLabel, fontSize = 11.sp) },
-                        placeholder = { Text("YYYY-MM-DD", fontSize = 12.sp, color = extraColors.subtleText) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = fieldColors,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = endDate,
-                        onValueChange = { if (it.length <= 10) endDate = it },
-                        label = { Text(copy.endDateLabel, fontSize = 11.sp) },
-                        placeholder = { Text("YYYY-MM-DD", fontSize = 12.sp, color = extraColors.subtleText) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = fieldColors,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                OutlinedTextField(
+                    value = startDate,
+                    onValueChange = { if (it.length <= 10) startDate = it },
+                    label = { Text(copy.startDateLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    placeholder = { Text("YYYY-MM-DD", fontSize = 12.sp, color = extraColors.subtleText) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = endDate,
+                    onValueChange = { if (it.length <= 10) endDate = it },
+                    label = { Text(copy.endDateLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    placeholder = { Text("YYYY-MM-DD", fontSize = 12.sp, color = extraColors.subtleText) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
@@ -1483,13 +1494,14 @@ private fun TripEditorDialog(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
                         text = copy.setActiveSwitchLabel,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        color = colorScheme.onSurface
+                        color = colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
                     )
                     Switch(
                         checked = isActive,
@@ -1508,7 +1520,7 @@ private fun TripEditorDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val cleanName = name.trim()
+                    val cleanName = name.replace(',', ' ').replace(Regex("\\s+"), " ").trim()
                     if (cleanName.isBlank()) {
                         showPlatformToast(copy.enterTripName)
                         return@Button

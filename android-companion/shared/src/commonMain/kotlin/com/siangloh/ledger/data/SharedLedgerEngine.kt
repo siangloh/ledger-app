@@ -82,7 +82,7 @@ object SharedLedgerEngine {
             .toMutableList()
         if (enabled) {
             cleaned.add(SAVINGS_DEDUCT_TAG)
-            val trimmedGoal = goalName?.trim()
+            val trimmedGoal = goalName?.replace(',', ' ')?.replace(Regex("\\s+"), " ")?.trim()
             if (!trimmedGoal.isNullOrBlank()) {
                 cleaned.add("$SAVINGS_GOAL_TAG_PREFIX$trimmedGoal")
             }

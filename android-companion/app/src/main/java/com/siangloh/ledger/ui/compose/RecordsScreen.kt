@@ -410,6 +410,44 @@ fun RecordsScreen(
     }
 
 
+    suspend fun adjustSavingsGoalsForTransactions(
+        records: List<TransactionRecord>,
+        isRestore: Boolean
+    ) {
+        val goalLinked = records.mapNotNull { tx ->
+            if (tx.type != "expense" || tx.amount <= 0.0 || !LocalLedgerRepository.isFromSavings(tx.tags)) {
+                return@mapNotNull null
+            }
+            val goalName = LocalLedgerRepository.extractSavingsGoalName(tx.tags) ?: return@mapNotNull null
+            goalName to tx.amount
+        }
+        if (goalLinked.isEmpty()) return
+
+        withContext(Dispatchers.IO) {
+            try {
+                val goals = AndroidSavingsGoalStore.getGoals(context)
+                var changed = false
+                for ((goalName, amount) in goalLinked) {
+                    val matchedGoal = goals.firstOrNull { it.name.equals(goalName, ignoreCase = true) }
+                    if (matchedGoal != null) {
+                        val delta = if (isRestore) -amount else amount
+                        AndroidSavingsGoalStore.adjustAmount(context, matchedGoal.id, delta)
+                        changed = true
+                    }
+                }
+                if (changed) {
+                    AndroidSavingsGoalStore.syncWithServer(context)
+                }
+            } catch (e: Exception) {
+                Log.w(
+                    "RecordsScreen",
+                    "Failed to ${if (isRestore) "re-deduct" else "refund"} savings goal(s): ${e.message}",
+                    e
+                )
+            }
+        }
+    }
+
     fun performSingleDelete(
         toDelete: TransactionRecord,
         onComplete: () -> Unit = {},
@@ -422,6 +460,7 @@ fun RecordsScreen(
                 onComplete()
             }
             res.onSuccess {
+                adjustSavingsGoalsForTransactions(listOf(toDelete), isRestore = false)
                 loadFilterOptions()
                 loadData()
                 val noteOrCat = toDelete.note.ifBlank { toDelete.category }
@@ -435,6 +474,7 @@ fun RecordsScreen(
                 if (snackResult == SnackbarResult.ActionPerformed) {
                     val restoreRes = NativeLedgerApi.restoreTransaction(context, toDelete)
                     if (restoreRes.isSuccess) {
+                        adjustSavingsGoalsForTransactions(listOf(toDelete), isRestore = true)
                         undoRestoreVersion++
                         Toast.makeText(context, context.getString(R.string.records_tx_restored), Toast.LENGTH_SHORT).show()
                         loadFilterOptions()
@@ -1820,6 +1860,7 @@ fun RecordsScreen(
                             selectedTxIds = emptySet()
                             res.onSuccess { deleted ->
                                 if (deleted > 0) {
+                                    adjustSavingsGoalsForTransactions(snapshotRecords, isRestore = false)
                                     loadFilterOptions()
                                     loadData(resetPage = true, forceRefresh = true)
                                     val snackResult = snackbarHostState.showSnackbar(
@@ -1830,6 +1871,7 @@ fun RecordsScreen(
                                     if (snackResult == SnackbarResult.ActionPerformed && snapshotRecords.isNotEmpty()) {
                                         val restoreRes = NativeLedgerApi.batchRestoreTransactions(context, snapshotRecords)
                                         restoreRes.onSuccess { restored ->
+                                            adjustSavingsGoalsForTransactions(snapshotRecords, isRestore = true)
                                             undoRestoreVersion++
                                             loadFilterOptions()
                                             loadData(resetPage = true, forceRefresh = true)
@@ -3353,7 +3395,7 @@ fun EditTransactionBottomSheet(
                             if (isFromSavings) selectedGoal?.name else null
                         )
                     } else {
-                        tags.trim()
+                        LocalLedgerRepository.withFromSavingsTag(tags.trim(), false, null)
                     }
                     isSaving = true
                     scope.launch {

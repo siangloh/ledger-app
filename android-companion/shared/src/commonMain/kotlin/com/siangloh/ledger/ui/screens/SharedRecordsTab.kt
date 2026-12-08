@@ -15,6 +15,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -571,6 +573,9 @@ fun SharedRecordsTab(
                                             try {
                                                 val deleted = SharedLedgerEngine.deleteTransaction(currentTx.id)
                                                 if (deleted) {
+                                                    withContext(Dispatchers.IO) {
+                                                        reconcileDeletedTransactionsWithSavingsGoals(snapshot, refund = true)
+                                                    }
                                                     undoSnapshot = snapshot
                                                     undoToken++
                                                     onDataChanged()
@@ -809,6 +814,9 @@ fun SharedRecordsTab(
                             try {
                                 val restored = SharedLedgerEngine.batchRestoreTransactions(toRestore)
                                 if (restored > 0) {
+                                    withContext(Dispatchers.IO) {
+                                        reconcileDeletedTransactionsWithSavingsGoals(toRestore, refund = false)
+                                    }
                                     undoRestoreVersion++
                                     onDataChanged()
                                     val restoredMsg = when (currentLang) {
@@ -1240,6 +1248,9 @@ fun SharedRecordsTab(
                             try {
                                 val deleted = SharedLedgerEngine.deleteTransaction(target.id)
                                 if (deleted) {
+                                    withContext(Dispatchers.IO) {
+                                        reconcileDeletedTransactionsWithSavingsGoals(listOf(target), refund = true)
+                                    }
                                     undoSnapshot = listOf(target)
                                     undoToken++
                                     onDataChanged()
@@ -1493,6 +1504,9 @@ fun SharedRecordsTab(
                                 showBatchDeleteConfirm = false
                                 selectedIds = emptySet()
                                 if (deleted > 0) {
+                                    withContext(Dispatchers.IO) {
+                                        reconcileDeletedTransactionsWithSavingsGoals(snapshot, refund = true)
+                                    }
                                     undoSnapshot = snapshot
                                     undoToken++
                                 }
@@ -1803,7 +1817,28 @@ private fun BatchActionButton(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+private fun reconcileDeletedTransactionsWithSavingsGoals(
+    transactions: List<LocalTransaction>,
+    refund: Boolean
+) {
+    val goalLinked = transactions.filter { tx ->
+        tx.type == "expense" &&
+            tx.amount > 0.0 &&
+            SharedLedgerEngine.isFromSavings(tx.tags) &&
+            !SharedLedgerEngine.extractSavingsGoalName(tx.tags).isNullOrBlank()
+    }
+    if (goalLinked.isEmpty()) return
+    val goals = SavingsGoalStore.getAll()
+    if (goals.isEmpty()) return
+    for (tx in goalLinked) {
+        val goalName = SharedLedgerEngine.extractSavingsGoalName(tx.tags) ?: continue
+        val matched = goals.firstOrNull { it.name.trim().equals(goalName, ignoreCase = true) } ?: continue
+        val delta = if (refund) tx.amount else -tx.amount
+        SavingsGoalStore.adjustAmount(matched.id, delta)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun RecordTransactionCard(
     tx: LocalTransaction,
@@ -1874,9 +1909,9 @@ private fun RecordTransactionCard(
             Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
                         text = displayCategory,
@@ -1885,7 +1920,7 @@ private fun RecordTransactionCard(
                         color = colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     )
                     SharedSourceBrandBadge(
                         channel = tx.channel,
@@ -1905,7 +1940,8 @@ private fun RecordTransactionCard(
                         Surface(
                             shape = RoundedCornerShape(999.dp),
                             color = colorScheme.primaryContainer,
-                            border = BorderStroke(0.75.dp, colorScheme.primary.copy(alpha = 0.3f))
+                            border = BorderStroke(0.75.dp, colorScheme.primary.copy(alpha = 0.3f)),
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         ) {
                             Text(
                                 text = savingsBadgeLabel,
@@ -1923,7 +1959,8 @@ private fun RecordTransactionCard(
                         Surface(
                             shape = RoundedCornerShape(999.dp),
                             color = colorScheme.secondaryContainer,
-                            border = BorderStroke(0.75.dp, colorScheme.outline)
+                            border = BorderStroke(0.75.dp, colorScheme.outline),
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         ) {
                             Text(
                                 text = "✈️ $tripName",
