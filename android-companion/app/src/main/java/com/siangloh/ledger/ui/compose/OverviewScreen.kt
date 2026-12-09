@@ -1,7 +1,6 @@
 package com.siangloh.ledger.ui.compose
 
 import android.content.Context
-import android.widget.Toast
 import androidx.core.app.NotificationManagerCompat
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
@@ -61,6 +60,7 @@ import java.text.SimpleDateFormat
 import java.util.*
 import com.siangloh.ledger.ui.compose.components.SourceBrandBadge
 import com.siangloh.ledger.ui.compose.components.AnimatedAmountText
+import com.siangloh.ledger.ui.compose.components.AppToastManager
 
 @Immutable
 data class TransactionItem(
@@ -1033,10 +1033,10 @@ fun OverviewScreen(
                     }
 
                     if (isSuccess) {
-                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        AppToastManager.show(msg)
                         refreshData(forceRefresh = true)
                     } else {
-                        Toast.makeText(context, "操作失败: $msg", Toast.LENGTH_SHORT).show()
+                        AppToastManager.show("操作失败: $msg")
                     }
                 }
             }
@@ -1060,10 +1060,10 @@ fun OverviewScreen(
                     val res = com.siangloh.ledger.data.LocalLedgerRepository.updateTransactionCategory(context, tx.id, newCategory)
                     res.onSuccess {
                         val locCat = CategoryUiHelper.getLocalizedCategoryName(context, newCategory)
-                        Toast.makeText(context, context.getString(R.string.tools_categorized_fmt, locCat), Toast.LENGTH_SHORT).show()
+                        AppToastManager.show(context.getString(R.string.tools_categorized_fmt, locCat))
                         refreshData(forceRefresh = true)
                     }.onFailure { e ->
-                        Toast.makeText(context, context.getString(R.string.tools_operation_failed_fmt, e.message ?: ""), Toast.LENGTH_LONG).show()
+                        AppToastManager.show(context.getString(R.string.tools_operation_failed_fmt, e.message ?: ""), isLong = true)
                     }
                 }
             }

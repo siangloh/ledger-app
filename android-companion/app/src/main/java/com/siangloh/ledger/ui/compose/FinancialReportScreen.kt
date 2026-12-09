@@ -10,7 +10,6 @@ import android.text.TextUtils
 import android.util.Log
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -45,6 +44,7 @@ import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.abs
+import com.siangloh.ledger.ui.compose.components.AppToastManager
 
 private const val REPORT_TAG = "FinancialReportScreen"
 
@@ -276,11 +276,7 @@ fun FinancialReportScreen(
             }
             val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager
             if (printManager == null) {
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.report_print_unavailable),
-                    Toast.LENGTH_SHORT
-                ).show()
+                AppToastManager.show(context.getString(R.string.report_print_unavailable))
                 return
             }
             // Clean up any previous print WebView before creating a new one
@@ -309,11 +305,7 @@ fun FinancialReportScreen(
                         view?.stopLoading()
                         view?.destroy()
                         if (activePrintWebView === view) activePrintWebView = null
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.report_print_failed),
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        AppToastManager.show(context.getString(R.string.report_print_failed))
                     }
                 }
             }
@@ -323,11 +315,7 @@ fun FinancialReportScreen(
             activePrintWebView?.stopLoading()
             activePrintWebView?.destroy()
             activePrintWebView = null
-            Toast.makeText(
-                context,
-                context.getString(R.string.report_print_failed),
-                Toast.LENGTH_SHORT
-            ).show()
+            AppToastManager.show(context.getString(R.string.report_print_failed))
         }
     }
 
@@ -342,11 +330,7 @@ fun FinancialReportScreen(
             context.startActivity(Intent.createChooser(sendIntent, context.getString(R.string.report_share_btn)))
         } catch (e: Exception) {
             Log.w(REPORT_TAG, "Failed to share financial report text: ${e.message}", e)
-            Toast.makeText(
-                context,
-                context.getString(R.string.common_failed),
-                Toast.LENGTH_SHORT
-            ).show()
+            AppToastManager.show(context.getString(R.string.common_failed))
         }
     }
 

@@ -6,7 +6,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -55,6 +54,7 @@ import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.round
+import com.siangloh.ledger.ui.compose.components.AppToastManager
 
 @Composable
 fun SplitBillTabContent(
@@ -97,7 +97,7 @@ fun SplitBillTabContent(
             cameraLauncher.launch(uri)
         } catch (e: Exception) {
             Log.w("SplitBillTabContent", "Failed to launch camera capture", e)
-            Toast.makeText(context, context.getString(R.string.split_camera_unavailable), Toast.LENGTH_SHORT).show()
+            AppToastManager.show(context.getString(R.string.split_camera_unavailable))
         }
     }
 
@@ -534,7 +534,7 @@ fun SplitBillTabContent(
                                     }
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     cm.setPrimaryClip(ClipData.newPlainText("AA Split", sb.toString().trim()))
-                                    Toast.makeText(context, context.getString(R.string.split_copied_toast), Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show(context.getString(R.string.split_copied_toast))
                                 },
                                 shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(1.2.dp, colorScheme.primary),

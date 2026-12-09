@@ -1,7 +1,6 @@
 package com.siangloh.ledger.ui.compose
 
 import android.util.Log
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -48,6 +47,7 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.siangloh.ledger.ui.compose.components.AppToastManager
 
 private const val SAVINGS_GOALS_TAG = "SavingsGoalsScreen"
 
@@ -360,11 +360,7 @@ fun SavingsGoalsScreen(
                     triggerBackgroundGoalSync()
                     showAddDialog = false
                     editingGoal = null
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.savings_goals_saved_toast),
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    AppToastManager.show(context.getString(R.string.savings_goals_saved_toast))
                 }
             }
         )
@@ -397,11 +393,7 @@ fun SavingsGoalsScreen(
                             if (txRes.isFailure) {
                                 val err = txRes.exceptionOrNull()
                                 Log.w(SAVINGS_GOALS_TAG, "Failed to record savings deposit transaction: ${err?.message}", err)
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.common_failed),
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                AppToastManager.show(context.getString(R.string.common_failed))
                                 return@launch
                             }
                         }
@@ -411,21 +403,13 @@ fun SavingsGoalsScreen(
                         reloadGoals()
                         triggerBackgroundGoalSync()
                         depositingGoal = null
-                        Toast.makeText(
-                            context,
-                            context.getString(
+                        AppToastManager.show(context.getString(
                                 R.string.savings_goals_deposit_success_fmt,
                                 String.format(Locale.US, "%.2f", amount)
-                            ),
-                            Toast.LENGTH_SHORT
-                        ).show()
+                            ))
                     } catch (e: Exception) {
                         Log.w(SAVINGS_GOALS_TAG, "Deposit failed for goal=${goal.id}: ${e.message}", e)
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.common_failed),
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        AppToastManager.show(context.getString(R.string.common_failed))
                     } finally {
                         isSubmitting = false
                     }
@@ -444,11 +428,7 @@ fun SavingsGoalsScreen(
             onConfirm = { amount, note, recordTransaction ->
                 val actualWithdraw = amount.coerceAtMost(goal.currentAmount)
                 if (actualWithdraw <= 0.0) {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.savings_goals_withdraw_exceeds),
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    AppToastManager.show(context.getString(R.string.savings_goals_withdraw_exceeds))
                     return@SavingsGoalAdjustDialog
                 }
                 isSubmitting = true
@@ -470,11 +450,7 @@ fun SavingsGoalsScreen(
                             if (txRes.isFailure) {
                                 val err = txRes.exceptionOrNull()
                                 Log.w(SAVINGS_GOALS_TAG, "Failed to record savings withdraw transaction: ${err?.message}", err)
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.common_failed),
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                AppToastManager.show(context.getString(R.string.common_failed))
                                 return@launch
                             }
                         }
@@ -484,21 +460,13 @@ fun SavingsGoalsScreen(
                         reloadGoals()
                         triggerBackgroundGoalSync()
                         withdrawingGoal = null
-                        Toast.makeText(
-                            context,
-                            context.getString(
+                        AppToastManager.show(context.getString(
                                 R.string.savings_goals_withdraw_success_fmt,
                                 String.format(Locale.US, "%.2f", actualWithdraw)
-                            ),
-                            Toast.LENGTH_SHORT
-                        ).show()
+                            ))
                     } catch (e: Exception) {
                         Log.w(SAVINGS_GOALS_TAG, "Withdraw failed for goal=${goal.id}: ${e.message}", e)
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.common_failed),
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        AppToastManager.show(context.getString(R.string.common_failed))
                     } finally {
                         isSubmitting = false
                     }
@@ -536,11 +504,7 @@ fun SavingsGoalsScreen(
                             reloadGoals()
                             triggerBackgroundGoalSync()
                             deletingGoal = null
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.savings_goals_deleted_toast),
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            AppToastManager.show(context.getString(R.string.savings_goals_deleted_toast))
                         }
                     },
                     colors = ButtonDefaults.buttonColors(
@@ -902,11 +866,7 @@ private fun SavingsGoalEditorDialog(
                     val parsedCurrent = (currentText.trim().toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
                     val cleanDeadline = deadline.trim()
                     if (cleanName.isEmpty() || parsedTarget <= 0.0) {
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.savings_goals_invalid_input),
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        AppToastManager.show(context.getString(R.string.savings_goals_invalid_input))
                         return@Button
                     }
                     if (cleanDeadline.isNotEmpty()) {
@@ -921,11 +881,7 @@ private fun SavingsGoalEditorDialog(
                             false
                         }
                         if (!validDeadline) {
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.savings_goals_invalid_input),
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            AppToastManager.show(context.getString(R.string.savings_goals_invalid_input))
                             return@Button
                         }
                     }
@@ -1057,19 +1013,11 @@ private fun SavingsGoalAdjustDialog(
                 onClick = {
                     val amt = amountText.trim().toDoubleOrNull() ?: 0.0
                     if (amt <= 0.0) {
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.records_edit_amount_invalid),
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        AppToastManager.show(context.getString(R.string.records_edit_amount_invalid))
                         return@Button
                     }
                     if (!isDeposit && amt > goal.currentAmount) {
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.savings_goals_withdraw_exceeds),
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        AppToastManager.show(context.getString(R.string.savings_goals_withdraw_exceeds))
                         return@Button
                     }
                     onConfirm(amt, noteText.trim(), recordTransaction)

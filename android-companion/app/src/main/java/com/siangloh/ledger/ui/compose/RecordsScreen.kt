@@ -3,7 +3,6 @@ package com.siangloh.ledger.ui.compose
 import android.app.DatePickerDialog
 import android.content.Context
 import android.util.Log
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -63,6 +62,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.*
+import com.siangloh.ledger.ui.compose.components.AppToastManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -303,7 +303,7 @@ fun RecordsScreen(
             }.onFailure { err ->
                 if (err !is kotlinx.coroutines.CancellationException) {
                     if (!isFutureMonth) {
-                        Toast.makeText(context, context.getString(R.string.records_load_failed_fmt, err.message ?: ""), Toast.LENGTH_SHORT).show()
+                        AppToastManager.show(context.getString(R.string.records_load_failed_fmt, err.message ?: ""))
                     }
                 }
             }
@@ -476,19 +476,19 @@ fun RecordsScreen(
                     if (restoreRes.isSuccess) {
                         adjustSavingsGoalsForTransactions(listOf(toDelete), isRestore = true)
                         undoRestoreVersion++
-                        Toast.makeText(context, context.getString(R.string.records_tx_restored), Toast.LENGTH_SHORT).show()
+                        AppToastManager.show(context.getString(R.string.records_tx_restored))
                         loadFilterOptions()
                         loadData()
                     } else {
                         val err = restoreRes.exceptionOrNull()
                         Log.w("RecordsScreen", "restoreTransaction failed: ${err?.message}", err)
-                        Toast.makeText(context, context.getString(R.string.records_tx_restore_failed_fmt, err?.message ?: ""), Toast.LENGTH_SHORT).show()
+                        AppToastManager.show(context.getString(R.string.records_tx_restore_failed_fmt, err?.message ?: ""))
                     }
                 }
             }.onFailure { err ->
                 Log.w("RecordsScreen", "deleteTransaction failed: ${err.message}", err)
                 onFailure()
-                Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${err.message}", Toast.LENGTH_SHORT).show()
+                AppToastManager.show("${context.getString(R.string.common_failed)}: ${err.message}")
             }
         }
     }
@@ -552,11 +552,7 @@ fun RecordsScreen(
                                 onClick = {
                                     val hasCategorizable = transactions.any { it.id in selectedTxIds && it.type != "transfer" }
                                     if (!hasCategorizable) {
-                                        Toast.makeText(
-                                            context,
-                                            context.getString(R.string.records_empty),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
+                                        AppToastManager.show(context.getString(R.string.records_empty))
                                     } else {
                                         showBatchCategoryDialog = true
                                     }
@@ -1662,25 +1658,13 @@ fun RecordsScreen(
                                             res.onSuccess { updated ->
                                                 if (updated > 0) {
                                                     loadData(resetPage = true, forceRefresh = true)
-                                                    Toast.makeText(
-                                                        context,
-                                                        context.getString(R.string.records_batch_updated_cat_fmt, updated, locCat),
-                                                        Toast.LENGTH_SHORT
-                                                    ).show()
+                                                    AppToastManager.show(context.getString(R.string.records_batch_updated_cat_fmt, updated, locCat))
                                                 } else {
-                                                    Toast.makeText(
-                                                        context,
-                                                        context.getString(R.string.records_empty),
-                                                        Toast.LENGTH_SHORT
-                                                    ).show()
+                                                    AppToastManager.show(context.getString(R.string.records_empty))
                                                 }
                                             }.onFailure { err ->
                                                 Log.w("RecordsScreen", "batchUpdateCategory failed: ${err.message}", err)
-                                                Toast.makeText(
-                                                    context,
-                                                    context.getString(R.string.records_tx_update_failed_fmt, err.message ?: ""),
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
+                                                AppToastManager.show(context.getString(R.string.records_tx_update_failed_fmt, err.message ?: ""))
                                             }
                                         }
                                     }
@@ -1768,25 +1752,13 @@ fun RecordsScreen(
                                                 if (updated > 0) {
                                                     loadFilterOptions()
                                                     loadData(resetPage = true, forceRefresh = true)
-                                                    Toast.makeText(
-                                                        context,
-                                                        context.getString(R.string.records_batch_updated_acc_fmt, updated, locAcc),
-                                                        Toast.LENGTH_SHORT
-                                                    ).show()
+                                                    AppToastManager.show(context.getString(R.string.records_batch_updated_acc_fmt, updated, locAcc))
                                                 } else {
-                                                    Toast.makeText(
-                                                        context,
-                                                        context.getString(R.string.records_empty),
-                                                        Toast.LENGTH_SHORT
-                                                    ).show()
+                                                    AppToastManager.show(context.getString(R.string.records_empty))
                                                 }
                                             }.onFailure { err ->
                                                 Log.w("RecordsScreen", "batchUpdateAccount failed: ${err.message}", err)
-                                                Toast.makeText(
-                                                    context,
-                                                    context.getString(R.string.records_tx_update_failed_fmt, err.message ?: ""),
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
+                                                AppToastManager.show(context.getString(R.string.records_tx_update_failed_fmt, err.message ?: ""))
                                             }
                                         }
                                     }
@@ -1875,34 +1847,18 @@ fun RecordsScreen(
                                             undoRestoreVersion++
                                             loadFilterOptions()
                                             loadData(resetPage = true, forceRefresh = true)
-                                            Toast.makeText(
-                                                context,
-                                                context.getString(R.string.records_batch_restored_fmt, restored),
-                                                Toast.LENGTH_SHORT
-                                            ).show()
+                                            AppToastManager.show(context.getString(R.string.records_batch_restored_fmt, restored))
                                         }.onFailure { err ->
                                             Log.w("RecordsScreen", "batchRestoreTransactions failed: ${err.message}", err)
-                                            Toast.makeText(
-                                                context,
-                                                context.getString(R.string.records_tx_restore_failed_fmt, err.message ?: ""),
-                                                Toast.LENGTH_SHORT
-                                            ).show()
+                                            AppToastManager.show(context.getString(R.string.records_tx_restore_failed_fmt, err.message ?: ""))
                                         }
                                     }
                                 } else {
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.records_empty),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
+                                    AppToastManager.show(context.getString(R.string.records_empty))
                                 }
                             }.onFailure { err ->
                                 Log.w("RecordsScreen", "batchDeleteTransactions failed: ${err.message}", err)
-                                Toast.makeText(
-                                    context,
-                                    "${context.getString(R.string.common_failed)}: ${err.message ?: ""}",
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                AppToastManager.show("${context.getString(R.string.common_failed)}: ${err.message ?: ""}")
                             }
                         }
                     },
@@ -2055,11 +2011,7 @@ fun RecordsScreen(
                     onClick = {
                         val cleanDate = dateInput.trim()
                         if (!Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(cleanDate)) {
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.records_batch_date_invalid),
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            AppToastManager.show(context.getString(R.string.records_batch_date_invalid))
                             return@Button
                         }
                         showBatchDateDialog = false
@@ -2071,25 +2023,13 @@ fun RecordsScreen(
                             res.onSuccess { updated ->
                                 if (updated > 0) {
                                     loadData(resetPage = true, forceRefresh = true)
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.records_batch_updated_date_fmt, updated, cleanDate),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
+                                    AppToastManager.show(context.getString(R.string.records_batch_updated_date_fmt, updated, cleanDate))
                                 } else {
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.records_empty),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
+                                    AppToastManager.show(context.getString(R.string.records_empty))
                                 }
                             }.onFailure { err ->
                                 Log.w("RecordsScreen", "batchUpdateDate failed: ${err.message}", err)
-                                Toast.makeText(
-                                    context,
-                                    "${context.getString(R.string.common_failed)}: ${err.message ?: ""}",
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                AppToastManager.show("${context.getString(R.string.common_failed)}: ${err.message ?: ""}")
                             }
                         }
                     },
@@ -2206,25 +2146,13 @@ fun RecordsScreen(
                             res.onSuccess { updated ->
                                 if (updated > 0) {
                                     loadData(resetPage = true, forceRefresh = true)
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.records_batch_updated_tag_fmt, updated, cleanTag),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
+                                    AppToastManager.show(context.getString(R.string.records_batch_updated_tag_fmt, updated, cleanTag))
                                 } else {
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.records_empty),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
+                                    AppToastManager.show(context.getString(R.string.records_empty))
                                 }
                             }.onFailure { err ->
                                 Log.w("RecordsScreen", "batchUpdateTags failed: ${err.message}", err)
-                                Toast.makeText(
-                                    context,
-                                    "${context.getString(R.string.common_failed)}: ${err.message ?: ""}",
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                AppToastManager.show("${context.getString(R.string.common_failed)}: ${err.message ?: ""}")
                             }
                         }
                     },
@@ -2295,11 +2223,11 @@ fun RecordsScreen(
                     val res = NativeLedgerApi.createSavedFilter(context, name, criteria, isPinned)
                     showSavePresetDialog = false
                     res.onSuccess { created ->
-                        Toast.makeText(context, context.getString(R.string.filter_save_preset_success), Toast.LENGTH_SHORT).show()
+                        AppToastManager.show(context.getString(R.string.filter_save_preset_success))
                         loadFilterOptions()
                         activeFilterId = created.id
                     }.onFailure { err ->
-                        Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${err.message}", Toast.LENGTH_SHORT).show()
+                        AppToastManager.show("${context.getString(R.string.common_failed)}: ${err.message}")
                     }
                 }
             }
@@ -2821,7 +2749,7 @@ fun EditTransactionBottomSheet(
                             NativeLedgerApi.getRecentExpenses(context, 20)
                                 .onSuccess { recentExpenses = it }
                                 .onFailure {
-                                    Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
                                 }
                             isLoadingExpenses = false
                         }
@@ -3380,11 +3308,11 @@ fun EditTransactionBottomSheet(
                 onClick = {
                     val amt = amountStr.toDoubleOrNull() ?: 0.0
                     if (amt <= 0) {
-                        Toast.makeText(context, context.getString(R.string.records_edit_amount_invalid), Toast.LENGTH_SHORT).show()
+                        AppToastManager.show(context.getString(R.string.records_edit_amount_invalid))
                         return@Button
                     }
                     if (txType == "transfer" && selectedAccountId != null && selectedToAccountId != null && selectedAccountId == selectedToAccountId) {
-                        Toast.makeText(context, context.getString(R.string.records_edit_transfer_same_account_err), Toast.LENGTH_SHORT).show()
+                        AppToastManager.show(context.getString(R.string.records_edit_transfer_same_account_err))
                         return@Button
                     }
                     val selectedGoal = savingsGoals.firstOrNull { it.id == selectedSavingsGoalId }
@@ -3447,11 +3375,11 @@ fun EditTransactionBottomSheet(
                                 }
                             }
                             isSaving = false
-                            Toast.makeText(context, context.getString(R.string.records_tx_update_success), Toast.LENGTH_SHORT).show()
+                            AppToastManager.show(context.getString(R.string.records_tx_update_success))
                             onSaveSuccess()
                         }.onFailure {
                             isSaving = false
-                            Toast.makeText(context, context.getString(R.string.records_tx_update_failed_fmt, it.message ?: ""), Toast.LENGTH_SHORT).show()
+                            AppToastManager.show(context.getString(R.string.records_tx_update_failed_fmt, it.message ?: ""))
                         }
                     }
                 },
@@ -3569,12 +3497,12 @@ fun EditTransactionBottomSheet(
                                                 scope.launch {
                                                     NativeLedgerApi.offsetExpenseWithIncome(context, tx.id, exp.id)
                                                         .onSuccess { msg ->
-                                                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                                            AppToastManager.show(msg, isLong = true)
                                                             showRebateDialog = false
                                                             onSaveSuccess()
                                                         }
                                                         .onFailure { err ->
-                                                            Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${err.message}", Toast.LENGTH_SHORT).show()
+                                                            AppToastManager.show("${context.getString(R.string.common_failed)}: ${err.message}")
                                                         }
                                                     isOffsetting = false
                                                 }

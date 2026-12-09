@@ -20,12 +20,17 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.AddCircle
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.HorizontalDivider
@@ -84,6 +89,53 @@ import kotlinx.coroutines.flow.filterNotNull
 
 private const val SECURITY_PREFS_NAME = "ledger_security_prefs"
 private const val KEY_APP_LOCK_ENABLED = "app_lock_enabled"
+
+private enum class SharedToastKind {
+    SUCCESS,
+    ERROR,
+    INFO
+}
+
+private data class SharedToastStyle(
+    val icon: ImageVector,
+    val accentColor: Color,
+    val badgeContainer: Color,
+    val borderColor: Color
+)
+
+private val TOAST_ERROR_KEYWORDS = listOf(
+    "失败", "错误", "无效", "无法",
+    "fail", "error", "invalid",
+    "gagal", "ralat", "❌"
+)
+
+private val TOAST_SUCCESS_KEYWORDS = listOf(
+    "成功", "已保存", "已更新", "已删除", "已恢复", "已同步", "已记录", "已存入", "已动用",
+    "saved", "updated", "deleted", "restored", "synced", "recorded",
+    "berjaya", "✓", "✅"
+)
+
+private fun classifySharedToast(message: String): SharedToastKind {
+    val lower = message.lowercase()
+    return when {
+        TOAST_ERROR_KEYWORDS.any { lower.contains(it) } -> SharedToastKind.ERROR
+        TOAST_SUCCESS_KEYWORDS.any { lower.contains(it) } -> SharedToastKind.SUCCESS
+        else -> SharedToastKind.INFO
+    }
+}
+
+private fun cleanSharedToastMessage(message: String): String {
+    val stripped = message
+        .trimStart()
+        .removePrefix("✓ ")
+        .removePrefix("✅ ")
+        .removePrefix("❌ ")
+        .removePrefix("✓")
+        .removePrefix("✅")
+        .removePrefix("❌")
+        .trim()
+    return stripped.ifEmpty { message.trim() }
+}
 
 private data class SharedNavTab(
     val index: Int,
@@ -208,47 +260,6 @@ fun LedgerSharedApp(runUiSmokeTest: Boolean = false) {
                 modifier = Modifier.fillMaxSize(),
                 containerColor = colorScheme.background,
                 contentWindowInsets = WindowInsets.statusBars,
-                snackbarHost = {
-                    SnackbarHost(
-                        hostState = snackbarHostState,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 10.dp)
-                    ) { data ->
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = colorScheme.inverseSurface.copy(alpha = 0.96f),
-                                border = if (extraColors.isDark) BorderStroke(1.dp, colorScheme.outline) else null,
-                                shadowElevation = 6.dp
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(7.dp)
-                                            .clip(CircleShape)
-                                            .background(colorScheme.primary)
-                                    )
-                                    Text(
-                                        text = data.visuals.message,
-                                        color = colorScheme.inverseOnSurface,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
-                },
                 bottomBar = {
                     val rawBottomInset = WindowInsets.navigationBars
                         .asPaddingValues()
@@ -359,6 +370,88 @@ fun LedgerSharedApp(runUiSmokeTest: Boolean = false) {
                             else -> SharedMoreTab(
                                 dataRevision = dataRevision,
                                 onDataChanged = { dataRevision++ }
+                            )
+                        }
+                    }
+                }
+            }
+
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 10.dp, start = 20.dp, end = 20.dp)
+            ) { data ->
+                val rawMessage = data.visuals.message
+                val toastKind = classifySharedToast(rawMessage)
+                val displayMessage = cleanSharedToastMessage(rawMessage)
+                val style = when (toastKind) {
+                    SharedToastKind.SUCCESS -> SharedToastStyle(
+                        icon = Icons.Rounded.CheckCircle,
+                        accentColor = extraColors.income,
+                        badgeContainer = extraColors.incomeContainer,
+                        borderColor = extraColors.income.copy(alpha = if (extraColors.isDark) 0.45f else 0.30f)
+                    )
+                    SharedToastKind.ERROR -> SharedToastStyle(
+                        icon = Icons.Rounded.ErrorOutline,
+                        accentColor = extraColors.expense,
+                        badgeContainer = extraColors.expenseContainer,
+                        borderColor = extraColors.expense.copy(alpha = if (extraColors.isDark) 0.45f else 0.30f)
+                    )
+                    SharedToastKind.INFO -> SharedToastStyle(
+                        icon = Icons.Rounded.Info,
+                        accentColor = colorScheme.primary,
+                        badgeContainer = colorScheme.primaryContainer,
+                        borderColor = colorScheme.primary.copy(alpha = if (extraColors.isDark) 0.45f else 0.28f)
+                    )
+                }
+
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        onClick = { data.dismiss() },
+                        shape = RoundedCornerShape(24.dp),
+                        color = colorScheme.surface,
+                        border = BorderStroke(1.dp, style.borderColor),
+                        tonalElevation = 0.dp,
+                        shadowElevation = 10.dp,
+                        modifier = Modifier.widthIn(max = 420.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(
+                                start = 10.dp,
+                                end = 16.dp,
+                                top = 8.dp,
+                                bottom = 8.dp
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(style.badgeContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = style.icon,
+                                    contentDescription = null,
+                                    tint = style.accentColor,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                            Text(
+                                text = displayMessage,
+                                color = colorScheme.onSurface,
+                                fontSize = 13.5.sp,
+                                lineHeight = 18.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }

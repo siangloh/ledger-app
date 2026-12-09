@@ -2,7 +2,6 @@ package com.siangloh.ledger.ui.compose
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -73,6 +72,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.abs
+import com.siangloh.ledger.ui.compose.components.AppToastManager
 
 /**
  * 桌面微组件样式定制与实时交互预览页面
@@ -257,7 +257,7 @@ fun WidgetCustomizationPage(
         selectedPattern = pattern
         prefs.edit().putInt("chart_pattern", pattern).apply()
         LedgerAppWidgetProvider.notifyDataChanged(context)
-        Toast.makeText(context, context.getString(R.string.widget_applied_toast), Toast.LENGTH_SHORT).show()
+        AppToastManager.show(context.getString(R.string.widget_applied_toast))
     }
 
     val colorScheme = MaterialTheme.colorScheme

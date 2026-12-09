@@ -1,6 +1,5 @@
 package com.siangloh.ledger.ui.compose
 
-import android.widget.Toast
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,6 +39,7 @@ import com.siangloh.ledger.data.AuthManager
 import com.siangloh.ledger.data.BiometricHelper
 import com.siangloh.ledger.ui.compose.theme.*
 import kotlinx.coroutines.launch
+import com.siangloh.ledger.ui.compose.components.AppToastManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,7 +79,7 @@ fun LoginScreen(
             onSuccess = {
                 val result = AuthManager.loginWithBiometric(context, targetUser)
                 result.onSuccess { auth ->
-                    Toast.makeText(context, context.getString(R.string.login_success_toast), Toast.LENGTH_SHORT).show()
+                    AppToastManager.show(context.getString(R.string.login_success_toast))
                     onLoginSuccess(auth.username)
                 }.onFailure { err ->
                     errorMessage = err.message ?: context.getString(R.string.login_biometric_failed)
@@ -123,7 +123,7 @@ fun LoginScreen(
 
             isLoading = false
             result.onSuccess { auth ->
-                Toast.makeText(context, context.getString(R.string.login_success_toast), Toast.LENGTH_SHORT).show()
+                AppToastManager.show(context.getString(R.string.login_success_toast))
                 onLoginSuccess(auth.username)
             }.onFailure { err ->
                 errorMessage = err.message ?: context.getString(R.string.login_invalid_credentials)

@@ -94,6 +94,7 @@ import java.text.DecimalFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import com.siangloh.ledger.ui.compose.components.AppToastManager
 
 // =========================================================================
 // 工具函数
@@ -1783,7 +1784,7 @@ fun CashflowAnalysisScreen(
                 throw error
             } catch (error: Exception) {
                 android.util.Log.w("Cashflow", "Update failed", error)
-                android.widget.Toast.makeText(context, context.getString(R.string.cf_error), android.widget.Toast.LENGTH_LONG).show()
+                AppToastManager.error(context.getString(R.string.cf_error), isLong = true)
             } finally {
                 busy = false
             }

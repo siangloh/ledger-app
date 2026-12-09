@@ -1,6 +1,5 @@
 package com.siangloh.ledger.ui.compose
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
@@ -41,6 +40,7 @@ import com.siangloh.ledger.ui.compose.theme.*
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.Locale
+import com.siangloh.ledger.ui.compose.components.AppToastManager
 
 private fun displayAccountCurrency(raw: String): String =
     if (raw.isBlank() || raw.equals("MYR", ignoreCase = true)) "RM" else raw
@@ -82,9 +82,9 @@ fun AccountsScreen(onBack: (() -> Unit)? = null) {
                 summary = it
             }.onFailure {
                 if (summary == null) {
-                    Toast.makeText(context, "获取账户失败：${it.message}", Toast.LENGTH_SHORT).show()
+                    AppToastManager.show("获取账户失败：${it.message}")
                 } else {
-                    Toast.makeText(context, "网络受阻，已呈现本地离线快照", Toast.LENGTH_SHORT).show()
+                    AppToastManager.show("网络受阻，已呈现本地离线快照")
                 }
             }
         }
@@ -289,7 +289,7 @@ fun AccountsScreen(onBack: (() -> Unit)? = null) {
                     Button(
                         onClick = {
                             if (!canTransfer) {
-                                Toast.makeText(context, context.getString(R.string.accounts_min_transfer_toast), Toast.LENGTH_SHORT).show()
+                                AppToastManager.show(context.getString(R.string.accounts_min_transfer_toast))
                             } else {
                                 transferInitialFromId = null
                                 showTransferDialog = true
@@ -1097,7 +1097,7 @@ private fun QuickAdjustBalanceDialog(
                 onClick = {
                     val target = actualText.toDoubleOrNull()
                     if (target == null) {
-                        Toast.makeText(context, context.getString(R.string.common_failed), Toast.LENGTH_SHORT).show()
+                        AppToastManager.show(context.getString(R.string.common_failed))
                         return@Button
                     }
                     isSaving = true
@@ -1111,10 +1111,10 @@ private fun QuickAdjustBalanceDialog(
                         )
                         isSaving = false
                         res.onSuccess {
-                            Toast.makeText(context, context.getString(R.string.common_success), Toast.LENGTH_SHORT).show()
+                            AppToastManager.show(context.getString(R.string.common_success))
                             onSuccess()
                         }.onFailure {
-                            Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
+                            AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
                         }
                     }
                 },
@@ -1239,7 +1239,7 @@ fun AddAccountDialog(
             Button(
                 onClick = {
                     if (name.isBlank()) {
-                        Toast.makeText(context, "请输入账户名称", Toast.LENGTH_SHORT).show()
+                        AppToastManager.show("请输入账户名称")
                         return@Button
                     }
                     isSaving = true
@@ -1254,10 +1254,10 @@ fun AddAccountDialog(
                         )
                         isSaving = false
                         res.onSuccess {
-                            Toast.makeText(context, context.getString(R.string.common_success), Toast.LENGTH_SHORT).show()
+                            AppToastManager.show(context.getString(R.string.common_success))
                             onSuccess()
                         }.onFailure {
-                            Toast.makeText(context, "${context.getString(R.string.common_failed)}：${it.message}", Toast.LENGTH_SHORT).show()
+                            AppToastManager.show("${context.getString(R.string.common_failed)}：${it.message}")
                         }
                     }
                 },
@@ -1436,11 +1436,11 @@ fun TransferFundsDialog(
                 onClick = {
                     val amt = amountStr.toDoubleOrNull() ?: 0.0
                     if (amt <= 0) {
-                        Toast.makeText(context, "请输入有效转账金额", Toast.LENGTH_SHORT).show()
+                        AppToastManager.show("请输入有效转账金额")
                         return@Button
                     }
                     if (fromId == toId) {
-                        Toast.makeText(context, "转出账户与转入账户不能相同", Toast.LENGTH_SHORT).show()
+                        AppToastManager.error("转出账户与转入账户不能相同")
                         return@Button
                     }
                     isSaving = true
@@ -1459,10 +1459,10 @@ fun TransferFundsDialog(
                         )
                         isSaving = false
                         res.onSuccess {
-                            Toast.makeText(context, "调拨完成并已记录！", Toast.LENGTH_SHORT).show()
+                            AppToastManager.show("调拨完成并已记录！")
                             onSuccess()
                         }.onFailure {
-                            Toast.makeText(context, "转账失败：${it.message}", Toast.LENGTH_SHORT).show()
+                            AppToastManager.show("转账失败：${it.message}")
                         }
                     }
                 },
@@ -1753,7 +1753,7 @@ fun AccountReconcileDialog(
                 onClick = {
                     val targetBal = statementBalanceStr.toDoubleOrNull()
                     if (targetBal == null) {
-                        Toast.makeText(context, "请输入有效的对账单金额", Toast.LENGTH_SHORT).show()
+                        AppToastManager.show("请输入有效的对账单金额")
                         return@Button
                     }
                     isSubmitting = true
@@ -1768,14 +1768,10 @@ fun AccountReconcileDialog(
                         isSubmitting = false
                         res.onSuccess {
                             val finalBal = it.optDouble("final_balance", targetBal)
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.reconcile_success, "$currency ${String.format(Locale.US, "%.2f", finalBal)}"),
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            AppToastManager.show(context.getString(R.string.reconcile_success, "$currency ${String.format(Locale.US, "%.2f", finalBal)}"))
                             onSuccess()
                         }.onFailure {
-                            Toast.makeText(context, "对账失败：${it.message}", Toast.LENGTH_SHORT).show()
+                            AppToastManager.show("对账失败：${it.message}")
                         }
                     }
                 },

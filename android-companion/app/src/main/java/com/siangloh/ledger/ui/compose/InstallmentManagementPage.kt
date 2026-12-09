@@ -1,6 +1,5 @@
 package com.siangloh.ledger.ui.compose
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -33,6 +32,7 @@ import com.siangloh.ledger.data.NativeLedgerApi
 import com.siangloh.ledger.ui.compose.theme.*
 import kotlinx.coroutines.launch
 import java.util.Locale
+import com.siangloh.ledger.ui.compose.components.AppToastManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -219,10 +219,10 @@ fun InstallmentManagementPage(
                                                 val res = NativeLedgerApi.payInstallmentPeriod(context, inst.id)
                                                 isSubmitting = false
                                                 res.onSuccess {
-                                                    Toast.makeText(context, context.getString(R.string.inst_checkin_success), Toast.LENGTH_SHORT).show()
+                                                    AppToastManager.show(context.getString(R.string.inst_checkin_success))
                                                     onRefresh()
                                                 }.onFailure {
-                                                    Toast.makeText(context, it.message ?: context.getString(R.string.inst_checkin_fail), Toast.LENGTH_SHORT).show()
+                                                    AppToastManager.show(it.message ?: context.getString(R.string.inst_checkin_fail))
                                                 }
                                             }
                                         },
@@ -345,11 +345,11 @@ fun InstallmentManagementPage(
                                     val res = NativeLedgerApi.deleteInstallment(context, activeInst.id)
                                     isSubmitting = false
                                     res.onSuccess {
-                                        Toast.makeText(context, context.getString(R.string.inst_deleted_toast), Toast.LENGTH_SHORT).show()
+                                        AppToastManager.show(context.getString(R.string.inst_deleted_toast))
                                         editingInst = null
                                         onRefresh()
                                     }.onFailure {
-                                        Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
+                                        AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
                                     }
                                 }
                             },
@@ -368,7 +368,7 @@ fun InstallmentManagementPage(
                             val pd = paidInput.toIntOrNull() ?: 0
                             val mo = monthlyInput.toDoubleOrNull()
                             if (t.isEmpty() || tot <= 0.0 || ten <= 0) {
-                                Toast.makeText(context, context.getString(R.string.inst_input_valid_error), Toast.LENGTH_SHORT).show()
+                                AppToastManager.show(context.getString(R.string.inst_input_valid_error))
                                 return@Button
                             }
                             isSubmitting = true
@@ -384,12 +384,12 @@ fun InstallmentManagementPage(
                                 )
                                 isSubmitting = false
                                 res.onSuccess {
-                                    Toast.makeText(context, context.getString(R.string.inst_saved_toast), Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show(context.getString(R.string.inst_saved_toast))
                                     showAddDialog = false
                                     editingInst = null
                                     onRefresh()
                                 }.onFailure {
-                                    Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
                                 }
                             }
                         },

@@ -1,7 +1,6 @@
 package com.siangloh.ledger.ui.compose
 
 import android.util.Log
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -48,6 +47,7 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
+import com.siangloh.ledger.ui.compose.components.AppToastManager
 
 private const val TRIPS_SCREEN_TAG = "TripsScreen"
 
@@ -194,7 +194,7 @@ fun TripsScreen(
                     } else {
                         context.getString(R.string.trip_activated_toast_fmt, selectedTrip.name)
                     }
-                    Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
+                    AppToastManager.show(toastMsg)
                 }
             }
         )
@@ -272,11 +272,7 @@ fun TripsScreen(
                                     trips = withContext(Dispatchers.IO) {
                                         AndroidTripStore.setActiveTrip(context, null)
                                     }
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.trip_ended_toast),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
+                                    AppToastManager.show(context.getString(R.string.trip_ended_toast))
                                 }
                             }
                         )
@@ -367,7 +363,7 @@ fun TripsScreen(
                                     } else {
                                         context.getString(R.string.trip_activated_toast_fmt, trip.name)
                                     }
-                                    Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show(toastMsg)
                                 }
                             },
                             onEdit = { editingTrip = trip },
@@ -390,11 +386,7 @@ fun TripsScreen(
                         AndroidTripStore.upsertTrip(context, newTrip)
                     }
                     showAddDialog = false
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.trip_saved_toast),
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    AppToastManager.show(context.getString(R.string.trip_saved_toast))
                 }
             }
         )
@@ -445,11 +437,7 @@ fun TripsScreen(
                     trips = updatedTrips
                     allTransactions = updatedTxs
                     editingTrip = null
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.trip_saved_toast),
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    AppToastManager.show(context.getString(R.string.trip_saved_toast))
                 }
             }
         )
@@ -484,11 +472,7 @@ fun TripsScreen(
                                 selectedTripId = null
                             }
                             deletingTrip = null
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.trip_deleted_toast),
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            AppToastManager.show(context.getString(R.string.trip_deleted_toast))
                         }
                     },
                     colors = ButtonDefaults.buttonColors(
@@ -1467,11 +1451,7 @@ private fun TripEditorDialog(
                 onClick = {
                     val cleanName = name.trim()
                     if (cleanName.isEmpty()) {
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.trip_invalid_name),
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        AppToastManager.show(context.getString(R.string.trip_invalid_name))
                         return@Button
                     }
                     val parsedBudget = budgetText.trim().toDoubleOrNull()?.takeIf { it >= 0.0 } ?: 0.0
@@ -1481,11 +1461,7 @@ private fun TripEditorDialog(
                         exchangeRateText.trim().toDoubleOrNull() ?: 0.0
                     }
                     if (currency != "MYR" && parsedRate <= 0.0) {
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.trip_invalid_rate),
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        AppToastManager.show(context.getString(R.string.trip_invalid_rate))
                         return@Button
                     }
                     onSave(

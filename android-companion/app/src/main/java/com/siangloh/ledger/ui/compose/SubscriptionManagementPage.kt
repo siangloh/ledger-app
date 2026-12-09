@@ -1,6 +1,5 @@
 package com.siangloh.ledger.ui.compose
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -48,6 +47,7 @@ import com.siangloh.ledger.data.SubscriptionRecord
 import com.siangloh.ledger.ui.compose.theme.*
 import kotlinx.coroutines.launch
 import java.util.Locale
+import com.siangloh.ledger.ui.compose.components.AppToastManager
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -142,11 +142,11 @@ fun SubscriptionManagementPage(
                                     val syncRes = NativeLedgerApi.syncToolsFromOnline(context)
                                     isSyncing = false
                                     syncRes.onSuccess {
-                                        Toast.makeText(context, context.getString(R.string.sub_sync_success), Toast.LENGTH_SHORT).show()
+                                        AppToastManager.show(context.getString(R.string.sub_sync_success))
                                         LocalLedgerRepository.getAccountsSummary(context).onSuccess { localAccounts = it.accounts }
                                         onRefresh()
                                     }.onFailure {
-                                        Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
+                                        AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
                                     }
                                 }
                             },
@@ -412,10 +412,10 @@ fun SubscriptionManagementPage(
                                                 scope.launch {
                                                     val res = NativeLedgerApi.recordSubscriptionAsTransaction(context, sub)
                                                     res.onSuccess {
-                                                        Toast.makeText(context, context.getString(R.string.sub_quick_record_success_fmt, sub.name), Toast.LENGTH_SHORT).show()
+                                                        AppToastManager.show(context.getString(R.string.sub_quick_record_success_fmt, sub.name))
                                                         onRefresh()
                                                     }.onFailure {
-                                                        Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
+                                                        AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
                                                     }
                                                 }
                                             },
@@ -636,10 +636,10 @@ fun SubscriptionManagementPage(
                                                 scope.launch {
                                                     val res = NativeLedgerApi.recordFixedSavingsAsTransaction(context, saving)
                                                     res.onSuccess {
-                                                        Toast.makeText(context, context.getString(R.string.sub_quick_deposit_success_fmt, saving.name), Toast.LENGTH_SHORT).show()
+                                                        AppToastManager.show(context.getString(R.string.sub_quick_deposit_success_fmt, saving.name))
                                                         onRefresh()
                                                     }.onFailure {
-                                                        Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
+                                                        AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
                                                     }
                                                 }
                                             },
@@ -845,10 +845,10 @@ fun SubscriptionManagementPage(
                                                 scope.launch {
                                                     val res = NativeLedgerApi.recordFixedIncomeAsTransaction(context, income)
                                                     res.onSuccess {
-                                                        Toast.makeText(context, context.getString(R.string.sub_quick_income_success_fmt, income.name), Toast.LENGTH_SHORT).show()
+                                                        AppToastManager.show(context.getString(R.string.sub_quick_income_success_fmt, income.name))
                                                         onRefresh()
                                                     }.onFailure {
-                                                        Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
+                                                        AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
                                                     }
                                                 }
                                             },
@@ -1059,7 +1059,7 @@ fun SubscriptionManagementPage(
                                     NativeLedgerApi.deleteSubscription(context, activeSub.id)
                                     isSubmitting = false
                                     editingSub = null
-                                    Toast.makeText(context, context.getString(R.string.sub_deleted_toast), Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show(context.getString(R.string.sub_deleted_toast))
                                     onRefresh()
                                 }
                             },
@@ -1073,7 +1073,7 @@ fun SubscriptionManagementPage(
                             val name = nameInput.trim()
                             val cost = costInput.toDoubleOrNull() ?: 0.0
                             if (name.isEmpty() || cost <= 0.0) {
-                                Toast.makeText(context, context.getString(R.string.sub_input_valid_name_amount), Toast.LENGTH_SHORT).show()
+                                AppToastManager.show(context.getString(R.string.sub_input_valid_name_amount))
                                 return@Button
                             }
                             isSubmitting = true
@@ -1094,10 +1094,10 @@ fun SubscriptionManagementPage(
                                 res.onSuccess {
                                     showAddSubDialog = false
                                     editingSub = null
-                                    Toast.makeText(context, context.getString(R.string.sub_saved_toast), Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show(context.getString(R.string.sub_saved_toast))
                                     onRefresh()
                                 }.onFailure {
-                                    Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
                                 }
                             }
                         },
@@ -1333,7 +1333,7 @@ fun SubscriptionManagementPage(
                                     NativeLedgerApi.deleteFixedIncome(context, activeIncome.id)
                                     isSubmitting = false
                                     editingIncome = null
-                                    Toast.makeText(context, context.getString(R.string.sub_income_deleted_toast), Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show(context.getString(R.string.sub_income_deleted_toast))
                                     onRefresh()
                                 }
                             },
@@ -1347,7 +1347,7 @@ fun SubscriptionManagementPage(
                             val name = nameInput.trim()
                             val amount = amountInput.toDoubleOrNull() ?: 0.0
                             if (name.isEmpty() || amount <= 0.0) {
-                                Toast.makeText(context, context.getString(R.string.sub_input_valid_name_amount), Toast.LENGTH_SHORT).show()
+                                AppToastManager.show(context.getString(R.string.sub_input_valid_name_amount))
                                 return@Button
                             }
                             isSubmitting = true
@@ -1368,10 +1368,10 @@ fun SubscriptionManagementPage(
                                 res.onSuccess {
                                     showAddIncomeDialog = false
                                     editingIncome = null
-                                    Toast.makeText(context, context.getString(R.string.sub_income_saved_toast), Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show(context.getString(R.string.sub_income_saved_toast))
                                     onRefresh()
                                 }.onFailure {
-                                    Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
                                 }
                             }
                         },
@@ -1611,7 +1611,7 @@ fun SubscriptionManagementPage(
                                     NativeLedgerApi.deleteFixedSavings(context, activeSaving.id)
                                     isSubmitting = false
                                     editingSavings = null
-                                    Toast.makeText(context, context.getString(R.string.sub_savings_deleted_toast), Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show(context.getString(R.string.sub_savings_deleted_toast))
                                     onRefresh()
                                 }
                             },
@@ -1625,7 +1625,7 @@ fun SubscriptionManagementPage(
                             val name = nameInput.trim()
                             val amount = amountInput.toDoubleOrNull() ?: 0.0
                             if (name.isEmpty() || amount <= 0.0) {
-                                Toast.makeText(context, context.getString(R.string.sub_input_valid_name_amount), Toast.LENGTH_SHORT).show()
+                                AppToastManager.show(context.getString(R.string.sub_input_valid_name_amount))
                                 return@Button
                             }
                             isSubmitting = true
@@ -1646,10 +1646,10 @@ fun SubscriptionManagementPage(
                                 res.onSuccess {
                                     showAddSavingsDialog = false
                                     editingSavings = null
-                                    Toast.makeText(context, context.getString(R.string.sub_savings_saved_toast), Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show(context.getString(R.string.sub_savings_saved_toast))
                                     onRefresh()
                                 }.onFailure {
-                                    Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
                                 }
                             }
                         },

@@ -1,6 +1,5 @@
 package com.siangloh.ledger.ui.compose
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -34,6 +33,7 @@ import com.siangloh.ledger.data.NativeLedgerApi
 import com.siangloh.ledger.ui.compose.theme.*
 import kotlinx.coroutines.launch
 import java.util.Locale
+import com.siangloh.ledger.ui.compose.components.AppToastManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -619,11 +619,11 @@ fun BudgetManagementPage(
                             val res = NativeLedgerApi.saveOverallBudget(context, num)
                             isSubmitting = false
                             res.onSuccess {
-                                Toast.makeText(context, context.getString(R.string.budget_overall_set_success), Toast.LENGTH_SHORT).show()
+                                AppToastManager.show(context.getString(R.string.budget_overall_set_success))
                                 showSetOverallDialog = false
                                 loadBudget()
                             }.onFailure {
-                                Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
+                                AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
                             }
                         }
                     },
@@ -690,11 +690,11 @@ fun BudgetManagementPage(
                                 val res = NativeLedgerApi.deleteCategoryBudget(context, cat.category)
                                 isSubmitting = false
                                 res.onSuccess {
-                                    Toast.makeText(context, context.getString(R.string.budget_cat_cleared_toast), Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show(context.getString(R.string.budget_cat_cleared_toast))
                                     editingCategoryBudget = null
                                     loadBudget()
                                 }.onFailure {
-                                    Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
                                 }
                             }
                         },
@@ -712,11 +712,11 @@ fun BudgetManagementPage(
                                 val res = NativeLedgerApi.saveCategoryBudget(context, cat.category, num)
                                 isSubmitting = false
                                 res.onSuccess {
-                                    Toast.makeText(context, context.getString(R.string.budget_cat_saved_toast), Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show(context.getString(R.string.budget_cat_saved_toast))
                                     editingCategoryBudget = null
                                     loadBudget()
                                 }.onFailure {
-                                    Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
                                 }
                             }
                         },
@@ -788,7 +788,7 @@ fun BudgetManagementPage(
                         val name = newCatName.trim()
                         val num = newCatLimit.toDoubleOrNull() ?: 0.0
                         if (name.isEmpty() || num <= 0.0) {
-                            Toast.makeText(context, context.getString(R.string.budget_cat_input_invalid), Toast.LENGTH_SHORT).show()
+                            AppToastManager.show(context.getString(R.string.budget_cat_input_invalid))
                             return@Button
                         }
                         isSubmitting = true
@@ -796,11 +796,11 @@ fun BudgetManagementPage(
                             val res = NativeLedgerApi.saveCategoryBudget(context, name, num)
                             isSubmitting = false
                             res.onSuccess {
-                                Toast.makeText(context, context.getString(R.string.budget_cat_set_success_fmt, CategoryUiHelper.getLocalizedCategoryName(context, name)), Toast.LENGTH_SHORT).show()
+                                AppToastManager.show(context.getString(R.string.budget_cat_set_success_fmt, CategoryUiHelper.getLocalizedCategoryName(context, name)))
                                 showAddCategoryBudgetDialog = false
                                 loadBudget()
                             }.onFailure {
-                                Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
+                                AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
                             }
                         }
                     },

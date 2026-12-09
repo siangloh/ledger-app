@@ -214,10 +214,10 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
-                if (isLoggedIn) {
-                    androidx.compose.foundation.layout.Box(
-                        modifier = androidx.compose.ui.Modifier.fillMaxSize()
-                    ) {
+                androidx.compose.foundation.layout.Box(
+                    modifier = androidx.compose.ui.Modifier.fillMaxSize()
+                ) {
+                    if (isLoggedIn) {
                         com.siangloh.ledger.ui.compose.MainAppScreen(
                             openCashflowToken = openCashflowToken.intValue,
                             openSplitBillToken = openSplitBillToken.intValue,
@@ -228,10 +228,12 @@ class MainActivity : AppCompatActivity() {
                                 com.siangloh.ledger.util.AppLockManager.resetSessionLock()
                                 isAppLockedState.value = false
                                 isLoggedIn = false
-                                Toast.makeText(context, context.getString(R.string.tools_logout), Toast.LENGTH_SHORT).show()
+                                com.siangloh.ledger.ui.compose.components.AppToastManager.info(
+                                    context.getString(R.string.tools_logout)
+                                )
                             },
                             onOpenWebUrl = {
-                                Toast.makeText(this@MainActivity, "Native Compose Mode", Toast.LENGTH_SHORT).show()
+                                com.siangloh.ledger.ui.compose.components.AppToastManager.info("Native Compose Mode")
                             }
                         )
                         if (isAppLocked) {
@@ -239,14 +241,17 @@ class MainActivity : AppCompatActivity() {
                                 onUnlocked = { isAppLockedState.value = false }
                             )
                         }
+                    } else {
+                        com.siangloh.ledger.ui.compose.LoginScreen(
+                            onLoginSuccess = {
+                                com.siangloh.ledger.util.AppLockManager.markUnlocked()
+                                isAppLockedState.value = false
+                                isLoggedIn = true
+                            }
+                        )
                     }
-                } else {
-                    com.siangloh.ledger.ui.compose.LoginScreen(
-                        onLoginSuccess = {
-                            com.siangloh.ledger.util.AppLockManager.markUnlocked()
-                            isAppLockedState.value = false
-                            isLoggedIn = true
-                        }
+                    com.siangloh.ledger.ui.compose.components.AppToastHost(
+                        modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter)
                     )
                 }
             }

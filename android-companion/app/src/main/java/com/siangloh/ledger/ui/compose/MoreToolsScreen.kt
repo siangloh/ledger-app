@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
-import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
@@ -61,6 +60,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
+import com.siangloh.ledger.ui.compose.components.AppToastManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -450,7 +450,7 @@ fun MoreToolsScreen(
                             .clickable {
                                 isSyncing = true
                                 SyncWorker.enqueueSync(context)
-                                Toast.makeText(context, context.getString(R.string.tools_sync_triggered), Toast.LENGTH_SHORT).show()
+                                AppToastManager.show(context.getString(R.string.tools_sync_triggered))
                                 refreshAll()
                             }
                     ) {
@@ -510,10 +510,10 @@ fun MoreToolsScreen(
                             scope.launch {
                                 val res = NativeLedgerApi.handlePendingAction(context, id, action)
                                 res.onSuccess {
-                                    Toast.makeText(context, context.getString(R.string.common_success), Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show(context.getString(R.string.common_success))
                                     refreshAll()
                                 }.onFailure {
-                                    Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
                                 }
                             }
                         },
@@ -840,7 +840,7 @@ fun MoreToolsScreen(
                 currentServerUrl = newUrl
                 currentApiKey = newKey
                 showServerConfigDialog = false
-                Toast.makeText(context, context.getString(R.string.tools_config_saved_toast), Toast.LENGTH_SHORT).show()
+                AppToastManager.show(context.getString(R.string.tools_config_saved_toast))
                 refreshAll()
             }
         )
@@ -862,11 +862,11 @@ fun MoreToolsScreen(
                 scope.launch {
                     val res = NativeLedgerApi.quickCategorize(context, item.id, cat)
                     res.onSuccess {
-                        Toast.makeText(context, context.getString(R.string.tools_categorized_fmt, CategoryUiHelper.getLocalizedCategoryName(context, cat)), Toast.LENGTH_SHORT).show()
+                        AppToastManager.show(context.getString(R.string.tools_categorized_fmt, CategoryUiHelper.getLocalizedCategoryName(context, cat)))
                         categorizingItem = null
                         refreshAll()
                     }.onFailure {
-                        Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
+                        AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
                     }
                 }
             }
@@ -1562,10 +1562,10 @@ fun SubscriptionsCard(
                                                 scope.launch {
                                                     val res = NativeLedgerApi.applySubscriptionMatch(context, match.matchedSubId, match.txId)
                                                     if (res.isSuccess) {
-                                                        Toast.makeText(context, context.getString(R.string.tools_postpone_sub_success), Toast.LENGTH_SHORT).show()
+                                                        AppToastManager.show(context.getString(R.string.tools_postpone_sub_success))
                                                         matchRecords = matchRecords.filter { it.txId != match.txId }
                                                     } else {
-                                                        Toast.makeText(context, context.getString(R.string.tools_operation_failed_fmt, res.exceptionOrNull()?.message ?: ""), Toast.LENGTH_SHORT).show()
+                                                        AppToastManager.show(context.getString(R.string.tools_operation_failed_fmt, res.exceptionOrNull()?.message ?: ""))
                                                     }
                                                 }
                                             },
@@ -1588,10 +1588,10 @@ fun SubscriptionsCard(
                                                 scope.launch {
                                                     val res = NativeLedgerApi.applyInstallmentMatch(context, match.matchedInstId, match.txId)
                                                     if (res.isSuccess) {
-                                                        Toast.makeText(context, context.getString(R.string.tools_advance_inst_success), Toast.LENGTH_SHORT).show()
+                                                        AppToastManager.show(context.getString(R.string.tools_advance_inst_success))
                                                         matchRecords = matchRecords.filter { it.txId != match.txId }
                                                     } else {
-                                                        Toast.makeText(context, context.getString(R.string.tools_operation_failed_fmt, res.exceptionOrNull()?.message ?: ""), Toast.LENGTH_SHORT).show()
+                                                        AppToastManager.show(context.getString(R.string.tools_operation_failed_fmt, res.exceptionOrNull()?.message ?: ""))
                                                     }
                                                 }
                                             },
@@ -2913,10 +2913,10 @@ fun CategoryRulesDialog(
                                                     isOperating = false
                                                     res.onSuccess { json ->
                                                         val count = json.optInt("count", 0)
-                                                        Toast.makeText(context, context.getString(R.string.tools_rule_retrace_success_fmt, count), Toast.LENGTH_SHORT).show()
+                                                        AppToastManager.show(context.getString(R.string.tools_rule_retrace_success_fmt, count))
                                                         loadRules()
                                                     }.onFailure {
-                                                        Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
+                                                        AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
                                                     }
                                                 }
                                             },
@@ -3033,11 +3033,11 @@ fun CategoryRulesDialog(
                                     isActive = true
                                 )
                                 res.onSuccess {
-                                    Toast.makeText(context, context.getString(R.string.tools_rule_saved), Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show(context.getString(R.string.tools_rule_saved))
                                     showAddDialog = false
                                     loadRules()
                                 }.onFailure {
-                                    Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
                                 }
                             }
                         }
@@ -3073,10 +3073,10 @@ fun CategoryRulesDialog(
                             val res = NativeLedgerApi.deleteCategoryRule(context, r.merchantPattern)
                             ruleToDelete = null
                             res.onSuccess {
-                                Toast.makeText(context, context.getString(R.string.tools_rule_deleted), Toast.LENGTH_SHORT).show()
+                                AppToastManager.show(context.getString(R.string.tools_rule_deleted))
                                 loadRules()
                             }.onFailure {
-                                Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
+                                AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
                             }
                         }
                     },
@@ -3117,10 +3117,10 @@ fun CategoryRulesDialog(
                             isOperating = false
                             res.onSuccess { json ->
                                 val count = json.optInt("count", 0)
-                                Toast.makeText(context, context.getString(R.string.tools_rule_rescreen_success_fmt, count), Toast.LENGTH_SHORT).show()
+                                AppToastManager.show(context.getString(R.string.tools_rule_rescreen_success_fmt, count))
                                 loadRules()
                             }.onFailure {
-                                Toast.makeText(context, "${context.getString(R.string.common_failed)}: ${it.message}", Toast.LENGTH_SHORT).show()
+                                AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
                             }
                         }
                     },

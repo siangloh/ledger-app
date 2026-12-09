@@ -1,6 +1,5 @@
 package com.siangloh.ledger.ui.compose
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -31,6 +30,7 @@ import com.siangloh.ledger.ui.compose.theme.*
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.Locale
+import com.siangloh.ledger.ui.compose.components.AppToastManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -294,10 +294,10 @@ fun RecycleBinPage(
                                                     val res = LocalLedgerRepository.restoreRecycleBinItem(context, id)
                                                     isOperating = false
                                                     res.onSuccess {
-                                                        Toast.makeText(context, context.getString(R.string.recycle_bin_restore_success), Toast.LENGTH_SHORT).show()
+                                                        AppToastManager.show(context.getString(R.string.recycle_bin_restore_success))
                                                         loadItems()
                                                     }.onFailure {
-                                                        Toast.makeText(context, it.message ?: context.getString(R.string.recycle_bin_restore_failed), Toast.LENGTH_SHORT).show()
+                                                        AppToastManager.show(it.message ?: context.getString(R.string.recycle_bin_restore_failed))
                                                     }
                                                 }
                                             },
@@ -353,10 +353,10 @@ fun RecycleBinPage(
                             val res = LocalLedgerRepository.permanentDeleteRecycleBinItem(context, toDel)
                             isOperating = false
                             res.onSuccess {
-                                Toast.makeText(context, context.getString(R.string.recycle_bin_delete_success), Toast.LENGTH_SHORT).show()
+                                AppToastManager.show(context.getString(R.string.recycle_bin_delete_success))
                                 loadItems()
                             }.onFailure {
-                                Toast.makeText(context, it.message ?: context.getString(R.string.recycle_bin_delete_failed), Toast.LENGTH_SHORT).show()
+                                AppToastManager.show(it.message ?: context.getString(R.string.recycle_bin_delete_failed))
                             }
                         }
                     },
@@ -407,10 +407,10 @@ fun RecycleBinPage(
                             val res = LocalLedgerRepository.emptyRecycleBin(context)
                             isOperating = false
                             res.onSuccess {
-                                Toast.makeText(context, context.getString(R.string.recycle_bin_empty_success), Toast.LENGTH_SHORT).show()
+                                AppToastManager.show(context.getString(R.string.recycle_bin_empty_success))
                                 loadItems()
                             }.onFailure {
-                                Toast.makeText(context, it.message ?: context.getString(R.string.recycle_bin_empty_failed), Toast.LENGTH_SHORT).show()
+                                AppToastManager.show(it.message ?: context.getString(R.string.recycle_bin_empty_failed))
                             }
                         }
                     },

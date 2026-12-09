@@ -2,7 +2,6 @@ package com.siangloh.ledger.ui.compose
 
 import android.app.DatePickerDialog
 import android.util.Log
-import android.widget.Toast
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -56,6 +55,7 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.*
+import com.siangloh.ledger.ui.compose.components.AppToastManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -468,11 +468,11 @@ fun AddTransactionScreen(
                         onClick = {
                             val amt = draft.amountText.toDoubleOrNull() ?: 0.0
                             if (amt <= 0) {
-                                Toast.makeText(context, "请输入大于 0 的有效金额", Toast.LENGTH_SHORT).show()
+                                AppToastManager.show("请输入大于 0 的有效金额")
                                 return@Button
                             }
                             if (draft.txType == "transfer" && draft.selectedAccountId != null && draft.selectedAccountId == draft.selectedToAccountId) {
-                                Toast.makeText(context, "转出账户与转入账户不能相同", Toast.LENGTH_SHORT).show()
+                                AppToastManager.error("转出账户与转入账户不能相同")
                                 return@Button
                             }
 
@@ -578,7 +578,7 @@ fun AddTransactionScreen(
                                         } else {
                                             "💾 当前离线，已保存至本地！连上网络后将自动上传同步到云端。"
                                         }
-                                        Toast.makeText(context, tip, Toast.LENGTH_LONG).show()
+                                        AppToastManager.show(tip, isLong = true)
                                         draft.clear(context)
                                         foreignAmountText = ""
                                         isSaving = false
@@ -586,7 +586,7 @@ fun AddTransactionScreen(
                                     } catch (localErr: Exception) {
                                         Log.w("AddTransactionScreen", "Offline transaction save failed: ${localErr.message}", localErr)
                                         isSaving = false
-                                        Toast.makeText(context, "本地保存失败：${localErr.message}", Toast.LENGTH_LONG).show()
+                                        AppToastManager.show("本地保存失败：${localErr.message}", isLong = true)
                                     }
                                     return@launch
                                 }
@@ -607,7 +607,7 @@ fun AddTransactionScreen(
                                 res.onSuccess {
                                     applySavingsGoalBalanceChange()
                                     isSaving = false
-                                    Toast.makeText(context, context.getString(R.string.add_success), Toast.LENGTH_SHORT).show()
+                                    AppToastManager.show(context.getString(R.string.add_success))
                                     draft.clear(context)
                                     foreignAmountText = ""
                                     onFinished()
@@ -615,7 +615,7 @@ fun AddTransactionScreen(
                                     isSaving = false
                                     if (err is ServerValidationException) {
                                         // 服务端业务拒绝（如账户无效、余额不足、未登录等），明确提示用户，不伪称断网
-                                        Toast.makeText(context, "⚠️ 提交未通过：${err.message}", Toast.LENGTH_LONG).show()
+                                        AppToastManager.error("⚠️ 提交未通过：${err.message}", isLong = true)
                                     } else if (!NetworkHelper.isOnline(context) || err is IOException || err.message?.contains("Unable to resolve host") == true) {
                                         // 真实的离线状态或网络突发波动：安全存入本地 Room 离线表，等待联网自动同步
                                         try {
@@ -647,16 +647,16 @@ fun AddTransactionScreen(
                                             }
                                             applySavingsGoalBalanceChange()
                                             SyncWorker.enqueueSync(context)
-                                            Toast.makeText(context, context.getString(R.string.add_offline_saved), Toast.LENGTH_LONG).show()
+                                            AppToastManager.show(context.getString(R.string.add_offline_saved), isLong = true)
                                             draft.clear(context)
                                             foreignAmountText = ""
                                             onFinished()
                                         } catch (localDbErr: Exception) {
                                             Log.w("AddTransactionScreen", "Fallback offline save failed: ${localDbErr.message}", localDbErr)
-                                            Toast.makeText(context, "离线保存失败：${localDbErr.message}", Toast.LENGTH_LONG).show()
+                                            AppToastManager.show("离线保存失败：${localDbErr.message}", isLong = true)
                                         }
                                     } else {
-                                        Toast.makeText(context, "记账失败：${err.message}", Toast.LENGTH_LONG).show()
+                                        AppToastManager.show("记账失败：${err.message}", isLong = true)
                                     }
                                 }
                             }

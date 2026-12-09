@@ -1,7 +1,6 @@
 package com.siangloh.ledger.ui.compose.components
 
 import android.util.Log
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -176,22 +175,14 @@ fun SecurityAndBackupCard() {
                         out.write(summary.jsonContent.toByteArray(Charsets.UTF_8))
                     } ?: throw IllegalStateException("Unable to open output stream")
                 }
-                Toast.makeText(
-                    context,
-                    context.getString(
+                AppToastManager.show(context.getString(
                         R.string.security_backup_export_success_fmt,
                         summary.accountCount,
                         summary.transactionCount
-                    ),
-                    Toast.LENGTH_LONG
-                ).show()
+                    ), isLong = true)
             } catch (e: Exception) {
                 Log.w(SECURITY_TAG, "Backup export failed", e)
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.security_backup_export_failed),
-                    Toast.LENGTH_SHORT
-                ).show()
+                AppToastManager.show(context.getString(R.string.security_backup_export_failed))
             } finally {
                 isBusy = false
             }
@@ -216,11 +207,7 @@ fun SecurityAndBackupCard() {
                 pendingRestorePayload = parsed
             } catch (e: Exception) {
                 Log.w(SECURITY_TAG, "Backup parse failed", e)
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.security_restore_invalid_file),
-                    Toast.LENGTH_LONG
-                ).show()
+                AppToastManager.show(context.getString(R.string.security_restore_invalid_file), isLong = true)
             } finally {
                 isBusy = false
             }
@@ -241,18 +228,10 @@ fun SecurityAndBackupCard() {
                         out.write(summary.csvContent.toByteArray(Charsets.UTF_8))
                     } ?: throw IllegalStateException("Unable to open CSV output stream")
                 }
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.security_csv_export_success_fmt, summary.transactionCount),
-                    Toast.LENGTH_LONG
-                ).show()
+                AppToastManager.show(context.getString(R.string.security_csv_export_success_fmt, summary.transactionCount), isLong = true)
             } catch (e: Exception) {
                 Log.w(SECURITY_TAG, "CSV export failed", e)
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.security_csv_export_failed),
-                    Toast.LENGTH_SHORT
-                ).show()
+                AppToastManager.show(context.getString(R.string.security_csv_export_failed))
             } finally {
                 isBusy = false
             }
@@ -332,11 +311,7 @@ fun SecurityAndBackupCard() {
                     onCheckedChange = { wantEnable ->
                         if (wantEnable) {
                             if (!AppLockManager.canEnableAppLock(context)) {
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.security_app_lock_unsupported),
-                                    Toast.LENGTH_LONG
-                                ).show()
+                                AppToastManager.show(context.getString(R.string.security_app_lock_unsupported), isLong = true)
                                 return@Switch
                             }
                             val activity = BiometricHelper.findFragmentActivity(context)
@@ -349,11 +324,7 @@ fun SecurityAndBackupCard() {
                                     onSuccess = {
                                         AppLockManager.setAppLockEnabled(context, true)
                                         appLockEnabled = true
-                                        Toast.makeText(
-                                            context,
-                                            context.getString(R.string.security_app_lock_enabled_toast),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
+                                        AppToastManager.show(context.getString(R.string.security_app_lock_enabled_toast))
                                     }
                                 )
                             } else {
@@ -363,11 +334,7 @@ fun SecurityAndBackupCard() {
                         } else {
                             AppLockManager.setAppLockEnabled(context, false)
                             appLockEnabled = false
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.security_app_lock_disabled_toast),
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            AppToastManager.show(context.getString(R.string.security_app_lock_disabled_toast))
                         }
                     },
                     colors = SwitchDefaults.colors(
@@ -455,21 +422,13 @@ fun SecurityAndBackupCard() {
                             try {
                                 LedgerBackupManager.restoreBackup(context, payload)
                                 pendingRestorePayload = null
-                                Toast.makeText(
-                                    context,
-                                    context.getString(
+                                AppToastManager.show(context.getString(
                                         R.string.security_restore_success_fmt,
                                         payload.transactions.size
-                                    ),
-                                    Toast.LENGTH_LONG
-                                ).show()
+                                    ), isLong = true)
                             } catch (e: Exception) {
                                 Log.w(SECURITY_TAG, "Backup restore failed", e)
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.security_restore_invalid_file),
-                                    Toast.LENGTH_LONG
-                                ).show()
+                                AppToastManager.show(context.getString(R.string.security_restore_invalid_file), isLong = true)
                             } finally {
                                 isBusy = false
                             }
