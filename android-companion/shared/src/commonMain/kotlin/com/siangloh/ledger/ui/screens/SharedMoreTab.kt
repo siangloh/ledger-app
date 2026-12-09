@@ -1468,6 +1468,7 @@ private fun RecurringBillsDialog(
                                     onCheckedChange = { checked ->
                                         RecurringBillStore.toggleEnabled(bill.id, checked)
                                         bills = RecurringBillStore.getAll()
+                                        onDataChanged()
                                     },
                                     colors = SwitchDefaults.colors(
                                         checkedThumbColor = extraColors.onHeroTeal,
@@ -1481,6 +1482,7 @@ private fun RecurringBillsDialog(
                                     onClick = {
                                         RecurringBillStore.delete(bill.id)
                                         bills = RecurringBillStore.getAll()
+                                        onDataChanged()
                                         showPlatformToast(s.recurringDeleted)
                                     },
                                     modifier = Modifier.size(32.dp)

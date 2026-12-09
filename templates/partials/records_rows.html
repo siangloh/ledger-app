@@ -34,7 +34,7 @@
     {{ r.note }}
     {% if r.tags %}
       <div class="record-tags-box" style="margin-top: 3px; display: flex; gap: 4px; flex-wrap: wrap;">
-        {% for t_tag in r.tags.split(',') %}
+        {% for t_tag in r.tags.replace('，', ',').split(',') %}
           {% set clean_tag = t_tag.strip() %}
           {% set clean_lower = clean_tag.lstrip('#').lower() %}
           {% set is_trip_tag = clean_lower.startswith('行程:') or clean_lower.startswith('行程：') %}

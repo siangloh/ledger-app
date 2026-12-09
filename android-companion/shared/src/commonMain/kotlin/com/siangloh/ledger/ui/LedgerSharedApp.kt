@@ -111,8 +111,10 @@ private val TOAST_ERROR_KEYWORDS = listOf(
 
 private val TOAST_SUCCESS_KEYWORDS = listOf(
     "成功", "已保存", "已更新", "已删除", "已恢复", "已同步", "已记录", "已存入", "已动用",
-    "saved", "updated", "deleted", "restored", "synced", "recorded",
-    "berjaya", "✓", "✅"
+    "已核对", "已为",
+    "saved", "updated", "deleted", "restored", "synced", "recorded", "added tag",
+    "berjaya", "dipulihkan", "dikemas kini", "dipadamkan", "disegerakkan",
+    "✓", "✅"
 )
 
 private fun classifySharedToast(message: String): SharedToastKind {

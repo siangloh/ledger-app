@@ -1,6 +1,7 @@
 package com.siangloh.ledger.ui.compose.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -12,7 +13,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -43,7 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import com.siangloh.ledger.ui.compose.theme.LocalLedgerColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -163,84 +164,96 @@ fun AppToastHost(modifier: Modifier = Modifier) {
 
     val colorScheme = MaterialTheme.colorScheme
     val ledgerColors = LocalLedgerColors.current
+    val visibleState = remember { MutableTransitionState(false) }
+    visibleState.targetState = toast != null
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .zIndex(100f)
-            .statusBarsPadding()
-            .padding(top = 10.dp, start = 20.dp, end = 20.dp),
-        contentAlignment = Alignment.TopCenter
-    ) {
-        AnimatedVisibility(
-            visible = toast != null,
-            enter = slideInVertically(
-                animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
-                initialOffsetY = { -it - 40 }
-            ) + fadeIn(animationSpec = tween(durationMillis = 180)),
-            exit = slideOutVertically(
-                animationSpec = tween(durationMillis = 200),
-                targetOffsetY = { -it - 40 }
-            ) + fadeOut(animationSpec = tween(durationMillis = 160))
-        ) {
-            val displayToast = lastToast ?: return@AnimatedVisibility
-            val (accentColor, accentBg, icon) = when (displayToast.type) {
-                AppToastType.SUCCESS -> Triple(
-                    ledgerColors.income,
-                    ledgerColors.incomeBg,
-                    Icons.Rounded.CheckCircle
+    if (visibleState.currentState || visibleState.targetState) {
+        Box(modifier = modifier) {
+            Popup(
+                alignment = Alignment.TopCenter,
+                properties = PopupProperties(
+                    focusable = false,
+                    clippingEnabled = false
                 )
-                AppToastType.ERROR -> Triple(
-                    ledgerColors.expense,
-                    ledgerColors.expenseBg,
-                    Icons.Rounded.ErrorOutline
-                )
-                AppToastType.INFO -> Triple(
-                    ledgerColors.info,
-                    ledgerColors.infoBg,
-                    Icons.Rounded.Info
-                )
-            }
-
-            Surface(
-                onClick = { AppToastManager.dismiss() },
-                shape = RoundedCornerShape(24.dp),
-                color = if (ledgerColors.isDark) Color(0xFF1E293B) else colorScheme.surface,
-                shadowElevation = 10.dp,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = accentColor.copy(alpha = if (ledgerColors.isDark) 0.45f else 0.25f)
-                ),
-                modifier = Modifier.widthIn(max = 420.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Box(
+                    modifier = Modifier
+                        .statusBarsPadding()
+                        .padding(top = 10.dp, start = 20.dp, end = 20.dp),
+                    contentAlignment = Alignment.TopCenter
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(accentBg),
-                        contentAlignment = Alignment.Center
+                    AnimatedVisibility(
+                        visibleState = visibleState,
+                        enter = slideInVertically(
+                            animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                            initialOffsetY = { -it - 40 }
+                        ) + fadeIn(animationSpec = tween(durationMillis = 180)),
+                        exit = slideOutVertically(
+                            animationSpec = tween(durationMillis = 200),
+                            targetOffsetY = { -it - 40 }
+                        ) + fadeOut(animationSpec = tween(durationMillis = 160))
                     ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = accentColor,
-                            modifier = Modifier.size(17.dp)
-                        )
+                        val displayToast = lastToast ?: return@AnimatedVisibility
+                        val (accentColor, accentBg, icon) = when (displayToast.type) {
+                            AppToastType.SUCCESS -> Triple(
+                                ledgerColors.income,
+                                ledgerColors.incomeBg,
+                                Icons.Rounded.CheckCircle
+                            )
+                            AppToastType.ERROR -> Triple(
+                                ledgerColors.expense,
+                                ledgerColors.expenseBg,
+                                Icons.Rounded.ErrorOutline
+                            )
+                            AppToastType.INFO -> Triple(
+                                ledgerColors.info,
+                                ledgerColors.infoBg,
+                                Icons.Rounded.Info
+                            )
+                        }
+
+                        Surface(
+                            onClick = { AppToastManager.dismiss() },
+                            shape = RoundedCornerShape(24.dp),
+                            color = if (ledgerColors.isDark) Color(0xFF1E293B) else colorScheme.surface,
+                            shadowElevation = 10.dp,
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = accentColor.copy(alpha = if (ledgerColors.isDark) 0.45f else 0.25f)
+                            ),
+                            modifier = Modifier.widthIn(max = 420.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(accentBg),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        tint = accentColor,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = displayToast.text,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    lineHeight = 18.sp
+                                )
+                            }
+                        }
                     }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = displayToast.text,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        lineHeight = 18.sp
-                    )
                 }
             }
         }

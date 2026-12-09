@@ -106,6 +106,7 @@ fun SubscriptionManagementPage(
     var editingIncome by remember { mutableStateOf<FixedIncomeRecord?>(null) }
     var showAddIncomeDialog by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
+    var recordingSavingIds by remember { mutableStateOf<Set<Int>>(emptySet()) }
 
     BackHandler { onBack() }
 
@@ -673,26 +674,47 @@ fun SubscriptionManagementPage(
 
                                         Spacer(modifier = Modifier.width(6.dp))
 
+                                        val isRecording = saving.id in recordingSavingIds
                                         OutlinedButton(
+                                            enabled = !isRecording,
                                             onClick = {
+                                                if (saving.id in recordingSavingIds) return@OutlinedButton
+                                                recordingSavingIds = recordingSavingIds + saving.id
                                                 scope.launch {
-                                                    val res = NativeLedgerApi.recordFixedSavingsAsTransaction(context, saving)
-                                                    res.onSuccess {
-                                                        AppToastManager.show(context.getString(R.string.sub_quick_deposit_success_fmt, saving.name))
-                                                        onRefresh()
-                                                    }.onFailure {
-                                                        AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
+                                                    try {
+                                                        val res = NativeLedgerApi.recordFixedSavingsAsTransaction(context, saving)
+                                                        res.onSuccess {
+                                                            AppToastManager.show(context.getString(R.string.sub_quick_deposit_success_fmt, saving.name))
+                                                            onRefresh()
+                                                        }.onFailure {
+                                                            AppToastManager.show("${context.getString(R.string.common_failed)}: ${it.message}")
+                                                        }
+                                                    } finally {
+                                                        recordingSavingIds = recordingSavingIds - saving.id
                                                     }
                                                 }
                                             },
                                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                                             modifier = Modifier.height(30.dp),
                                             shape = RoundedCornerShape(6.dp),
-                                            border = BorderStroke(1.dp, ledgerColors.info.copy(alpha = 0.5f))
+                                            border = BorderStroke(1.dp, ledgerColors.info.copy(alpha = if (isRecording) 0.25f else 0.5f))
                                         ) {
-                                            Icon(Icons.Default.Check, contentDescription = null, tint = ledgerColors.info, modifier = Modifier.size(14.dp))
+                                            if (isRecording) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(12.dp),
+                                                    strokeWidth = 1.5.dp,
+                                                    color = ledgerColors.info
+                                                )
+                                            } else {
+                                                Icon(Icons.Default.Check, contentDescription = null, tint = ledgerColors.info, modifier = Modifier.size(14.dp))
+                                            }
                                             Spacer(Modifier.width(4.dp))
-                                            Text(stringResource(R.string.sub_quick_deposit_btn), fontSize = 11.sp, color = ledgerColors.info, fontWeight = FontWeight.Bold)
+                                            Text(
+                                                stringResource(R.string.sub_quick_deposit_btn),
+                                                fontSize = 11.sp,
+                                                color = ledgerColors.info.copy(alpha = if (isRecording) 0.6f else 1f),
+                                                fontWeight = FontWeight.Bold
+                                            )
                                         }
 
                                         Spacer(modifier = Modifier.width(6.dp))

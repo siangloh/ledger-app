@@ -1,7 +1,12 @@
 package com.siangloh.ledger.ui.compose
 
 import android.app.DatePickerDialog
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -83,6 +88,7 @@ fun AddTransactionScreen(
     var isSaving by remember { mutableStateOf(false) }
     var addMode by rememberSaveable { mutableIntStateOf(if (openSplitBillToken > 0) 1 else 0) } // 0 = Manual Add, 1 = Split Bill
     var lastHandledSplitBillToken by rememberSaveable { mutableIntStateOf(openSplitBillToken) }
+    var syncRefreshToken by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(openSplitBillToken) {
         if (openSplitBillToken > lastHandledSplitBillToken) {
@@ -153,6 +159,54 @@ fun AddTransactionScreen(
                 if (draft.txType == "expense" && catGroup.expenses.isNotEmpty() && catGroup.expenses.none { it.name == draft.selectedCategory }) {
                     draft.selectedCategory = catGroup.expenses.first().name
                 }
+            }
+        }
+    }
+
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                syncRefreshToken++
+            }
+        }
+        val filter = IntentFilter("com.siangloh.ledger.DATA_SYNCED")
+        try {
+            ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        } catch (e: Exception) {
+            Log.w("AddTransactionScreen", "Failed to register DATA_SYNCED receiver: ${e.message}", e)
+        }
+        onDispose {
+            try {
+                context.unregisterReceiver(receiver)
+            } catch (e: Exception) {
+                Log.d("AddTransactionScreen", "DATA_SYNCED receiver already unregistered: ${e.message}")
+            }
+        }
+    }
+
+    LaunchedEffect(syncRefreshToken) {
+        if (syncRefreshToken > 0) {
+            savingsGoals = withContext(Dispatchers.IO) {
+                try {
+                    AndroidSavingsGoalStore.getGoals(context)
+                } catch (e: Exception) {
+                    Log.w("AddTransactionScreen", "Failed to reload savings goals: ${e.message}", e)
+                    savingsGoals
+                }
+            }
+            fixedSavingsList = withContext(Dispatchers.IO) {
+                try {
+                    LocalLedgerRepository.getFixedSavingsWithBalances(context)
+                } catch (e: Exception) {
+                    Log.w("AddTransactionScreen", "Failed to reload fixed savings: ${e.message}", e)
+                    fixedSavingsList
+                }
+            }
+            if (draft.selectedSavingsGoalId != null && savingsGoals.none { it.id == draft.selectedSavingsGoalId }) {
+                draft.selectedSavingsGoalId = null
+            }
+            if (draft.selectedFixedSavingsName != null && fixedSavingsList.none { it.name.equals(draft.selectedFixedSavingsName, ignoreCase = true) }) {
+                draft.selectedFixedSavingsName = null
             }
         }
     }

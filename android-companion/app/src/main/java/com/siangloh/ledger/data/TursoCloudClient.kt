@@ -715,7 +715,12 @@ object TursoCloudClient {
                     val rNote = rRow["note"]?.toString()?.takeIf { it.isNotBlank() && it != "null" } ?: ""
                     val dom = asLong(rRow["day_of_month"])?.toInt() ?: 1
                     val accId = asLong(rRow["account_id"])?.toInt()
-                    val displayName = if (rNote.isEmpty()) rCat else "$rCat - $rNote"
+                    val displayName = when {
+                        rNote.isEmpty() -> rCat
+                        rNote.equals(rCat, ignoreCase = true) -> rCat
+                        rNote.startsWith("$rCat - ", ignoreCase = true) -> rNote
+                        else -> "$rCat - $rNote"
+                    }
                     val dayLabel = "每月${dom}号"
 
                     when (rType) {
@@ -1250,6 +1255,17 @@ object TursoCloudClient {
             val uId = resolveTursoUserId(context, userId)
             val nowIso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault()).format(Date())
             val groupName = if (type == "income") "main" else null
+            val trimmedCat = category.trim()
+            var normalizedNote = note.trim()
+            if (trimmedCat.isNotEmpty()) {
+                val catPrefix = "$trimmedCat - "
+                while (normalizedNote.startsWith(catPrefix, ignoreCase = true)) {
+                    normalizedNote = normalizedNote.substring(catPrefix.length).trim()
+                }
+                if (normalizedNote.equals(trimmedCat, ignoreCase = true)) {
+                    normalizedNote = ""
+                }
+            }
             val stmts = mutableListOf<Pair<String, List<Any?>>>()
             if (id != null && id > 0) {
                 val actualId = if (id > 10000) id - 10000 else id
@@ -1266,7 +1282,7 @@ object TursoCloudClient {
                             is_active = excluded.is_active,
                             account_id = excluded.account_id
                         """.trimIndent(),
-                        listOf(actualId, type, groupName, category, amount, note, dayOfMonth, if (isActive) 1 else 0, nowIso, uId, accountId)
+                        listOf(actualId, type, groupName, category, amount, normalizedNote, dayOfMonth, if (isActive) 1 else 0, nowIso, uId, accountId)
                     )
                 )
             } else {
@@ -1276,7 +1292,7 @@ object TursoCloudClient {
                         INSERT INTO recurring_rules (type, group_name, category, amount, note, day_of_month, is_active, created_at, user_id, account_id)
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """.trimIndent(),
-                        listOf(type, groupName, category, amount, note, dayOfMonth, if (isActive) 1 else 0, nowIso, uId, accountId)
+                        listOf(type, groupName, category, amount, normalizedNote, dayOfMonth, if (isActive) 1 else 0, nowIso, uId, accountId)
                     )
                 )
             }

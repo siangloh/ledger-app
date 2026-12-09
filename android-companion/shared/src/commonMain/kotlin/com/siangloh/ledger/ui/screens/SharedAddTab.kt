@@ -1394,6 +1394,37 @@ internal fun SavingsGoalChipRow(
                     )
                 }
             }
+            val orphanFixedName = selectedFixedSavingsName?.trim()?.takeIf { name ->
+                name.isNotEmpty() && fixedSavings.none { it.name.equals(name, ignoreCase = true) }
+            }
+            if (orphanFixedName != null) {
+                item(key = "__fixed_orphan__") {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = extraColors.heroTealContainer,
+                        border = BorderStroke(
+                            width = 1.5.dp,
+                            color = extraColors.heroTealContainer
+                        ),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .testTag("fixed_savings_chip_orphan")
+                            .clickable {
+                                onSelect(null)
+                                onSelectFixedSavings(orphanFixedName)
+                            }
+                    ) {
+                        Text(
+                            text = "🏦 $orphanFixedName",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = extraColors.onHeroTeal,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                        )
+                    }
+                }
+            }
         }
     }
 }

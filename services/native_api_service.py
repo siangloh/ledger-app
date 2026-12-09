@@ -20,6 +20,8 @@ from services.savings_service import (
     set_savings_goal_tag,
     get_savings_goal_name_by_id,
     apply_savings_goal_link_for_transaction,
+    reconcile_savings_goal_for_transaction_edit,
+    reverse_savings_goal_for_transaction_delete,
     get_fixed_savings_balances,
 )
 
@@ -271,6 +273,7 @@ def get_native_overview_summary(
             'tags': r['tags'] or '',
             'is_from_savings': is_tx_from_savings(r['type'], r['tags'], r['from_savings']),
             'savings_goal_name': extract_savings_goal_name(r['tags']),
+            'fixed_savings_name': extract_fixed_savings_name_from_tags(r['tags']),
             'source': disp['source'],
             'channel': disp['channel'],
             'source_label': disp['source_label'],
@@ -573,6 +576,7 @@ def get_native_transactions_list(
             'note': r['note'] or '',
             'tags': r['tags'] or '',
             'savings_goal_name': extract_savings_goal_name(r['tags']),
+            'fixed_savings_name': extract_fixed_savings_name_from_tags(r['tags']),
             'account_id': acc_id,
             'account_name': acc_name or '未指定账户',
             'account_type': acc_type or '',
@@ -783,7 +787,10 @@ def update_native_transaction_full(user_id: Any, tx_id: int, data: Dict[str, Any
 
     from core.db import bump_data_version
 
-    tx = db.execute('SELECT id FROM transactions WHERE id = ? AND user_id = ?', (tx_id, str(user_id))).fetchone()
+    tx = db.execute(
+        'SELECT id, type, amount, from_savings, tags FROM transactions WHERE id = ? AND user_id = ?',
+        (tx_id, str(user_id)),
+    ).fetchone()
     if not tx:
         return {'ok': False, 'message': '未找到此交易记录'}
 
@@ -821,6 +828,8 @@ def update_native_transaction_full(user_id: Any, tx_id: int, data: Dict[str, Any
     else:
         from_savings = 1 if (tx_type == 'expense' and (raw_from_savings in (1, '1', True, 'true', 'on') or is_from_savings_tag(tags))) else 0
 
+    fixed_name = None
+    linked_goal_name = None
     if from_savings:
         if 'savings_goal_id' in data:
             raw_gid = data.get('savings_goal_id')
@@ -834,13 +843,13 @@ def update_native_transaction_full(user_id: Any, tx_id: int, data: Dict[str, Any
             else:
                 tags = toggle_from_savings_tag(tags, True)
         else:
-            existing_fixed = extract_fixed_savings_name_from_tags(tags)
-            existing_goal = extract_savings_goal_name(tags) if not existing_fixed else None
+            fixed_name = extract_fixed_savings_name_from_tags(tags)
+            linked_goal_name = extract_savings_goal_name(tags) if not fixed_name else None
             tags = toggle_from_savings_tag(
                 tags,
                 True,
-                goal_name=existing_goal,
-                fixed_savings_name=existing_fixed,
+                goal_name=linked_goal_name,
+                fixed_savings_name=fixed_name,
             )
     elif tx_type == 'savings' and 'savings_goal_id' in data:
         raw_gid = data.get('savings_goal_id')
@@ -854,11 +863,27 @@ def update_native_transaction_full(user_id: Any, tx_id: int, data: Dict[str, Any
     elif raw_from_savings in (0, '0', False, 'false') or tx_type != 'expense':
         tags = toggle_from_savings_tag(tags, False)
 
+    from_savings_category = (data.get('from_savings_category') or '').strip() if from_savings else None
+    if from_savings and not from_savings_category:
+        from_savings_category = fixed_name or linked_goal_name or None
+
+    reconcile_savings_goal_for_transaction_edit(
+        user_id=str(user_id),
+        old_tx=tx,
+        new_tx={
+            'type': tx_type,
+            'amount': amount,
+            'from_savings': from_savings,
+            'tags': tags,
+        },
+        db=db,
+    )
+
     db.execute('''
         UPDATE transactions
-        SET date = ?, type = ?, category = ?, amount = ?, note = ?, tags = ?, account_id = ?, from_savings = ?
+        SET date = ?, type = ?, category = ?, amount = ?, note = ?, tags = ?, account_id = ?, from_savings = ?, from_savings_category = ?
         WHERE id = ? AND user_id = ?
-    ''', (tx_date, tx_type, category, amount, note, tags, account_id, from_savings, tx_id, str(user_id)))
+    ''', (tx_date, tx_type, category, amount, note, tags, account_id, from_savings, from_savings_category, tx_id, str(user_id)))
 
     db.commit()
     bump_data_version('edit', {'id': tx_id, 'user_id': user_id}, user_id=user_id, db=db)
@@ -885,7 +910,7 @@ def delete_native_transaction(user_id: Any, tx_id: int, db: Any = None) -> Dict[
     from core.db import bump_data_version
     now_iso = datetime.now().isoformat()
 
-    tx = db.execute('SELECT id, tags, date, category, amount, note, type, group_name, account_id, deleted_at FROM transactions WHERE id = ? AND user_id = ? AND deleted_at IS NULL', (tx_id, str(user_id))).fetchone()
+    tx = db.execute('SELECT id, tags, date, category, amount, note, type, group_name, account_id, from_savings, deleted_at FROM transactions WHERE id = ? AND user_id = ? AND deleted_at IS NULL', (tx_id, str(user_id))).fetchone()
     if not tx:
         return {'ok': False, 'message': '未找到此交易记录或已被移入回收站'}
 
@@ -897,7 +922,7 @@ def delete_native_transaction(user_id: Any, tx_id: int, db: Any = None) -> Dict[
             break
 
     if pair_tag:
-        paired = db.execute("SELECT id, date, type, group_name, category, amount, note, tags, account_id, deleted_at FROM transactions WHERE user_id = ? AND tags LIKE ? AND deleted_at IS NULL", (str(user_id), f"%{pair_tag}%")).fetchall()
+        paired = db.execute("SELECT id, date, type, group_name, category, amount, note, tags, account_id, from_savings, deleted_at FROM transactions WHERE user_id = ? AND tags LIKE ? AND deleted_at IS NULL", (str(user_id), f"%{pair_tag}%")).fetchall()
         snapshot_items = [dict(p) for p in paired]
         desc = "删除成对转账交易"
         cur = db.execute(
@@ -905,6 +930,8 @@ def delete_native_transaction(user_id: Any, tx_id: int, db: Any = None) -> Dict[
             (str(user_id), 'single_delete', desc, json.dumps(snapshot_items), now_iso)
         )
         snapshot_id = cur.lastrowid
+        for p in paired:
+            reverse_savings_goal_for_transaction_delete(user_id=str(user_id), tx=p, db=db)
         db.execute("UPDATE transactions SET deleted_at = ? WHERE user_id = ? AND tags LIKE ?", (now_iso, str(user_id), f"%{pair_tag}%"))
     else:
         snapshot_items = [dict(tx)]
@@ -914,6 +941,7 @@ def delete_native_transaction(user_id: Any, tx_id: int, db: Any = None) -> Dict[
             (str(user_id), 'single_delete', desc, json.dumps(snapshot_items), now_iso)
         )
         snapshot_id = cur.lastrowid
+        reverse_savings_goal_for_transaction_delete(user_id=str(user_id), tx=tx, db=db)
         db.execute('UPDATE transactions SET deleted_at = ? WHERE id = ? AND user_id = ?', (now_iso, tx_id, str(user_id)))
 
     db.commit()
@@ -1229,12 +1257,15 @@ def get_native_tools_summary(user_id: Any, db: Any = None) -> Dict[str, Any]:
             amt = Decimal(str(r['amount'] or 0.0))
             total_monthly_savings += amt
             dom = r['day_of_month'] or 1
-            name = r['category'] if not r['note'] else f"{r['category']} - {r['note']}"
+            raw_cat = str(r['category'] or '').strip()
+            note_part = str(r['note'] or '').strip()
+            cat_name = raw_cat or '储蓄'
+            name = cat_name if not note_part else f"{cat_name} - {note_part}"
             bal = balance_map.get(r['id'], {})
             fixed_savings.append({
                 'id': r['id'],
                 'name': name,
-                'category': r['category'] or '储蓄',
+                'category': cat_name,
                 'amount': float(amt),
                 'currency': 'MYR',
                 'arrival_day': f"每月{dom}号",

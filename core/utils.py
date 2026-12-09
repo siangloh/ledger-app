@@ -351,11 +351,18 @@ def generate_due_recurring(user_id=None):
         tx_date = f'{current_month}-{day:02d}'
         r_uid = r['user_id'] if ('user_id' in r.keys() and r['user_id']) else (user_id or get_current_user_id())
         rec_acc_id = r['account_id'] if ('account_id' in r.keys() and r['account_id']) else None
+        rec_tags = None
+        if str(r['type'] or '').strip().lower() == 'savings':
+            raw_cat = str(r['category'] or '').strip()
+            note_part = str(r['note'] or '').strip()
+            cat_name = raw_cat or '储蓄'
+            fixed_name = cat_name if not note_part else f'{cat_name} - {note_part}'
+            rec_tags = f'#fixed_savings, 固定储蓄:{fixed_name}'
         db.execute(
-            'INSERT INTO transactions (user_id, date, type, group_name, category, amount, note, source, account_id, created_at) '
-            'VALUES (?,?,?,?,?,?,?,?,?,?)',
+            'INSERT INTO transactions (user_id, date, type, group_name, category, amount, note, source, account_id, tags, created_at) '
+            'VALUES (?,?,?,?,?,?,?,?,?,?,?)',
             (r_uid, tx_date, r['type'], r['group_name'], r['category'], r['amount'], r['note'] or '',
-             'recurring', rec_acc_id, datetime.now().isoformat())
+             'recurring', rec_acc_id, rec_tags, datetime.now().isoformat())
         )
         db.execute('UPDATE recurring_rules SET last_generated_month=? WHERE id=?', (current_month, r['id']))
         count += 1

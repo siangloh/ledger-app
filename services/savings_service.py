@@ -9,7 +9,7 @@ import logging
 import math
 import re
 from datetime import date, datetime
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -712,6 +712,149 @@ def apply_savings_goal_link_for_transaction(
     return goal_name or None
 
 
+def _tx_savings_goal_delta(
+    tx_type: Any,
+    amount: Any,
+    from_savings: Any,
+    tags: Any,
+) -> Tuple[Optional[str], float]:
+    """
+    Return (goal_name, signed_delta) representing a transaction's effect on
+    its linked savings goal's `current_amount`:
+      - expense with from_savings + 储蓄目标:<name> (and no 固定储蓄:*): (name, -amount)
+      - savings with 储蓄目标:<name>: (name, +amount)
+      - otherwise: (None, 0.0)
+    """
+    clean_type = str(tx_type or "").strip().lower()
+    if clean_type not in ("expense", "savings"):
+        return None, 0.0
+
+    try:
+        amt_val = float(amount or 0.0)
+    except (TypeError, ValueError):
+        return None, 0.0
+    if not math.isfinite(amt_val) or amt_val <= 0:
+        return None, 0.0
+
+    if clean_type == "expense":
+        if not is_tx_from_savings(clean_type, tags, from_savings):
+            return None, 0.0
+        if extract_fixed_savings_name_from_tags(tags):
+            return None, 0.0
+        goal_name = extract_savings_goal_name(tags)
+        if not goal_name:
+            return None, 0.0
+        return goal_name, -amt_val
+
+    goal_name = extract_savings_goal_name(tags)
+    if not goal_name:
+        return None, 0.0
+    return goal_name, amt_val
+
+
+def adjust_savings_goal_balance_by_name(
+    user_id: Any,
+    goal_name: Optional[str],
+    delta: float,
+    db: Any,
+) -> bool:
+    """
+    Adjust a savings goal's `current_amount` by `delta` (clamped >= 0.0) within
+    the caller's active DB transaction (does NOT call db.commit()).
+    """
+    if db is None or not user_id or not goal_name:
+        return False
+    if not math.isfinite(delta) or abs(delta) < 1e-9:
+        return False
+    clean_name = str(goal_name).strip()
+    if not clean_name:
+        return False
+
+    ensure_savings_goals_table(db)
+    rows = db.execute(
+        "SELECT id, name, current_amount FROM savings_goals WHERE user_id = ?",
+        (user_id,),
+    ).fetchall()
+    norm = clean_name.casefold()
+    target_row = None
+    for row in rows:
+        if str(_row_get(row, "name", "") or "").strip().casefold() == norm:
+            target_row = row
+            break
+    if target_row is None:
+        return False
+
+    old_val = float(_row_get(target_row, "current_amount", 0.0) or 0.0)
+    new_val = round(max(0.0, old_val + delta), 2)
+    now_iso = datetime.now().isoformat()
+    db.execute(
+        "UPDATE savings_goals SET current_amount = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+        (new_val, now_iso, int(target_row["id"]), user_id),
+    )
+    return True
+
+
+def reconcile_savings_goal_for_transaction_edit(
+    user_id: Any,
+    old_tx: Any,
+    new_tx: Dict[str, Any],
+    db: Any,
+) -> None:
+    """
+    Refund/deduct `savings_goals.current_amount` when editing a transaction's
+    type, amount, from_savings flag, or linked savings target (within caller's
+    active DB transaction).
+    """
+    if db is None or not user_id or old_tx is None:
+        return
+
+    old_goal, old_effect = _tx_savings_goal_delta(
+        _row_get(old_tx, "type"),
+        _row_get(old_tx, "amount"),
+        _row_get(old_tx, "from_savings", 0),
+        _row_get(old_tx, "tags"),
+    )
+    new_goal, new_effect = _tx_savings_goal_delta(
+        new_tx.get("type"),
+        new_tx.get("amount"),
+        new_tx.get("from_savings", 0),
+        new_tx.get("tags"),
+    )
+
+    if old_goal and new_goal and old_goal.casefold() == new_goal.casefold():
+        net_delta = new_effect - old_effect
+        if abs(net_delta) >= 1e-9:
+            adjust_savings_goal_balance_by_name(user_id, new_goal, net_delta, db)
+        return
+
+    if old_goal and abs(old_effect) >= 1e-9:
+        adjust_savings_goal_balance_by_name(user_id, old_goal, -old_effect, db)
+    if new_goal and abs(new_effect) >= 1e-9:
+        adjust_savings_goal_balance_by_name(user_id, new_goal, new_effect, db)
+
+
+def reverse_savings_goal_for_transaction_delete(
+    user_id: Any,
+    tx: Any,
+    db: Any,
+) -> None:
+    """
+    Reverse a transaction's `savings_goals.current_amount` effect when the
+    transaction is soft-deleted (within caller's active DB transaction).
+    """
+    if db is None or not user_id or tx is None:
+        return
+
+    old_goal, old_effect = _tx_savings_goal_delta(
+        _row_get(tx, "type"),
+        _row_get(tx, "amount"),
+        _row_get(tx, "from_savings", 0),
+        _row_get(tx, "tags"),
+    )
+    if old_goal and abs(old_effect) >= 1e-9:
+        adjust_savings_goal_balance_by_name(user_id, old_goal, -old_effect, db)
+
+
 def sync_savings_goals(
     user_id: int,
     incoming_goals: Any,
@@ -894,13 +1037,14 @@ def get_fixed_savings_balances(user_id: int, db: Any = None) -> List[Dict[str, A
         raw_cat = str(_row_get(r, "category", "") or "").strip()
         note_part = str(_row_get(r, "note", "") or "").strip()
         category = raw_cat or "储蓄"
-        name = raw_cat if not note_part else f"{raw_cat} - {note_part}"
+        name = category if not note_part else f"{category} - {note_part}"
         items.append({
             "id": _row_get(r, "id"),
             "name": name,
             "name_lower": name.lower(),
             "note_lower": note_part.lower(),
             "category": category,
+            "category_lower": category.lower(),
             "monthly_amount": round(float(_row_get(r, "amount", 0.0) or 0.0), 2),
             "deposited": 0.0,
             "deducted": 0.0,
@@ -913,7 +1057,7 @@ def get_fixed_savings_balances(user_id: int, db: Any = None) -> List[Dict[str, A
     try:
         tx_rows = db.execute(
             """
-            SELECT type, category, amount, note, tags, COALESCE(from_savings, 0) AS from_savings
+            SELECT type, category, amount, note, tags, source, COALESCE(from_savings, 0) AS from_savings
             FROM transactions
             WHERE user_id = ? AND deleted_at IS NULL AND type IN ('savings', 'expense')
             """,
@@ -930,17 +1074,21 @@ def get_fixed_savings_balances(user_id: int, db: Any = None) -> List[Dict[str, A
             continue
         tx_tags = str(_row_get(tx, "tags", "") or "")
         tx_tags_lower = tx_tags.lower()
-        tx_note_lower = str(_row_get(tx, "note", "") or "").lower()
+        tx_note_lower = str(_row_get(tx, "note", "") or "").strip().lower()
+        tx_cat_lower = (str(_row_get(tx, "category", "") or "").strip() or "储蓄").lower()
+        tx_source_lower = str(_row_get(tx, "source", "") or "").strip().lower()
         tagged_fixed_name = extract_fixed_savings_name_from_tags(tx_tags)
         tagged_fixed_lower = tagged_fixed_name.lower() if tagged_fixed_name else ""
 
         if tx_type == "savings":
             matched_item = None
+            # 1) Explicit 固定储蓄:<name> tag
             if tagged_fixed_lower:
                 for item in items_by_len:
                     if item["name_lower"] == tagged_fixed_lower:
                         matched_item = item
                         break
+            # 2) #fixed_savings tag + note or category match
             if matched_item is None and "#fixed_savings" in tx_tags_lower:
                 for item in items_by_len:
                     if (
@@ -949,6 +1097,27 @@ def get_fixed_savings_balances(user_id: int, db: Any = None) -> List[Dict[str, A
                     ):
                         matched_item = item
                         break
+                if matched_item is None:
+                    for item in items_by_len:
+                        if item["category_lower"] == tx_cat_lower and (
+                            (item["note_lower"] and item["note_lower"] in tx_note_lower)
+                            or (not item["note_lower"] and not tx_note_lower)
+                        ):
+                            matched_item = item
+                            break
+            # 3) tx.category == rule.category + matching note (including empty note when source='recurring')
+            if matched_item is None:
+                for item in items_by_len:
+                    if item["category_lower"] != tx_cat_lower:
+                        continue
+                    if item["note_lower"]:
+                        if tx_note_lower == item["note_lower"]:
+                            matched_item = item
+                            break
+                    elif tx_source_lower == "recurring" and not tx_note_lower:
+                        matched_item = item
+                        break
+            # 4) Fallback: non-generic fixed savings name in note
             if matched_item is None:
                 for item in items_by_len:
                     if (

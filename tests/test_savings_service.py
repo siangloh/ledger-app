@@ -1,7 +1,15 @@
 """Unit and integration tests for Fixed Savings balance calculation and tag helpers."""
 import sqlite3
 
-from services.native_api_service import get_native_tools_summary
+from core.utils import generate_due_recurring
+from services.native_api_service import (
+    add_native_transaction,
+    delete_native_transaction,
+    get_native_overview_summary,
+    get_native_tools_summary,
+    get_native_transactions_list,
+    update_native_transaction_full,
+)
 from services.savings_service import (
     FIXED_SAVINGS_TAG_PREFIX,
     create_savings_goal,
@@ -308,5 +316,278 @@ def test_web_and_native_fixed_savings_picker_and_overview(flask_app, logged_in_c
             db.execute("DELETE FROM recurring_rules WHERE id = ?", (rule_id,))
         if goal_id:
             db.execute("DELETE FROM savings_goals WHERE id = ?", (goal_id,))
+        db.commit()
+        db.close()
+
+
+def test_high1_goal_fixed_savings_edit_refund_deduct_and_delete(flask_app, logged_in_client, admin_user_id):
+    """HIGH-1 & MEDIUM-2/3: Editing between Goal <-> Fixed Savings <-> General <-> OFF and soft-deleting reconciles savings_goals.current_amount."""
+    db = sqlite3.connect(flask_app.DB_PATH)
+    db.row_factory = sqlite3.Row
+    goal_id = None
+    web_tx_id = None
+    native_tx_id = None
+    try:
+        goal = create_savings_goal(
+            user_id=admin_user_id,
+            name="回归测试目标",
+            target_amount=2000.0,
+            current_amount=500.0,
+            db=db,
+        )
+        goal_id = goal["id"]
+
+        # --- Web Flow ---
+        # 1) Create expense linked to Savings Goal (500 - 100 = 400)
+        add_resp = logged_in_client.post(
+            "/transactions/add",
+            data={
+                "type": "expense",
+                "date": "2026-08-15",
+                "category": "医疗",
+                "amount": "100",
+                "note": "测试目标扣款",
+                "from_savings": "1",
+                "savings_goal_id": str(goal_id),
+                "tags": "",
+            },
+            headers={"X-Requested-With": "XMLHttpRequest", "Accept": "application/json"},
+        )
+        assert add_resp.status_code == 200
+        add_json = add_resp.get_json()
+        assert add_json["ok"] is True
+        web_tx_id = add_json["transaction"]["id"]
+
+        g_amt = float(db.execute("SELECT current_amount FROM savings_goals WHERE id = ?", (goal_id,)).fetchone()["current_amount"])
+        assert g_amt == 400.0
+
+        # 2) Edit: Goal -> Fixed Savings refunds Goal (+100 -> 500) & updates from_savings_category
+        edit1 = logged_in_client.post(
+            f"/records/{web_tx_id}/edit",
+            data={
+                "type": "expense",
+                "date": "2026-08-15",
+                "category": "医疗",
+                "amount": "100",
+                "note": "切到固定储蓄",
+                "from_savings": "1",
+                "savings_goal_id": "fixed:应急金",
+                "tags": add_json["transaction"]["tags"],
+            },
+            headers={"X-Requested-With": "XMLHttpRequest", "Accept": "application/json"},
+        )
+        assert edit1.status_code == 200
+        assert edit1.get_json()["ok"] is True
+        g_amt = float(db.execute("SELECT current_amount FROM savings_goals WHERE id = ?", (goal_id,)).fetchone()["current_amount"])
+        assert g_amt == 500.0
+        tx_row = db.execute("SELECT from_savings_category, tags FROM transactions WHERE id = ?", (web_tx_id,)).fetchone()
+        assert tx_row["from_savings_category"] == "应急金"
+        assert "固定储蓄:应急金" in tx_row["tags"]
+
+        # 3) Edit: Fixed Savings -> Goal with new amount 120 deducts Goal (500 - 120 = 380)
+        edit2 = logged_in_client.post(
+            f"/records/{web_tx_id}/edit",
+            data={
+                "type": "expense",
+                "date": "2026-08-15",
+                "category": "医疗",
+                "amount": "120",
+                "note": "切回储蓄目标",
+                "from_savings": "1",
+                "savings_goal_id": str(goal_id),
+                "tags": tx_row["tags"],
+            },
+            headers={"X-Requested-With": "XMLHttpRequest", "Accept": "application/json"},
+        )
+        assert edit2.status_code == 200
+        assert edit2.get_json()["ok"] is True
+        g_amt = float(db.execute("SELECT current_amount FROM savings_goals WHERE id = ?", (goal_id,)).fetchone()["current_amount"])
+        assert g_amt == 380.0
+        tx_row2 = db.execute("SELECT from_savings_category, tags FROM transactions WHERE id = ?", (web_tx_id,)).fetchone()
+        assert tx_row2["from_savings_category"] == "回归测试目标"
+
+        # 4) Edit: Change amount 120 -> 150 on same Goal (380 - 30 = 350)
+        edit3 = logged_in_client.post(
+            f"/records/{web_tx_id}/edit",
+            data={
+                "type": "expense",
+                "date": "2026-08-15",
+                "category": "医疗",
+                "amount": "150",
+                "note": "修改金额",
+                "from_savings": "1",
+                "savings_goal_id": str(goal_id),
+                "tags": tx_row2["tags"],
+            },
+            headers={"X-Requested-With": "XMLHttpRequest", "Accept": "application/json"},
+        )
+        assert edit3.status_code == 200
+        g_amt = float(db.execute("SELECT current_amount FROM savings_goals WHERE id = ?", (goal_id,)).fetchone()["current_amount"])
+        assert g_amt == 350.0
+
+        # 5) Soft-delete via Web refunds Goal (350 + 150 = 500)
+        del_resp = logged_in_client.post(
+            f"/records/{web_tx_id}/delete",
+            headers={"X-Requested-With": "XMLHttpRequest", "Accept": "application/json"},
+        )
+        assert del_resp.status_code == 200
+        assert del_resp.get_json()["ok"] is True
+        g_amt = float(db.execute("SELECT current_amount FROM savings_goals WHERE id = ?", (goal_id,)).fetchone()["current_amount"])
+        assert g_amt == 500.0
+
+        # --- Native API Flow ---
+        # 6) Add native expense linked to Goal (500 - 80 = 420)
+        n_add = add_native_transaction(
+            user_id=admin_user_id,
+            data={
+                "type": "expense",
+                "date": "2026-08-16",
+                "category": "餐饮",
+                "amount": 80.0,
+                "note": "原生目标扣款",
+                "from_savings": True,
+                "savings_goal_id": str(goal_id),
+            },
+            db=db,
+        )
+        assert n_add["ok"] is True
+        native_tx_id = n_add["id"]
+        g_amt = float(db.execute("SELECT current_amount FROM savings_goals WHERE id = ?", (goal_id,)).fetchone()["current_amount"])
+        assert g_amt == 420.0
+
+        # 7) Native edit: Goal -> Fixed Savings refunds Goal (420 + 80 = 500) & exposes fixed_savings_name in list/overview
+        n_edit1 = update_native_transaction_full(
+            user_id=admin_user_id,
+            tx_id=native_tx_id,
+            data={
+                "type": "expense",
+                "date": "2026-08-16",
+                "category": "餐饮",
+                "amount": 80.0,
+                "note": "原生切固定储蓄",
+                "from_savings": True,
+                "savings_goal_id": "fixed:应急金",
+            },
+            db=db,
+        )
+        assert n_edit1["ok"] is True
+        g_amt = float(db.execute("SELECT current_amount FROM savings_goals WHERE id = ?", (goal_id,)).fetchone()["current_amount"])
+        assert g_amt == 500.0
+        n_row = db.execute("SELECT from_savings_category, tags FROM transactions WHERE id = ?", (native_tx_id,)).fetchone()
+        assert n_row["from_savings_category"] == "应急金"
+
+        overview = get_native_overview_summary(user_id=admin_user_id, selected_month="2026-08", db=db)
+        recent_match = next(x for x in overview["recent_transactions"] if x["id"] == native_tx_id)
+        assert recent_match["fixed_savings_name"] == "应急金"
+
+        tx_list = get_native_transactions_list(user_id=admin_user_id, month="2026-08", db=db)
+        list_match = next(x for x in tx_list["items"] if x["id"] == native_tx_id)
+        assert list_match["fixed_savings_name"] == "应急金"
+
+        # 8) Native edit: Fixed Savings -> Goal deducts Goal (500 - 60 = 440), then delete refunds Goal (440 + 60 = 500)
+        n_edit2 = update_native_transaction_full(
+            user_id=admin_user_id,
+            tx_id=native_tx_id,
+            data={
+                "type": "expense",
+                "date": "2026-08-16",
+                "category": "餐饮",
+                "amount": 60.0,
+                "note": "原生切回目标",
+                "from_savings": True,
+                "savings_goal_id": str(goal_id),
+            },
+            db=db,
+        )
+        assert n_edit2["ok"] is True
+        g_amt = float(db.execute("SELECT current_amount FROM savings_goals WHERE id = ?", (goal_id,)).fetchone()["current_amount"])
+        assert g_amt == 440.0
+
+        n_del = delete_native_transaction(user_id=admin_user_id, tx_id=native_tx_id, db=db)
+        assert n_del["ok"] is True
+        g_amt = float(db.execute("SELECT current_amount FROM savings_goals WHERE id = ?", (goal_id,)).fetchone()["current_amount"])
+        assert g_amt == 500.0
+    finally:
+        for tid in (web_tx_id, native_tx_id):
+            if tid:
+                db.execute("DELETE FROM transactions WHERE id = ?", (tid,))
+        if goal_id:
+            db.execute("DELETE FROM savings_goals WHERE id = ?", (goal_id,))
+        db.commit()
+        db.close()
+
+
+def test_high2_generate_due_recurring_and_legacy_deposit_matching(flask_app, admin_user_id):
+    """HIGH-2 & Low-1: generate_due_recurring tags savings rules and get_fixed_savings_balances matches both new & legacy recurring deposits."""
+    db = sqlite3.connect(flask_app.DB_PATH)
+    db.row_factory = sqlite3.Row
+    rule_ids = []
+    tx_ids = []
+    try:
+        # Rule 1: empty note -> name '定存测试A'
+        c1 = db.execute(
+            "INSERT INTO recurring_rules (user_id, type, category, amount, note, day_of_month, is_active, created_at) "
+            "VALUES (?, 'savings', '定存测试A', 500.0, '', 5, 1, '2026-01-01T00:00:00')",
+            (str(admin_user_id),),
+        )
+        rule_ids.append(c1.lastrowid)
+        # Rule 2: non-empty note -> name '定存测试A - 医疗'
+        c2 = db.execute(
+            "INSERT INTO recurring_rules (user_id, type, category, amount, note, day_of_month, is_active, created_at) "
+            "VALUES (?, 'savings', '定存测试A', 300.0, '医疗', 6, 1, '2026-01-01T00:00:00')",
+            (str(admin_user_id),),
+        )
+        rule_ids.append(c2.lastrowid)
+        # Rule 3: empty category guard -> fallback '储蓄 - 兜底'
+        c3 = db.execute(
+            "INSERT INTO recurring_rules (user_id, type, category, amount, note, day_of_month, is_active, created_at) "
+            "VALUES (?, 'savings', '', 200.0, '兜底', 7, 1, '2026-01-01T00:00:00')",
+            (str(admin_user_id),),
+        )
+        rule_ids.append(c3.lastrowid)
+        db.commit()
+
+        # Run generate_due_recurring within Flask app context
+        with flask_app.app.app_context():
+            generated = generate_due_recurring(user_id=admin_user_id)
+        assert generated >= 3
+
+        gen_rows = db.execute(
+            "SELECT id, category, note, tags, source FROM transactions WHERE user_id = ? AND source = 'recurring' AND category IN ('定存测试A', '')",
+            (str(admin_user_id),),
+        ).fetchall()
+        tx_ids.extend([r["id"] for r in gen_rows])
+        tags_by_key = {(r["category"], r["note"]): r["tags"] for r in gen_rows}
+        assert "#fixed_savings" in (tags_by_key[("定存测试A", "")] or "")
+        assert "固定储蓄:定存测试A" in (tags_by_key[("定存测试A", "")] or "")
+        assert "固定储蓄:定存测试A - 医疗" in (tags_by_key[("定存测试A", "医疗")] or "")
+        assert "固定储蓄:储蓄 - 兜底" in (tags_by_key[("", "兜底")] or "")
+
+        # Also insert legacy untagged recurring deposits (tags=NULL, source='recurring')
+        l1 = db.execute(
+            "INSERT INTO transactions (user_id, date, type, category, amount, note, source, created_at, tags) "
+            "VALUES (?, '2026-02-05', 'savings', '定存测试A', 500.0, '', 'recurring', '2026-02-05T00:00:00', NULL)",
+            (str(admin_user_id),),
+        )
+        tx_ids.append(l1.lastrowid)
+        l2 = db.execute(
+            "INSERT INTO transactions (user_id, date, type, category, amount, note, source, created_at, tags) "
+            "VALUES (?, '2026-02-06', 'savings', '定存测试A', 300.0, '医疗', 'recurring', '2026-02-06T00:00:00', NULL)",
+            (str(admin_user_id),),
+        )
+        tx_ids.append(l2.lastrowid)
+        db.commit()
+
+        balances = get_fixed_savings_balances(user_id=admin_user_id, db=db)
+        by_name = {b["name"]: b for b in balances}
+        assert by_name["定存测试A"]["deposited"] == 1000.0
+        assert by_name["定存测试A - 医疗"]["deposited"] == 600.0
+        assert by_name["储蓄 - 兜底"]["deposited"] == 200.0
+        assert by_name["储蓄 - 兜底"]["category"] == "储蓄"
+    finally:
+        for tid in tx_ids:
+            db.execute("DELETE FROM transactions WHERE id = ?", (tid,))
+        for rid in rule_ids:
+            db.execute("DELETE FROM recurring_rules WHERE id = ?", (rid,))
         db.commit()
         db.close()

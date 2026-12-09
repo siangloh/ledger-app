@@ -715,4 +715,121 @@ class SavingsAndReportTest {
         assertEquals(4, allWithDisabled.size)
         assertEquals("定期存款 - 旧计划", allWithDisabled.first { it.id == "fs_disabled" }.name)
     }
+
+    @Test
+    fun fixedSavings_explicitTagPriorityCategorySuffixAndCommaSanitization() {
+        val commaRule = RecurringBill(
+            id = "fs_comma",
+            title = "日本, 欧洲",
+            amount = 600.0,
+            type = "savings",
+            category = "旅游, 基金",
+            accountId = 1,
+            dayOfMonth = 1,
+            enabled = true
+        )
+        val sanitizedName = SharedLedgerEngine.fixedSavingsDisplayName(commaRule.category, commaRule.title)
+        assertEquals("旅游 基金 - 日本 欧洲", sanitizedName)
+
+        val rules = listOf(
+            RecurringBill(
+                id = "fs_short",
+                title = "",
+                amount = 300.0,
+                type = "savings",
+                category = "应急基金",
+                accountId = 1,
+                dayOfMonth = 1,
+                enabled = true
+            ),
+            RecurringBill(
+                id = "fs_long",
+                title = "医疗备用",
+                amount = 500.0,
+                type = "savings",
+                category = "应急基金",
+                accountId = 1,
+                dayOfMonth = 5,
+                enabled = true
+            ),
+            commaRule
+        )
+
+        val depositTagForComma = "#fixed_savings,${SharedLedgerEngine.TAG_FIXED_SAVINGS_PREFIX}$sanitizedName"
+        val deductTagForComma = SharedLedgerEngine.withSavingsDeductTag(
+            tags = "",
+            enabled = true,
+            fixedSavingsName = sanitizedName
+        )
+        assertEquals(sanitizedName, SharedLedgerEngine.extractFixedSavingsName(depositTagForComma))
+        assertEquals(sanitizedName, SharedLedgerEngine.extractFixedSavingsName(deductTagForComma))
+
+        val txs = listOf(
+            // Explicit tag for shorter rule must win even when note contains longer rule's full name
+            LocalTransaction(
+                id = 10,
+                date = "2026-11-01",
+                type = "savings",
+                category = "应急基金",
+                amount = 400.0,
+                note = "应急基金 - 医疗备用 转存",
+                tags = "#fixed_savings,固定储蓄:应急基金"
+            ),
+            // Fallback category + note suffix match for longer rule (note only has suffix "医疗备用")
+            LocalTransaction(
+                id = 11,
+                date = "2026-11-05",
+                type = "savings",
+                category = "应急基金",
+                amount = 250.0,
+                note = "医疗备用",
+                tags = "#fixed_savings"
+            ),
+            // Fallback tx.category match for non-generic rule without noteSuffix
+            LocalTransaction(
+                id = 12,
+                date = "2026-11-06",
+                type = "savings",
+                category = "应急基金",
+                amount = 150.0,
+                note = "手动补存"
+            ),
+            // Comma-sanitized deposit & deduction
+            LocalTransaction(
+                id = 13,
+                date = "2026-11-07",
+                type = "savings",
+                category = commaRule.category,
+                amount = 600.0,
+                note = commaRule.title,
+                tags = depositTagForComma
+            ),
+            LocalTransaction(
+                id = 14,
+                date = "2026-11-08",
+                type = "expense",
+                category = "旅行",
+                amount = 180.0,
+                note = "机票",
+                tags = deductTagForComma
+            )
+        )
+
+        val balances = SharedLedgerEngine.computeFixedSavingsBalances(rules, txs)
+        val shortItem = balances.first { it.id == "fs_short" }
+        assertEquals(550.0, shortItem.deposited)
+        assertEquals(0.0, shortItem.deducted)
+        assertEquals(550.0, shortItem.availableBalance)
+
+        val longItem = balances.first { it.id == "fs_long" }
+        assertEquals(250.0, longItem.deposited)
+        assertEquals(0.0, longItem.deducted)
+        assertEquals(250.0, longItem.availableBalance)
+
+        val commaItem = balances.first { it.id == "fs_comma" }
+        assertEquals("旅游 基金 - 日本 欧洲", commaItem.name)
+        assertEquals(600.0, commaItem.deposited)
+        assertEquals(180.0, commaItem.deducted)
+        assertEquals(420.0, commaItem.availableBalance)
+    }
 }

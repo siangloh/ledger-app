@@ -6524,8 +6524,9 @@ window.toggleBudgetDashExpand = function () {
       const preselectFixedName = (sel.dataset && sel.dataset.preselectFixedName) ? sel.dataset.preselectFixedName : '';
       let html = '<option value="">一般储蓄 (不指定目标)</option>';
       let matchedVal = '';
+      const hasFixedGroup = fixedList.length > 0 || !!preselectFixedName;
       if (goalsList.length > 0) {
-        if (fixedList.length > 0) html += '<optgroup label="专项储蓄目标">';
+        if (hasFixedGroup) html += '<optgroup label="专项储蓄目标">';
         goalsList.forEach(function (g) {
           const gId = String(g.id);
           const gName = g.name || '';
@@ -6536,19 +6537,30 @@ window.toggleBudgetDashExpand = function () {
           }
           html += `<option value="${escapeHtml(gId)}" data-goal-name="${escapeHtml(gName)}">${escapeHtml(emoji)} ${escapeHtml(gName)} (${escapeHtml(sym)} ${curAmt})</option>`;
         });
-        if (fixedList.length > 0) html += '</optgroup>';
+        if (hasFixedGroup) html += '</optgroup>';
       }
-      if (fixedList.length > 0) {
+      let hasPreselectFixed = false;
+      if (fixedList.length > 0 || preselectFixedName) {
         html += '<optgroup label="固定储蓄">';
         fixedList.forEach(function (fs) {
           const fName = fs.name || '';
           const fVal = 'fixed:' + fName;
           const availAmt = Number(fs.available_balance || 0).toFixed(2);
-          if (!prevVal && !matchedVal && preselectFixedName && fName === preselectFixedName) {
-            matchedVal = fVal;
+          if (preselectFixedName && fName === preselectFixedName) {
+            hasPreselectFixed = true;
+            if (!prevVal && !matchedVal) {
+              matchedVal = fVal;
+            }
           }
           html += `<option value="${escapeHtml(fVal)}" data-fixed-savings-name="${escapeHtml(fName)}">💰 ${escapeHtml(fName)} (可用 ${escapeHtml(sym)} ${availAmt})</option>`;
         });
+        if (preselectFixedName && !hasPreselectFixed) {
+          const fVal = 'fixed:' + preselectFixedName;
+          if (!prevVal && !matchedVal) {
+            matchedVal = fVal;
+          }
+          html += `<option value="${escapeHtml(fVal)}" data-fixed-savings-name="${escapeHtml(preselectFixedName)}">💰 ${escapeHtml(preselectFixedName)} (已停用)</option>`;
+        }
         html += '</optgroup>';
       }
       sel.innerHTML = html;
@@ -6564,8 +6576,12 @@ window.toggleBudgetDashExpand = function () {
     });
   }
 
-  window.ensureSavingsGoalsLoaded = async function () {
-    if (_savingsGoalsLoaded) {
+  window.invalidateSavingsGoalsCache = function () {
+    _savingsGoalsLoaded = false;
+  };
+
+  window.ensureSavingsGoalsLoaded = async function (forceRefresh) {
+    if (_savingsGoalsLoaded && !forceRefresh) {
       return _savingsGoalsCache;
     }
     try {

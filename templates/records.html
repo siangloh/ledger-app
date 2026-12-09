@@ -463,6 +463,9 @@ function confirmBatchDelete() {
             .then(data => {
               if (typeof finishProgressBar === 'function') finishProgressBar();
               if (data.ok) {
+                if (typeof window.invalidateSavingsGoalsCache === 'function') {
+                  window.invalidateSavingsGoalsCache();
+                }
                 rows.forEach(r => r.remove());
                 updateBatchBar();
                 if (data.undo_url) {
@@ -614,6 +617,9 @@ function confirmSingleDelete(actionUrl, detailText, btnEl) {
             .then(data => {
               if (typeof finishProgressBar === 'function') finishProgressBar();
               if (data.ok) {
+                if (typeof window.invalidateSavingsGoalsCache === 'function') {
+                  window.invalidateSavingsGoalsCache();
+                }
                 if (row) row.remove();
                 updateBatchBar();
                 if (data.undo_url) {
@@ -1048,8 +1054,9 @@ async function openEditRecordModal(txId) {
   const preselectedFixedName = (typeof window.extractFixedSavingsName === 'function' ? window.extractFixedSavingsName(rowData.tags) : '') || '';
   const escHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let savingsGoalOptsHtml = '<option value="">一般储蓄 (不指定目标)</option>';
+  const hasFixedGroup = fixedSavingsList.length > 0 || !!preselectedFixedName;
   if (savingsGoalsList.length > 0) {
-    if (fixedSavingsList.length > 0) savingsGoalOptsHtml += '<optgroup label="专项储蓄目标">';
+    if (hasFixedGroup) savingsGoalOptsHtml += '<optgroup label="专项储蓄目标">';
     savingsGoalsList.forEach(g => {
       const gName = g.name || '';
       const isSel = (!preselectedFixedName && preselectedGoalName && gName === preselectedGoalName) ? 'selected' : '';
@@ -1057,17 +1064,23 @@ async function openEditRecordModal(txId) {
       const curAmt = Number(g.current_amount || 0).toFixed(2);
       savingsGoalOptsHtml += `<option value="${escHtml(g.id)}" data-goal-name="${escHtml(gName)}" ${isSel}>${escHtml(emoji)} ${escHtml(gName)} (${escHtml(sym)} ${curAmt})</option>`;
     });
-    if (fixedSavingsList.length > 0) savingsGoalOptsHtml += '</optgroup>';
+    if (hasFixedGroup) savingsGoalOptsHtml += '</optgroup>';
   }
-  if (fixedSavingsList.length > 0) {
+  let hasPreselectedFixed = false;
+  if (fixedSavingsList.length > 0 || preselectedFixedName) {
     savingsGoalOptsHtml += '<optgroup label="固定储蓄">';
     fixedSavingsList.forEach(fs => {
       const fName = fs.name || '';
       const fVal = 'fixed:' + fName;
       const isSel = (preselectedFixedName && fName === preselectedFixedName) ? 'selected' : '';
+      if (isSel) hasPreselectedFixed = true;
       const availAmt = Number(fs.available_balance || 0).toFixed(2);
       savingsGoalOptsHtml += `<option value="${escHtml(fVal)}" data-fixed-savings-name="${escHtml(fName)}" ${isSel}>💰 ${escHtml(fName)} (可用 ${escHtml(sym)} ${availAmt})</option>`;
     });
+    if (preselectedFixedName && !hasPreselectedFixed) {
+      const fVal = 'fixed:' + preselectedFixedName;
+      savingsGoalOptsHtml += `<option value="${escHtml(fVal)}" data-fixed-savings-name="${escHtml(preselectedFixedName)}" selected>💰 ${escHtml(preselectedFixedName)} (已停用)</option>`;
+    }
     savingsGoalOptsHtml += '</optgroup>';
   }
 
@@ -1569,6 +1582,9 @@ async function openEditRecordModal(txId) {
     .then(r => r.json())
     .then(data => {
       if (data.ok) {
+        if (typeof window.invalidateSavingsGoalsCache === 'function') {
+          window.invalidateSavingsGoalsCache();
+        }
         // 静默刷新顶栏汇总数据（无闪烁、无整页拉取）
         const fetchUrl = window.location.href + (window.location.href.includes('?') ? '&' : '?') + 'partial=1';
         fetch(fetchUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })

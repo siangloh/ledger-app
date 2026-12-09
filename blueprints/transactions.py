@@ -39,6 +39,8 @@ from services.savings_service import (
     set_savings_goal_tag,
     get_savings_goal_name_by_id,
     apply_savings_goal_link_for_transaction,
+    reconcile_savings_goal_for_transaction_edit,
+    reverse_savings_goal_for_transaction_delete,
 )
 from services.trip_service import (
     extract_trip_name,
@@ -560,7 +562,10 @@ def edit_record(tx_id):
         new_category = f.get('category')
 
         # 检查是否为 auto_track / notification 来源且修改了分类，若是则记忆商户-分类映射覆盖
-        current_tx = db.execute('SELECT source, note, category FROM transactions WHERE id=? AND user_id=?', (tx_id, user_id)).fetchone()
+        current_tx = db.execute(
+            'SELECT source, note, category, type, amount, from_savings, tags FROM transactions WHERE id=? AND user_id=?',
+            (tx_id, user_id),
+        ).fetchone()
         if current_tx and current_tx['source'] in ('auto_track', 'auto_track_confirmed', 'notification') and current_tx['note'] and new_category:
             merchant_note = current_tx['note'].strip()
             if merchant_note:
@@ -577,6 +582,8 @@ def edit_record(tx_id):
         else:
             from_savings = 1 if (tx_type == 'expense' and (raw_from_savings in (1, '1', True, 'true', 'on') or is_from_savings_tag(tags))) else 0
 
+        fixed_name = None
+        linked_goal_name = None
         if from_savings:
             if 'savings_goal_id' in f:
                 raw_gid = f.get('savings_goal_id')
@@ -590,13 +597,13 @@ def edit_record(tx_id):
                 else:
                     tags = toggle_from_savings_tag(tags, True)
             else:
-                existing_fixed = extract_fixed_savings_name_from_tags(tags)
-                existing_goal = extract_savings_goal_name(tags) if not existing_fixed else None
+                fixed_name = extract_fixed_savings_name_from_tags(tags)
+                linked_goal_name = extract_savings_goal_name(tags) if not fixed_name else None
                 tags = toggle_from_savings_tag(
                     tags,
                     True,
-                    goal_name=existing_goal,
-                    fixed_savings_name=existing_fixed,
+                    goal_name=linked_goal_name,
+                    fixed_savings_name=fixed_name,
                 )
         elif tx_type == 'savings' and 'savings_goal_id' in f:
             raw_gid = f.get('savings_goal_id')
@@ -612,7 +619,19 @@ def edit_record(tx_id):
 
         from_savings_category = (f.get('from_savings_category') or '').strip() if from_savings else None
         if from_savings and not from_savings_category:
-            from_savings_category = f.get('category') or '储蓄'
+            from_savings_category = fixed_name or linked_goal_name or f.get('category') or '储蓄'
+
+        reconcile_savings_goal_for_transaction_edit(
+            user_id=user_id,
+            old_tx=current_tx,
+            new_tx={
+                'type': tx_type,
+                'amount': amount,
+                'from_savings': from_savings,
+                'tags': tags,
+            },
+            db=db,
+        )
 
         now_iso = datetime.now().isoformat()
         account_id_val = f.get('account_id')
@@ -716,6 +735,7 @@ def delete_record(tx_id):
     )
     snapshot_id = cur.lastrowid
 
+    reverse_savings_goal_for_transaction_delete(user_id=user_id, tx=row, db=db)
     db.execute('UPDATE transactions SET deleted_at=? WHERE id=? AND user_id=?', (now_iso, tx_id, user_id))
     db.commit()
     bump_data_version('delete', {'id': tx_id, 'snapshot_id': snapshot_id, 'recycle': True}, user_id=user_id, db=db)

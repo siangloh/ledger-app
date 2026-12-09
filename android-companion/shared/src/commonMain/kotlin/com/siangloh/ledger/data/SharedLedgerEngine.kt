@@ -139,14 +139,16 @@ object SharedLedgerEngine {
     }
 
     fun fixedSavingsDisplayName(category: String, note: String): String {
-        val cleanCat = cleanCategoryName(category)
-        val cleanNote = note.trim()
+        val cleanCat = cleanCategoryName(category).replace(',', ' ').replace(Regex("\\s+"), " ").trim()
+        val cleanNote = note.replace(',', ' ').replace(Regex("\\s+"), " ").trim()
         return if (cleanNote.isBlank()) cleanCat else "$cleanCat - $cleanNote"
     }
 
     private data class FixedSavingsRuleCandidate(
         val rule: RecurringBill,
         val name: String,
+        val category: String,
+        val noteSuffix: String,
         val isGeneric: Boolean
     )
 
@@ -161,10 +163,14 @@ object SharedLedgerEngine {
         if (targetRules.isEmpty()) return emptyList()
 
         val candidates = targetRules.map { rule ->
+            val cleanCat = cleanCategoryName(rule.category).replace(',', ' ').replace(Regex("\\s+"), " ").trim()
+            val cleanNote = rule.title.replace(',', ' ').replace(Regex("\\s+"), " ").trim()
             val name = fixedSavingsDisplayName(rule.category, rule.title)
             FixedSavingsRuleCandidate(
                 rule = rule,
                 name = name,
+                category = cleanCat,
+                noteSuffix = cleanNote,
                 isGeneric = name.lowercase() in GENERIC_FIXED_SAVINGS_NAMES
             )
         }
@@ -177,11 +183,31 @@ object SharedLedgerEngine {
             when (tx.type) {
                 "savings" -> {
                     val txFixedName = extractFixedSavingsName(tx.tags)
-                    val hasFixedTag = tx.tags.contains("#fixed_savings", ignoreCase = true)
-                    val matched = candidatesByLongestName.firstOrNull { cand ->
-                        (txFixedName != null && txFixedName.equals(cand.name, ignoreCase = true)) ||
-                            (hasFixedTag && tx.note.contains(cand.name, ignoreCase = true)) ||
-                            (!cand.isGeneric && tx.note.contains(cand.name, ignoreCase = true))
+                    val explicitMatched = if (txFixedName != null) {
+                        candidatesByLongestName.firstOrNull { cand ->
+                            txFixedName.equals(cand.name, ignoreCase = true)
+                        }
+                    } else {
+                        null
+                    }
+                    val matched = explicitMatched ?: run {
+                        val hasFixedTag = tx.tags.contains("#fixed_savings", ignoreCase = true)
+                        val txNote = tx.note.replace(',', ' ').replace(Regex("\\s+"), " ").trim()
+                        val txCat = cleanCategoryName(tx.category).replace(',', ' ').replace(Regex("\\s+"), " ").trim()
+                        val txDisplay = fixedSavingsDisplayName(tx.category, tx.note)
+                        candidatesByLongestName.firstOrNull { cand ->
+                            val allowMatch = hasFixedTag || !cand.isGeneric
+                            if (!allowMatch) {
+                                false
+                            } else {
+                                txNote.contains(cand.name, ignoreCase = true) ||
+                                    txDisplay.equals(cand.name, ignoreCase = true) ||
+                                    (cand.noteSuffix.isNotEmpty() &&
+                                        txCat.equals(cand.category, ignoreCase = true) &&
+                                        txNote.contains(cand.noteSuffix, ignoreCase = true)) ||
+                                    (cand.noteSuffix.isEmpty() && txCat.equals(cand.name, ignoreCase = true))
+                            }
+                        }
                     }
                     if (matched != null) {
                         depositedById[matched.rule.id] = (depositedById[matched.rule.id] ?: 0.0) + tx.amount

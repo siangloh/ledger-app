@@ -897,8 +897,13 @@ def test_add_expense_from_specific_savings_goal_and_cross_user_isolation(logged_
         created_tx_ids.append(sav_tx_id)
 
         r_goals2 = logged_in_client.get("/api/savings-goals")
-        g2_after = next(g for g in r_goals2.get_json()["goals"] if g["id"] == g2_id)
-        assert g2_after["current_amount"] == 650.0
+        goals_after = r_goals2.get_json()["goals"]
+        g1_reconciled = next(g for g in goals_after if g["id"] == g1_id)
+        g2_after = next(g for g in goals_after if g["id"] == g2_id)
+        # Step 2 switched 320.50 expense from g1 -> g2 (refunding g1 back to 1000.0, deducting g2 to 179.5),
+        # then step 4 added 150.0 savings to g2 -> 329.5.
+        assert g1_reconciled["current_amount"] == 1000.0
+        assert g2_after["current_amount"] == 329.5
     finally:
         logged_in_client.delete(f"/api/savings-goals/{g1_id}")
         logged_in_client.delete(f"/api/savings-goals/{g2_id}")

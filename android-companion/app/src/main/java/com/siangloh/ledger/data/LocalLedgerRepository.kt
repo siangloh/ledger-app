@@ -1833,48 +1833,134 @@ object LocalLedgerRepository {
         }
     }
 
+    private data class FixedSavingsCandidate(
+        val record: FixedSavingsRecord,
+        val trimmedName: String,
+        val trimmedCategory: String,
+        val noteSuffix: String
+    )
+
+    private data class FixedSavingsTxView(
+        val type: String,
+        val category: String,
+        val amount: Double,
+        val note: String,
+        val tags: String
+    )
+
+    private fun extractFixedSavingsNoteSuffix(name: String, category: String): String {
+        val trimmedName = name.trim()
+        val trimmedCat = category.trim()
+        if (trimmedCat.isNotEmpty()) {
+            val prefix = "$trimmedCat - "
+            if (trimmedName.startsWith(prefix, ignoreCase = true)) {
+                return trimmedName.substring(prefix.length).trim()
+            }
+        }
+        val sepIdx = trimmedName.indexOf(" - ")
+        if (sepIdx >= 0) {
+            return trimmedName.substring(sepIdx + 3).trim()
+        }
+        return ""
+    }
+
     suspend fun computeFixedSavingsBalances(
         context: Context,
         records: List<FixedSavingsRecord>
     ): List<FixedSavingsRecord> = withContext(Dispatchers.IO) {
         if (records.isEmpty()) return@withContext records
-        val allTxs = try {
-            AppDatabase.getInstance(context).localTransactionDao().getAll()
+        val db = AppDatabase.getInstance(context)
+        val localTxs = try {
+            db.localTransactionDao().getAll()
         } catch (e: Exception) {
             Log.w(TAG, "computeFixedSavingsBalances failed to read local transactions: ${e.message}", e)
             return@withContext records
         }
+        val pendingTxs = try {
+            db.pendingTransactionDao().getAllLocalTransactions()
+        } catch (e: Exception) {
+            Log.w(TAG, "computeFixedSavingsBalances failed to read pending transactions: ${e.message}", e)
+            emptyList()
+        }
 
-        val activeCandidates = records
-            .filter { it.isActive && it.name.trim().isNotEmpty() }
-            .sortedByDescending { it.name.trim().length }
+        val allTxViews = ArrayList<FixedSavingsTxView>(localTxs.size + pendingTxs.size)
+        for (tx in localTxs) {
+            allTxViews.add(FixedSavingsTxView(tx.type, tx.category, tx.amount, tx.note, tx.tags))
+        }
+        for (ptx in pendingTxs) {
+            allTxViews.add(FixedSavingsTxView(ptx.type, ptx.category, ptx.amount, ptx.note, ptx.tags))
+        }
+
+        val allCandidates = records
+            .filter { it.name.trim().isNotEmpty() }
+            .map { rec ->
+                FixedSavingsCandidate(
+                    record = rec,
+                    trimmedName = rec.name.trim(),
+                    trimmedCategory = rec.category.trim(),
+                    noteSuffix = extractFixedSavingsNoteSuffix(rec.name, rec.category)
+                )
+            }
+            .sortedWith(
+                compareByDescending<FixedSavingsCandidate> { it.record.isActive }
+                    .thenByDescending { it.trimmedName.length }
+            )
+        val activeCandidates = allCandidates.filter { it.record.isActive }
 
         val depositedById = HashMap<Int, Double>()
         val deductedById = HashMap<Int, Double>()
 
-        for (tx in allTxs) {
+        fun matchByExplicitTag(taggedName: String): FixedSavingsRecord? {
+            return activeCandidates.firstOrNull {
+                it.trimmedName.equals(taggedName, ignoreCase = true) ||
+                    (it.noteSuffix.isNotEmpty() && it.noteSuffix.equals(taggedName, ignoreCase = true))
+            }?.record ?: allCandidates.firstOrNull {
+                it.trimmedName.equals(taggedName, ignoreCase = true) ||
+                    (it.noteSuffix.isNotEmpty() && it.noteSuffix.equals(taggedName, ignoreCase = true))
+            }?.record
+        }
+
+        for (tx in allTxViews) {
             if (tx.amount <= 0.0) continue
+            val txNoteTrimmed = tx.note.trim()
+            val txCategoryTrimmed = tx.category.trim()
             when (tx.type) {
                 "savings" -> {
                     val taggedName = extractFixedSavingsName(tx.tags)
-                    val matched = when {
-                        taggedName != null -> activeCandidates.firstOrNull {
-                            it.name.trim().equals(taggedName, ignoreCase = true)
-                        }
-                        else -> null
-                    } ?: run {
-                        if (tx.tags.contains("#fixed_savings", ignoreCase = true)) {
-                            activeCandidates.firstOrNull {
-                                tx.note.contains(it.name.trim(), ignoreCase = true)
+                    val matched = (if (taggedName != null) matchByExplicitTag(taggedName) else null)
+                        ?: run {
+                            if (tx.tags.contains("#fixed_savings", ignoreCase = true)) {
+                                activeCandidates.firstOrNull { cand ->
+                                    tx.note.contains(cand.trimmedName, ignoreCase = true) ||
+                                        (cand.noteSuffix.isNotEmpty() && tx.note.contains(cand.noteSuffix, ignoreCase = true)) ||
+                                        (cand.trimmedCategory.isNotEmpty() &&
+                                            txCategoryTrimmed.equals(cand.trimmedCategory, ignoreCase = true) &&
+                                            (cand.noteSuffix.isEmpty() || tx.note.contains(cand.noteSuffix, ignoreCase = true)))
+                                }?.record
+                            } else {
+                                null
                             }
-                        } else {
-                            null
                         }
-                    } ?: activeCandidates.firstOrNull {
-                        val trimmed = it.name.trim()
-                        trimmed.lowercase(Locale.ROOT) !in GENERIC_FIXED_SAVINGS_NAMES &&
-                            tx.note.contains(trimmed, ignoreCase = true)
-                    }
+                        ?: activeCandidates.firstOrNull { cand ->
+                            val nameMatch = cand.trimmedName.lowercase(Locale.ROOT) !in GENERIC_FIXED_SAVINGS_NAMES &&
+                                tx.note.contains(cand.trimmedName, ignoreCase = true)
+                            val suffixMatch = cand.noteSuffix.isNotEmpty() &&
+                                cand.noteSuffix.lowercase(Locale.ROOT) !in GENERIC_FIXED_SAVINGS_NAMES &&
+                                tx.note.contains(cand.noteSuffix, ignoreCase = true)
+                            nameMatch || suffixMatch
+                        }?.record
+                        ?: activeCandidates.firstOrNull { cand ->
+                            cand.trimmedCategory.isNotEmpty() &&
+                                txCategoryTrimmed.equals(cand.trimmedCategory, ignoreCase = true) &&
+                                if (cand.noteSuffix.isNotEmpty()) {
+                                    tx.note.contains(cand.noteSuffix, ignoreCase = true)
+                                } else {
+                                    tx.note.contains(cand.trimmedName, ignoreCase = true) ||
+                                        (cand.trimmedName.equals(cand.trimmedCategory, ignoreCase = true) &&
+                                            cand.trimmedCategory.lowercase(Locale.ROOT) !in GENERIC_FIXED_SAVINGS_NAMES &&
+                                            (txNoteTrimmed.isEmpty() || txNoteTrimmed.equals(cand.trimmedCategory, ignoreCase = true)))
+                                }
+                        }?.record
                     if (matched != null) {
                         depositedById[matched.id] = (depositedById[matched.id] ?: 0.0) + tx.amount
                     }
@@ -1883,11 +1969,7 @@ object LocalLedgerRepository {
                     if (isFromSavings(tx.tags)) {
                         val fsName = extractFixedSavingsName(tx.tags)
                         if (fsName != null) {
-                            val matched = activeCandidates.firstOrNull {
-                                it.name.trim().equals(fsName, ignoreCase = true)
-                            } ?: records.firstOrNull {
-                                it.name.trim().equals(fsName, ignoreCase = true)
-                            }
+                            val matched = matchByExplicitTag(fsName)
                             if (matched != null) {
                                 deductedById[matched.id] = (deductedById[matched.id] ?: 0.0) + tx.amount
                             }
@@ -2368,9 +2450,20 @@ object LocalLedgerRepository {
             list.forEach { newArr.put(it) }
             sp.edit().putString("fixed_savings_json", newArr.toString()).apply()
             val dayNum = Regex("""\d+""").find(arrivalDay)?.value?.toIntOrNull()?.coerceIn(1, 31) ?: 1
+            val trimmedCat = category.trim()
+            var tursoNote = name.trim()
+            if (trimmedCat.isNotEmpty()) {
+                val catPrefix = "$trimmedCat - "
+                while (tursoNote.startsWith(catPrefix, ignoreCase = true)) {
+                    tursoNote = tursoNote.substring(catPrefix.length).trim()
+                }
+                if (tursoNote.equals(trimmedCat, ignoreCase = true)) {
+                    tursoNote = ""
+                }
+            }
             val appCtx = context.applicationContext
             cloudSyncScope.launch {
-                TursoCloudClient.saveRecurringRule(appCtx, id, "savings", category, amount = amount, dayOfMonth = dayNum, note = name, isActive = isActive, accountId = accountId)
+                TursoCloudClient.saveRecurringRule(appCtx, id, "savings", category, amount = amount, dayOfMonth = dayNum, note = tursoNote, isActive = isActive, accountId = accountId)
             }
             Result.success(Unit)
         } catch (e: Exception) {
@@ -3169,7 +3262,7 @@ object LocalLedgerRepository {
                 cloudSyncScope.launch {
                     TursoCloudClient.restoreTransaction(appCtx, tx)
                 }
-                NativeLedgerApi.invalidateCache()
+                notifyDataChanged(context)
             }
             Result.success(Unit)
         } catch (e: Exception) {
