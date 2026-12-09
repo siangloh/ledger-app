@@ -523,4 +523,196 @@ class SavingsAndReportTest {
         assertNull(SharedLedgerEngine.extractSavingsGoalName("储蓄目标:   "))
         assertEquals("Emergency Fund", SharedLedgerEngine.extractSavingsGoalName(" #储蓄目标: Emergency Fund , 动用储蓄 "))
     }
+
+    @Test
+    fun fixedSavingsTag_extractionMutuallyExclusiveAndCleanup() {
+        assertNull(SharedLedgerEngine.extractFixedSavingsName(null))
+        assertNull(SharedLedgerEngine.extractFixedSavingsName(""))
+        assertNull(SharedLedgerEngine.extractFixedSavingsName("动用储蓄, 固定储蓄:   "))
+        assertEquals(
+            "定期存款 - 基金定投",
+            SharedLedgerEngine.extractFixedSavingsName("动用储蓄, 固定储蓄:定期存款 - 基金定投")
+        )
+        assertEquals(
+            "应急基金",
+            SharedLedgerEngine.extractFixedSavingsName("#固定储蓄： 应急基金 , 动用储蓄")
+        )
+
+        val withFixed = SharedLedgerEngine.withSavingsDeductTag(
+            tags = "travel",
+            enabled = true,
+            fixedSavingsName = " 定期存款 - 基金定投 "
+        )
+        assertEquals("travel,动用储蓄,固定储蓄:定期存款 - 基金定投", withFixed)
+        assertTrue(SharedLedgerEngine.isFromSavings(withFixed))
+        assertEquals("定期存款 - 基金定投", SharedLedgerEngine.extractFixedSavingsName(withFixed))
+        assertNull(SharedLedgerEngine.extractSavingsGoalName(withFixed))
+
+        // Switching from fixed savings to savings goal strips 固定储蓄:*
+        val switchedToGoal = SharedLedgerEngine.withSavingsDeductTag(
+            tags = withFixed,
+            enabled = true,
+            goalName = "旅行基金"
+        )
+        assertEquals("travel,动用储蓄,储蓄目标:旅行基金", switchedToGoal)
+        assertEquals("旅行基金", SharedLedgerEngine.extractSavingsGoalName(switchedToGoal))
+        assertNull(SharedLedgerEngine.extractFixedSavingsName(switchedToGoal))
+
+        // Switching from goal back to fixed savings strips 储蓄目标:*
+        val switchedBackToFixed = SharedLedgerEngine.withSavingsDeductTag(
+            tags = switchedToGoal,
+            enabled = true,
+            fixedSavingsName = "应急基金"
+        )
+        assertEquals("travel,动用储蓄,固定储蓄:应急基金", switchedBackToFixed)
+        assertNull(SharedLedgerEngine.extractSavingsGoalName(switchedBackToFixed))
+        assertEquals("应急基金", SharedLedgerEngine.extractFixedSavingsName(switchedBackToFixed))
+
+        // Disabling removes both 动用储蓄 and 固定储蓄:*
+        val disabled = SharedLedgerEngine.withSavingsDeductTag(switchedBackToFixed, enabled = false)
+        assertEquals("travel", disabled)
+        assertFalse(SharedLedgerEngine.isFromSavings(disabled))
+        assertNull(SharedLedgerEngine.extractFixedSavingsName(disabled))
+    }
+
+    @Test
+    fun computeFixedSavingsBalances_matchesDepositsAndDeductionsAccurately() {
+        val rules = listOf(
+            RecurringBill(
+                id = "fs_short",
+                title = "",
+                amount = 300.0,
+                type = "savings",
+                category = "应急基金",
+                accountId = 1,
+                dayOfMonth = 1,
+                enabled = true
+            ),
+            RecurringBill(
+                id = "fs_long",
+                title = "医疗备用",
+                amount = 500.0,
+                type = "savings",
+                category = "应急基金",
+                accountId = 1,
+                dayOfMonth = 5,
+                enabled = true
+            ),
+            RecurringBill(
+                id = "fs_generic",
+                title = "",
+                amount = 200.0,
+                type = "savings",
+                category = "储蓄",
+                accountId = 1,
+                dayOfMonth = 10,
+                enabled = true
+            ),
+            RecurringBill(
+                id = "fs_disabled",
+                title = "旧计划",
+                amount = 100.0,
+                type = "savings",
+                category = "定期存款",
+                accountId = 1,
+                dayOfMonth = 15,
+                enabled = false
+            ),
+            RecurringBill(
+                id = "bill_expense",
+                title = "房租",
+                amount = 1200.0,
+                type = "expense",
+                category = "账单",
+                accountId = 1,
+                dayOfMonth = 1,
+                enabled = true
+            )
+        )
+
+        val txs = listOf(
+            // Longest name match: should go to "应急基金 - 医疗备用", NOT "应急基金"
+            LocalTransaction(
+                id = 1,
+                date = "2026-11-05",
+                type = "savings",
+                category = "应急基金",
+                amount = 500.0,
+                note = "每月 应急基金 - 医疗备用 转入"
+            ),
+            // Exact tag match for "应急基金"
+            LocalTransaction(
+                id = 2,
+                date = "2026-11-01",
+                type = "savings",
+                category = "应急基金",
+                amount = 300.0,
+                note = "自动存钱",
+                tags = "#fixed_savings,固定储蓄:应急基金"
+            ),
+            // Generic name "储蓄" without #fixed_savings tag should NOT match arbitrary note
+            LocalTransaction(
+                id = 3,
+                date = "2026-11-10",
+                type = "savings",
+                category = "储蓄",
+                amount = 999.0,
+                note = "普通储蓄记录"
+            ),
+            // Generic name "储蓄" WITH #fixed_savings tag + note match SHOULD match
+            LocalTransaction(
+                id = 4,
+                date = "2026-11-11",
+                type = "savings",
+                category = "储蓄",
+                amount = 200.0,
+                note = "每月储蓄",
+                tags = "#fixed_savings"
+            ),
+            // Deduction from "应急基金 - 医疗备用"
+            LocalTransaction(
+                id = 5,
+                date = "2026-11-12",
+                type = "expense",
+                category = "医疗",
+                amount = 120.5,
+                note = "看病",
+                tags = "动用储蓄,固定储蓄:应急基金 - 医疗备用"
+            ),
+            // Expense with 固定储蓄 tag but WITHOUT 动用储蓄 should NOT deduct
+            LocalTransaction(
+                id = 6,
+                date = "2026-11-13",
+                type = "expense",
+                category = "医疗",
+                amount = 50.0,
+                tags = "固定储蓄:应急基金 - 医疗备用"
+            )
+        )
+
+        val activeBalances = SharedLedgerEngine.computeFixedSavingsBalances(rules, txs)
+        assertEquals(3, activeBalances.size)
+
+        val shortItem = activeBalances.first { it.id == "fs_short" }
+        assertEquals("应急基金", shortItem.name)
+        assertEquals(300.0, shortItem.deposited)
+        assertEquals(0.0, shortItem.deducted)
+        assertEquals(300.0, shortItem.availableBalance)
+
+        val longItem = activeBalances.first { it.id == "fs_long" }
+        assertEquals("应急基金 - 医疗备用", longItem.name)
+        assertEquals(500.0, longItem.deposited)
+        assertEquals(120.5, longItem.deducted)
+        assertEquals(379.5, longItem.availableBalance)
+
+        val genericItem = activeBalances.first { it.id == "fs_generic" }
+        assertEquals("储蓄", genericItem.name)
+        assertEquals(200.0, genericItem.deposited)
+        assertEquals(0.0, genericItem.deducted)
+        assertEquals(200.0, genericItem.availableBalance)
+
+        val allWithDisabled = SharedLedgerEngine.computeFixedSavingsBalances(rules, txs, includeDisabled = true)
+        assertEquals(4, allWithDisabled.size)
+        assertEquals("定期存款 - 旧计划", allWithDisabled.first { it.id == "fs_disabled" }.name)
+    }
 }

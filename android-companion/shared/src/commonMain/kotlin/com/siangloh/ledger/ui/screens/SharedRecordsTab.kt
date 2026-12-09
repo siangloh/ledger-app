@@ -96,6 +96,7 @@ import com.siangloh.ledger.core.format.shiftDays
 import com.siangloh.ledger.core.format.shiftMonth
 import com.siangloh.ledger.core.format.todayDateString
 import com.siangloh.ledger.data.AppDatabase
+import com.siangloh.ledger.data.FixedSavingsBalance
 import com.siangloh.ledger.data.SavingsGoal
 import com.siangloh.ledger.data.SavingsGoalStore
 import com.siangloh.ledger.data.SharedLedgerEngine
@@ -144,6 +145,7 @@ fun SharedRecordsTab(
     var accounts by remember { mutableStateOf<List<LocalAccount>>(emptyList()) }
     var categories by remember { mutableStateOf<List<LocalCategory>>(emptyList()) }
     var savingsGoals by remember { mutableStateOf<List<SavingsGoal>>(emptyList()) }
+    var fixedSavingsBalances by remember { mutableStateOf<List<FixedSavingsBalance>>(emptyList()) }
     var pendingDeleteTx by remember { mutableStateOf<LocalTransaction?>(null) }
     var editingTx by remember { mutableStateOf<LocalTransaction?>(null) }
     var editAmount by remember { mutableStateOf("") }
@@ -153,6 +155,7 @@ fun SharedRecordsTab(
     var editNote by remember { mutableStateOf("") }
     var editFromSavings by remember { mutableStateOf(false) }
     var editSavingsGoalId by remember { mutableStateOf<String?>(null) }
+    var editFixedSavingsName by remember { mutableStateOf<String?>(null) }
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var showBatchCategoryDialog by remember { mutableStateOf(false) }
     var showBatchAccountDialog by remember { mutableStateOf(false) }
@@ -196,11 +199,14 @@ fun SharedRecordsTab(
                     db.localCategoryDao().getAll()
                 )
             }
-            val loadedGoals = withContext(Dispatchers.IO) { SavingsGoalStore.getAll() }
+            val (loadedGoals, loadedFixedSavings) = withContext(Dispatchers.IO) {
+                SavingsGoalStore.getAll() to SharedLedgerEngine.getFixedSavingsBalances()
+            }
             monthTransactions = loaded
             accounts = loadedAccounts
             categories = loadedCategories
             savingsGoals = loadedGoals
+            fixedSavingsBalances = loadedFixedSavings
         } catch (e: CancellationException) {
             throw e
         } catch (err: Throwable) {
@@ -547,11 +553,13 @@ fun SharedRecordsTab(
                             editNote = tx.note
                             editFromSavings = SharedLedgerEngine.isFromSavings(tx.tags)
                             val initialGoalName = SharedLedgerEngine.extractSavingsGoalName(tx.tags)
+                            val initialFixedName = SharedLedgerEngine.extractFixedSavingsName(tx.tags)
                             editSavingsGoalId = if (initialGoalName != null) {
                                 savingsGoals.firstOrNull { it.name.trim().equals(initialGoalName, ignoreCase = true) }?.id
                             } else {
                                 null
                             }
+                            editFixedSavingsName = if (editSavingsGoalId == null) initialFixedName else null
                         }
                     }
                     val onCardLongClick = {
@@ -1037,7 +1045,10 @@ fun SharedRecordsTab(
                                         .clickable {
                                             val next = !editFromSavings
                                             editFromSavings = next
-                                            if (!next) editSavingsGoalId = null
+                                            if (!next) {
+                                                editSavingsGoalId = null
+                                                editFixedSavingsName = null
+                                            }
                                         }
                                         .padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1066,7 +1077,10 @@ fun SharedRecordsTab(
                                         checked = editFromSavings,
                                         onCheckedChange = { enabled ->
                                             editFromSavings = enabled
-                                            if (!enabled) editSavingsGoalId = null
+                                            if (!enabled) {
+                                                editSavingsGoalId = null
+                                                editFixedSavingsName = null
+                                            }
                                         },
                                         modifier = Modifier.testTag("edit_switch_from_savings"),
                                         colors = SwitchDefaults.colors(
@@ -1097,8 +1111,17 @@ fun SharedRecordsTab(
                                             goals = savingsGoals,
                                             selectedGoalId = editSavingsGoalId,
                                             defaultOptionLabel = generalSavingsLabel,
-                                            onSelect = { editSavingsGoalId = it },
-                                            contentHorizontalPadding = 12.dp
+                                            onSelect = {
+                                                editSavingsGoalId = it
+                                                if (it != null) editFixedSavingsName = null
+                                            },
+                                            contentHorizontalPadding = 12.dp,
+                                            fixedSavings = fixedSavingsBalances,
+                                            selectedFixedSavingsName = editFixedSavingsName,
+                                            onSelectFixedSavings = {
+                                                editFixedSavingsName = it
+                                                if (it != null) editSavingsGoalId = null
+                                            }
                                         )
                                     }
                                 }
@@ -1129,8 +1152,13 @@ fun SharedRecordsTab(
                             return@Button
                         }
                         val nowFromSavings = editFromSavings
-                        val newSelectedGoal = if (target.type == "expense" && nowFromSavings) {
+                        val newSelectedGoal = if (target.type == "expense" && nowFromSavings && editFixedSavingsName == null) {
                             savingsGoals.firstOrNull { it.id == editSavingsGoalId }
+                        } else {
+                            null
+                        }
+                        val newFixedSavingsName = if (target.type == "expense" && nowFromSavings && newSelectedGoal == null) {
+                            editFixedSavingsName?.trim()?.takeIf { it.isNotEmpty() }
                         } else {
                             null
                         }
@@ -1139,7 +1167,12 @@ fun SharedRecordsTab(
                         scope.launch {
                             try {
                                 val updatedTags = if (target.type == "expense") {
-                                    SharedLedgerEngine.withSavingsDeductTag(target.tags, nowFromSavings, newSelectedGoal?.name)
+                                    SharedLedgerEngine.withSavingsDeductTag(
+                                        tags = target.tags,
+                                        enabled = nowFromSavings,
+                                        goalName = newSelectedGoal?.name,
+                                        fixedSavingsName = newFixedSavingsName
+                                    )
                                 } else {
                                     target.tags
                                 }
@@ -1936,7 +1969,9 @@ private fun RecordTransactionCard(
                             else -> "动用储蓄"
                         }
                         val goalName = SharedLedgerEngine.extractSavingsGoalName(tx.tags)
-                        val savingsBadgeLabel = if (goalName != null) "$fromSavingsLabel · $goalName" else fromSavingsLabel
+                        val fixedName = SharedLedgerEngine.extractFixedSavingsName(tx.tags)
+                        val sourceName = goalName ?: fixedName
+                        val savingsBadgeLabel = if (sourceName != null) "$fromSavingsLabel · $sourceName" else fromSavingsLabel
                         Surface(
                             shape = RoundedCornerShape(999.dp),
                             color = colorScheme.primaryContainer,

@@ -21,6 +21,8 @@ object LocalLedgerRepository {
     private const val TAG = "LocalLedgerRepository"
     const val TAG_FROM_SAVINGS = "动用储蓄"
     const val TAG_SAVINGS_GOAL_PREFIX = "储蓄目标:"
+    const val TAG_FIXED_SAVINGS_PREFIX = "固定储蓄:"
+    private val GENERIC_FIXED_SAVINGS_NAMES = setOf("储蓄", "savings", "simpanan")
     private val initMutex = Mutex()
     private val cloudSyncScope = kotlinx.coroutines.CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
 
@@ -46,7 +48,28 @@ object LocalLedgerRepository {
             }
     }
 
-    fun withFromSavingsTag(tags: String, enabled: Boolean, goalName: String? = null): String {
+    fun extractFixedSavingsName(tags: String?): String? {
+        if (tags.isNullOrBlank()) return null
+        return tags.split(',', '，')
+            .asSequence()
+            .map { it.trim().removePrefix("#").trim() }
+            .firstNotNullOfOrNull { token ->
+                when {
+                    token.startsWith(TAG_FIXED_SAVINGS_PREFIX) ->
+                        token.removePrefix(TAG_FIXED_SAVINGS_PREFIX).trim().takeIf { it.isNotEmpty() }
+                    token.startsWith("固定储蓄：") ->
+                        token.removePrefix("固定储蓄：").trim().takeIf { it.isNotEmpty() }
+                    else -> null
+                }
+            }
+    }
+
+    fun withFromSavingsTag(
+        tags: String,
+        enabled: Boolean,
+        goalName: String? = null,
+        fixedSavingsName: String? = null
+    ): String {
         val tokens = tags.split(',', '，')
             .map { it.trim() }
             .filter { it.isNotEmpty() }
@@ -56,13 +79,18 @@ object LocalLedgerRepository {
                 norm == TAG_FROM_SAVINGS ||
                     norm == "from_savings" ||
                     stripped.startsWith(TAG_SAVINGS_GOAL_PREFIX) ||
-                    stripped.startsWith("储蓄目标：")
+                    stripped.startsWith("储蓄目标：") ||
+                    stripped.startsWith(TAG_FIXED_SAVINGS_PREFIX) ||
+                    stripped.startsWith("固定储蓄：")
             }
             .toMutableList()
         if (enabled) {
             tokens.add(TAG_FROM_SAVINGS)
+            val cleanFixed = fixedSavingsName?.trim().orEmpty()
             val cleanGoal = goalName?.trim().orEmpty()
-            if (cleanGoal.isNotEmpty()) {
+            if (cleanFixed.isNotEmpty()) {
+                tokens.add("$TAG_FIXED_SAVINGS_PREFIX$cleanFixed")
+            } else if (cleanGoal.isNotEmpty()) {
                 tokens.add("$TAG_SAVINGS_GOAL_PREFIX$cleanGoal")
             }
         }
@@ -1780,10 +1808,12 @@ object LocalLedgerRepository {
                 }
             }
 
+            val enrichedFixedSavings = computeFixedSavingsBalances(context, fixedSavings)
+
             val totalMonthly = subscriptions.sumOf { it.cost }
             val totalRemaining = installments.sumOf { it.remainingAmount }
             val totalMonthlyIncome = fixedIncomes.filter { it.isActive }.sumOf { it.amount }
-            val totalMonthlySavings = fixedSavings.filter { it.isActive }.sumOf { it.amount }
+            val totalMonthlySavings = enrichedFixedSavings.filter { it.isActive }.sumOf { it.amount }
 
             Result.success(
                 ToolsSummary(
@@ -1793,13 +1823,126 @@ object LocalLedgerRepository {
                     totalRemainingInst = totalRemaining,
                     fixedIncomes = fixedIncomes,
                     totalMonthlyIncome = totalMonthlyIncome,
-                    fixedSavings = fixedSavings,
+                    fixedSavings = enrichedFixedSavings,
                     totalMonthlySavings = totalMonthlySavings
                 )
             )
         } catch (e: Exception) {
             Log.e(TAG, "getToolsSummary error: ${e.message}", e)
             Result.failure(e)
+        }
+    }
+
+    suspend fun computeFixedSavingsBalances(
+        context: Context,
+        records: List<FixedSavingsRecord>
+    ): List<FixedSavingsRecord> = withContext(Dispatchers.IO) {
+        if (records.isEmpty()) return@withContext records
+        val allTxs = try {
+            AppDatabase.getInstance(context).localTransactionDao().getAll()
+        } catch (e: Exception) {
+            Log.w(TAG, "computeFixedSavingsBalances failed to read local transactions: ${e.message}", e)
+            return@withContext records
+        }
+
+        val activeCandidates = records
+            .filter { it.isActive && it.name.trim().isNotEmpty() }
+            .sortedByDescending { it.name.trim().length }
+
+        val depositedById = HashMap<Int, Double>()
+        val deductedById = HashMap<Int, Double>()
+
+        for (tx in allTxs) {
+            if (tx.amount <= 0.0) continue
+            when (tx.type) {
+                "savings" -> {
+                    val taggedName = extractFixedSavingsName(tx.tags)
+                    val matched = when {
+                        taggedName != null -> activeCandidates.firstOrNull {
+                            it.name.trim().equals(taggedName, ignoreCase = true)
+                        }
+                        else -> null
+                    } ?: run {
+                        if (tx.tags.contains("#fixed_savings", ignoreCase = true)) {
+                            activeCandidates.firstOrNull {
+                                tx.note.contains(it.name.trim(), ignoreCase = true)
+                            }
+                        } else {
+                            null
+                        }
+                    } ?: activeCandidates.firstOrNull {
+                        val trimmed = it.name.trim()
+                        trimmed.lowercase(Locale.ROOT) !in GENERIC_FIXED_SAVINGS_NAMES &&
+                            tx.note.contains(trimmed, ignoreCase = true)
+                    }
+                    if (matched != null) {
+                        depositedById[matched.id] = (depositedById[matched.id] ?: 0.0) + tx.amount
+                    }
+                }
+                "expense" -> {
+                    if (isFromSavings(tx.tags)) {
+                        val fsName = extractFixedSavingsName(tx.tags)
+                        if (fsName != null) {
+                            val matched = activeCandidates.firstOrNull {
+                                it.name.trim().equals(fsName, ignoreCase = true)
+                            } ?: records.firstOrNull {
+                                it.name.trim().equals(fsName, ignoreCase = true)
+                            }
+                            if (matched != null) {
+                                deductedById[matched.id] = (deductedById[matched.id] ?: 0.0) + tx.amount
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        records.map { rec ->
+            val deposited = depositedById[rec.id] ?: 0.0
+            val deducted = deductedById[rec.id] ?: 0.0
+            rec.copy(
+                depositedAmount = deposited,
+                deductedAmount = deducted,
+                availableBalance = deposited - deducted
+            )
+        }
+    }
+
+    suspend fun getFixedSavingsWithBalances(context: Context): List<FixedSavingsRecord> = withContext(Dispatchers.IO) {
+        try {
+            val sp = context.getSharedPreferences("local_tools_prefs", Context.MODE_PRIVATE)
+            val savingsJson = sp.getString("fixed_savings_json", null)
+            if (savingsJson.isNullOrBlank()) return@withContext emptyList()
+            val arr = JSONArray(savingsJson)
+            val list = mutableListOf<FixedSavingsRecord>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val isActive = obj.optBoolean("is_active", true)
+                if (!isActive) continue
+                val accId = if (obj.has("account_id") && !obj.isNull("account_id")) obj.optInt("account_id") else null
+                val accName = if (obj.has("account_name") && !obj.isNull("account_name")) {
+                    obj.optString("account_name").takeIf { it != "null" && it.isNotBlank() }
+                } else {
+                    null
+                }
+                list.add(
+                    FixedSavingsRecord(
+                        id = obj.optInt("id", i + 1),
+                        name = obj.optString("name", "固定储蓄"),
+                        category = obj.optString("category", "定期存款"),
+                        amount = obj.optDouble("amount", 0.0),
+                        currency = obj.optString("currency", "MYR"),
+                        arrivalDay = obj.optString("arrival_day", "每月1号"),
+                        isActive = true,
+                        accountId = accId,
+                        accountName = accName
+                    )
+                )
+            }
+            computeFixedSavingsBalances(context, list)
+        } catch (e: Exception) {
+            Log.w(TAG, "getFixedSavingsWithBalances error: ${e.message}", e)
+            emptyList()
         }
     }
 
@@ -2585,7 +2728,7 @@ object LocalLedgerRepository {
                                     category = cat,
                                     amount = amt,
                                     note = "$name $autoSavingsTag",
-                                    tags = "#fixed_savings",
+                                    tags = "#fixed_savings, ${TAG_FIXED_SAVINGS_PREFIX}${name.trim()}",
                                     accountId = accId
                                 )
                                 spStatus.edit().putString(key, "generated_${System.currentTimeMillis()}").apply()

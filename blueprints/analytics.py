@@ -16,6 +16,7 @@ from services.savings_service import (
     delete_savings_goal,
     adjust_savings_goal_with_transaction,
     sync_savings_goals,
+    get_fixed_savings_balances,
 )
 from services.cashflow_analysis_service import (
     get_monthly_cashflow_summary, update_bill_payment, update_bill, confirm_scheduled_transaction,
@@ -500,11 +501,13 @@ def api_savings_goals_list():
         msg, code = err
         return jsonify({'ok': False, 'message': msg}), code
     goals = list_savings_goals(user_id=user_id, db=db)
+    fixed_savings = get_fixed_savings_balances(user_id=user_id, db=db)
     total_saved = round(sum(g['current_amount'] for g in goals), 2)
     total_target = round(sum(g['target_amount'] for g in goals), 2)
     return jsonify({
         'ok': True,
         'goals': goals,
+        'fixed_savings': fixed_savings,
         'total_saved': total_saved,
         'total_target': total_target,
     })

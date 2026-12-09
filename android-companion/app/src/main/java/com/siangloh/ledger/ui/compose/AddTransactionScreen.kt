@@ -41,6 +41,7 @@ import com.siangloh.ledger.data.AndroidTrip
 import com.siangloh.ledger.data.AndroidTripStore
 import com.siangloh.ledger.data.AppDatabase
 import com.siangloh.ledger.data.CategoryRecord
+import com.siangloh.ledger.data.FixedSavingsRecord
 import com.siangloh.ledger.data.LocalLedgerRepository
 import com.siangloh.ledger.data.NativeLedgerApi
 import com.siangloh.ledger.data.ServerValidationException
@@ -74,6 +75,7 @@ fun AddTransactionScreen(
     var incomeCategories by remember { mutableStateOf<List<CategoryRecord>>(emptyList()) }
     var savingsCategories by remember { mutableStateOf<List<CategoryRecord>>(emptyList()) }
     var savingsGoals by remember { mutableStateOf<List<AndroidSavingsGoal>>(emptyList()) }
+    var fixedSavingsList by remember { mutableStateOf<List<FixedSavingsRecord>>(emptyList()) }
     var activeTrip by remember { mutableStateOf<AndroidTrip?>(null) }
     var includeInTrip by remember { mutableStateOf(true) }
     var foreignAmountText by remember { mutableStateOf("") }
@@ -100,6 +102,14 @@ fun AddTransactionScreen(
                     emptyList()
                 }
             }
+            fixedSavingsList = withContext(Dispatchers.IO) {
+                try {
+                    LocalLedgerRepository.getFixedSavingsWithBalances(context)
+                } catch (e: Exception) {
+                    Log.w("AddTransactionScreen", "Failed to load fixed savings: ${e.message}", e)
+                    emptyList()
+                }
+            }
             activeTrip = withContext(Dispatchers.IO) {
                 try {
                     AndroidTripStore.getActiveTrip(context)
@@ -110,6 +120,9 @@ fun AddTransactionScreen(
             }
             if (draft.selectedSavingsGoalId != null && savingsGoals.none { it.id == draft.selectedSavingsGoalId }) {
                 draft.selectedSavingsGoalId = null
+            }
+            if (draft.selectedFixedSavingsName != null && fixedSavingsList.none { it.name.equals(draft.selectedFixedSavingsName, ignoreCase = true) }) {
+                draft.selectedFixedSavingsName = null
             }
 
             NativeLedgerApi.getAccounts(context).onSuccess {
@@ -480,6 +493,7 @@ fun AddTransactionScreen(
                             val txTypeSnapshot = draft.txType
                             val isFromSavingsSnapshot = draft.isFromSavings
                             val selectedGoalSnapshot = savingsGoals.firstOrNull { it.id == draft.selectedSavingsGoalId }
+                            val selectedFixedSavingsSnapshot = draft.selectedFixedSavingsName?.takeIf { it.isNotBlank() }
                             val activeTripSnapshot = activeTrip
                             val includeInTripSnapshot = includeInTrip
                             val foreignAmtSnapshot = foreignAmountText.trim().toDoubleOrNull()
@@ -487,7 +501,8 @@ fun AddTransactionScreen(
                                 LocalLedgerRepository.withFromSavingsTag(
                                     draft.tags,
                                     isFromSavingsSnapshot,
-                                    if (isFromSavingsSnapshot) selectedGoalSnapshot?.name else null
+                                    goalName = if (isFromSavingsSnapshot && selectedFixedSavingsSnapshot == null) selectedGoalSnapshot?.name else null,
+                                    fixedSavingsName = if (isFromSavingsSnapshot) selectedFixedSavingsSnapshot else null
                                 )
                             } else {
                                 draft.tags.trim()
@@ -523,6 +538,7 @@ fun AddTransactionScreen(
                             }
                             scope.launch {
                                 suspend fun applySavingsGoalBalanceChange() {
+                                    if (txTypeSnapshot == "expense" && selectedFixedSavingsSnapshot != null) return
                                     val goal = selectedGoalSnapshot ?: return
                                     val delta = when {
                                         txTypeSnapshot == "expense" && isFromSavingsSnapshot -> -amt
@@ -1314,7 +1330,10 @@ fun AddTransactionScreen(
                                 .clickable {
                                     val next = !draft.isFromSavings
                                     draft.isFromSavings = next
-                                    if (!next) draft.selectedSavingsGoalId = null
+                                    if (!next) {
+                                        draft.selectedSavingsGoalId = null
+                                        draft.selectedFixedSavingsName = null
+                                    }
                                 }
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1360,7 +1379,10 @@ fun AddTransactionScreen(
                                 checked = draft.isFromSavings,
                                 onCheckedChange = { checked ->
                                     draft.isFromSavings = checked
-                                    if (!checked) draft.selectedSavingsGoalId = null
+                                    if (!checked) {
+                                        draft.selectedSavingsGoalId = null
+                                        draft.selectedFixedSavingsName = null
+                                    }
                                 },
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = Color.White,
@@ -1396,16 +1418,33 @@ fun AddTransactionScreen(
                                     item(key = "general_savings") {
                                         SavingsGoalSelectorChip(
                                             label = stringResource(R.string.tx_savings_goal_general),
-                                            isSelected = draft.selectedSavingsGoalId == null,
-                                            onClick = { draft.selectedSavingsGoalId = null }
+                                            isSelected = draft.selectedSavingsGoalId == null && draft.selectedFixedSavingsName == null,
+                                            onClick = {
+                                                draft.selectedSavingsGoalId = null
+                                                draft.selectedFixedSavingsName = null
+                                            }
                                         )
                                     }
                                     items(savingsGoals, key = { it.id }) { goal ->
                                         val amountFormatted = String.format(Locale.US, "%,.2f", goal.currentAmount)
                                         SavingsGoalSelectorChip(
                                             label = "${goal.emoji} ${goal.name} · RM $amountFormatted",
-                                            isSelected = draft.selectedSavingsGoalId == goal.id,
-                                            onClick = { draft.selectedSavingsGoalId = goal.id }
+                                            isSelected = draft.selectedSavingsGoalId == goal.id && draft.selectedFixedSavingsName == null,
+                                            onClick = {
+                                                draft.selectedSavingsGoalId = goal.id
+                                                draft.selectedFixedSavingsName = null
+                                            }
+                                        )
+                                    }
+                                    items(fixedSavingsList, key = { "fixed_savings_${it.id}_${it.name}" }) { fs ->
+                                        val balanceFormatted = String.format(Locale.US, "%,.2f", fs.availableBalance)
+                                        SavingsGoalSelectorChip(
+                                            label = "🏦 ${fs.name} · RM $balanceFormatted",
+                                            isSelected = draft.selectedFixedSavingsName?.equals(fs.name, ignoreCase = true) == true,
+                                            onClick = {
+                                                draft.selectedFixedSavingsName = fs.name
+                                                draft.selectedSavingsGoalId = null
+                                            }
                                         )
                                     }
                                 }

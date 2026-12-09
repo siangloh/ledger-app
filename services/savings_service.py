@@ -16,6 +16,9 @@ logger = logging.getLogger(__name__)
 FROM_SAVINGS_TAG = "动用储蓄"
 SAVINGS_GOAL_TAG_PREFIX = "储蓄目标:"
 _SAVINGS_GOAL_TAG_PREFIXES = ("储蓄目标:", "储蓄目标：")
+FIXED_SAVINGS_TAG_PREFIX = "固定储蓄:"
+_FIXED_SAVINGS_TAG_PREFIXES = ("固定储蓄:", "固定储蓄：")
+_GENERIC_SAVINGS_NAMES = frozenset({"储蓄", "savings", "simpanan"})
 _FROM_SAVINGS_ALIASES = frozenset({"动用储蓄", "from_savings"})
 _TRANSFER_CATEGORIES = frozenset({"内部划转", "转账/充值", "自转", "互转"})
 _TAG_SPLIT_RE = re.compile(r"[,，;\s]+")
@@ -79,12 +82,36 @@ def extract_savings_goal_name(tags: Optional[str]) -> Optional[str]:
     return None
 
 
+def _strip_fixed_savings_tag_prefix(token: str) -> Optional[str]:
+    """If token starts with '固定储蓄:' (or full-width '固定储蓄：'), return the fixed savings name."""
+    cleaned = token.strip().lstrip("#").strip()
+    for prefix in _FIXED_SAVINGS_TAG_PREFIXES:
+        if cleaned.startswith(prefix):
+            return cleaned[len(prefix):].strip()
+    return None
+
+
+def extract_fixed_savings_name_from_tags(tags: Optional[str]) -> Optional[str]:
+    """Extract the linked fixed savings name from a comma-separated tags string, or None."""
+    if not tags:
+        return None
+    raw = str(tags).strip()
+    if not raw:
+        return None
+    for part in re.split(r"[,，]+", raw):
+        name = _strip_fixed_savings_tag_prefix(part)
+        if name:
+            return name
+    return None
+
+
 def toggle_from_savings_tag(
     tags: Optional[str],
     enabled: bool,
     goal_name: Optional[str] = None,
+    fixed_savings_name: Optional[str] = None,
 ) -> str:
-    """Add or remove '动用储蓄' (and optional '储蓄目标:<goal_name>') in a comma-separated tags string."""
+    """Add or remove '动用储蓄' (and optional '储蓄目标:<goal_name>' or '固定储蓄:<fixed_savings_name>') in a comma-separated tags string."""
     raw = str(tags or "").strip()
     existing = []
     if raw:
@@ -96,11 +123,16 @@ def toggle_from_savings_tag(
                 continue
             if _strip_goal_tag_prefix(cleaned) is not None:
                 continue
+            if _strip_fixed_savings_tag_prefix(cleaned) is not None:
+                continue
             existing.append(cleaned)
     if enabled:
         existing.append(FROM_SAVINGS_TAG)
+        clean_fixed = str(fixed_savings_name or "").strip()
         clean_goal = str(goal_name or "").strip()
-        if clean_goal:
+        if clean_fixed:
+            existing.append(f"{FIXED_SAVINGS_TAG_PREFIX}{clean_fixed}")
+        elif clean_goal:
             existing.append(f"{SAVINGS_GOAL_TAG_PREFIX}{clean_goal}")
     return ", ".join(existing)
 
@@ -826,3 +858,126 @@ def sync_savings_goals(
         _bump_savings_goal_version("savings_goals_synced", user_id, None, db)
 
     return list_savings_goals(user_id=user_id, db=db)
+
+
+# ---------------------------------------------------------------------------
+# Fixed Savings Balances (固定储蓄可用余额)
+# ---------------------------------------------------------------------------
+
+def get_fixed_savings_balances(user_id: int, db: Any = None) -> List[Dict[str, Any]]:
+    """
+    Compute cumulative deposited, deducted, and available_balance for each active
+    fixed savings recurring rule belonging to user_id.
+    """
+    if db is None or not user_id:
+        return []
+
+    try:
+        rule_rows = db.execute(
+            """
+            SELECT id, category, amount, day_of_month, note, account_id
+            FROM recurring_rules
+            WHERE user_id = ? AND type = 'savings' AND is_active = 1
+            ORDER BY day_of_month ASC, id ASC
+            """,
+            (str(user_id),),
+        ).fetchall()
+    except Exception as exc:
+        logger.warning("Failed to query recurring_rules for fixed savings balances: %s", exc)
+        return []
+
+    if not rule_rows:
+        return []
+
+    items: List[Dict[str, Any]] = []
+    for r in rule_rows:
+        raw_cat = str(_row_get(r, "category", "") or "").strip()
+        note_part = str(_row_get(r, "note", "") or "").strip()
+        category = raw_cat or "储蓄"
+        name = raw_cat if not note_part else f"{raw_cat} - {note_part}"
+        items.append({
+            "id": _row_get(r, "id"),
+            "name": name,
+            "name_lower": name.lower(),
+            "note_lower": note_part.lower(),
+            "category": category,
+            "monthly_amount": round(float(_row_get(r, "amount", 0.0) or 0.0), 2),
+            "deposited": 0.0,
+            "deducted": 0.0,
+            "day_of_month": _row_get(r, "day_of_month") or 1,
+            "account_id": _row_get(r, "account_id"),
+        })
+
+    items_by_len = sorted(items, key=lambda x: len(x["name"]), reverse=True)
+
+    try:
+        tx_rows = db.execute(
+            """
+            SELECT type, category, amount, note, tags, COALESCE(from_savings, 0) AS from_savings
+            FROM transactions
+            WHERE user_id = ? AND deleted_at IS NULL AND type IN ('savings', 'expense')
+            """,
+            (str(user_id),),
+        ).fetchall()
+    except Exception as exc:
+        logger.warning("Failed to query transactions for fixed savings balances: %s", exc)
+        tx_rows = []
+
+    for tx in tx_rows:
+        tx_type = str(_row_get(tx, "type", "") or "").strip().lower()
+        amt = float(_row_get(tx, "amount", 0.0) or 0.0)
+        if not math.isfinite(amt) or amt <= 0:
+            continue
+        tx_tags = str(_row_get(tx, "tags", "") or "")
+        tx_tags_lower = tx_tags.lower()
+        tx_note_lower = str(_row_get(tx, "note", "") or "").lower()
+        tagged_fixed_name = extract_fixed_savings_name_from_tags(tx_tags)
+        tagged_fixed_lower = tagged_fixed_name.lower() if tagged_fixed_name else ""
+
+        if tx_type == "savings":
+            matched_item = None
+            if tagged_fixed_lower:
+                for item in items_by_len:
+                    if item["name_lower"] == tagged_fixed_lower:
+                        matched_item = item
+                        break
+            if matched_item is None and "#fixed_savings" in tx_tags_lower:
+                for item in items_by_len:
+                    if (
+                        (item["name_lower"] and item["name_lower"] in tx_note_lower)
+                        or (item["note_lower"] and item["note_lower"] in tx_note_lower)
+                    ):
+                        matched_item = item
+                        break
+            if matched_item is None:
+                for item in items_by_len:
+                    if (
+                        item["name_lower"]
+                        and item["name_lower"] not in _GENERIC_SAVINGS_NAMES
+                        and item["name_lower"] in tx_note_lower
+                    ):
+                        matched_item = item
+                        break
+            if matched_item is not None:
+                matched_item["deposited"] += amt
+        elif tx_type == "expense":
+            if is_tx_from_savings(tx_type, tx_tags, _row_get(tx, "from_savings", 0)) and tagged_fixed_lower:
+                for item in items_by_len:
+                    if item["name_lower"] == tagged_fixed_lower:
+                        item["deducted"] += amt
+                        break
+
+    return [
+        {
+            "id": item["id"],
+            "name": item["name"],
+            "category": item["category"],
+            "monthly_amount": item["monthly_amount"],
+            "deposited": round(item["deposited"], 2),
+            "deducted": round(item["deducted"], 2),
+            "available_balance": round(item["deposited"] - item["deducted"], 2),
+            "day_of_month": item["day_of_month"],
+            "account_id": item["account_id"],
+        }
+        for item in items
+    ]

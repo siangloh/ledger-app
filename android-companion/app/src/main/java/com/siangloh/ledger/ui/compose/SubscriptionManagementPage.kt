@@ -587,6 +587,48 @@ fun SubscriptionManagementPage(
                                 }
 
                                 Spacer(modifier = Modifier.height(10.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = ledgerColors.savingsBg.copy(alpha = 0.65f),
+                                    border = BorderStroke(0.6.dp, ledgerColors.savingsBorder.copy(alpha = 0.6f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(R.string.sub_savings_available_balance_label),
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = ledgerColors.savings
+                                            )
+                                            if (saving.depositedAmount > 0.0 || saving.deductedAmount > 0.0) {
+                                                Text(
+                                                    text = stringResource(
+                                                        R.string.sub_savings_balance_breakdown_fmt,
+                                                        String.format(Locale.US, "%,.2f", saving.depositedAmount),
+                                                        String.format(Locale.US, "%,.2f", saving.deductedAmount)
+                                                    ),
+                                                    fontSize = 10.5.sp,
+                                                    color = ledgerColors.textMuted
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = String.format(Locale.US, "RM %,.2f", saving.availableBalance),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (saving.availableBalance < 0.0) ledgerColors.expense else ledgerColors.savings
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(10.dp))
                                 HorizontalDivider(color = colorScheme.outlineVariant)
                                 Spacer(modifier = Modifier.height(8.dp))
 

@@ -844,6 +844,8 @@
     <string name="sub_status_paused">Dijeda</string>
     <string name="sub_quick_deposit_success_fmt">Merekodkan \"%1$s\" ke dalam simpanan bulan ini</string>
     <string name="sub_quick_deposit_btn">Deposit Pantas</string>
+    <string name="sub_savings_available_balance_label">Baki Tersedia</string>
+    <string name="sub_savings_balance_breakdown_fmt">Disimpan RM %1$s · Digunakan RM %2$s</string>
     <string name="sub_income_overview">Gambaran Keseluruhan Pelan Pendapatan Tetap Bulanan</string>
     <string name="sub_income_count_fmt">Jumlah %1$d item pendapatan</string>
     <string name="sub_income_monthly_fmt">+RM %1$s / bln</string>

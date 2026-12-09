@@ -45,6 +45,7 @@ import com.siangloh.ledger.data.NativeLedgerApi
 import com.siangloh.ledger.data.TransactionRecord
 import com.siangloh.ledger.data.SavedFilterRecord
 import com.siangloh.ledger.data.AccountRecord
+import com.siangloh.ledger.data.FixedSavingsRecord
 import com.siangloh.ledger.data.AndroidSavingsGoal
 import com.siangloh.ledger.data.AndroidSavingsGoalStore
 import com.siangloh.ledger.data.AndroidTripStore
@@ -2331,6 +2332,9 @@ fun TransactionCard(
     val savingsGoalName = remember(tx.tags, isFromSavings) {
         if (isFromSavings) LocalLedgerRepository.extractSavingsGoalName(tx.tags) else null
     }
+    val fixedSavingsName = remember(tx.tags, isFromSavings) {
+        if (isFromSavings) LocalLedgerRepository.extractFixedSavingsName(tx.tags) else null
+    }
     val tripName = remember(tx.tags) {
         AndroidTripStore.extractTripName(tx.tags)
     }
@@ -2450,8 +2454,10 @@ fun TransactionCard(
                     // (2.5) 动用储蓄微胶囊
                     if (isFromSavings) {
                         val fromSavingsLabel = stringResource(R.string.tx_from_savings_badge)
-                        val fromSavingsBadgeText = if (!savingsGoalName.isNullOrBlank()) {
-                            "$fromSavingsLabel · $savingsGoalName"
+                        val sourceName = fixedSavingsName?.takeIf { it.isNotBlank() }
+                            ?: savingsGoalName?.takeIf { it.isNotBlank() }
+                        val fromSavingsBadgeText = if (sourceName != null) {
+                            "$fromSavingsLabel · $sourceName"
                         } else {
                             fromSavingsLabel
                         }
@@ -2593,9 +2599,12 @@ fun EditTransactionBottomSheet(
     var tags by remember { mutableStateOf(CategoryUiHelper.getLocalizedTagName(context, tx.tags)) }
     val initialIsFromSavings = remember(tx.id) { tx.type == "expense" && LocalLedgerRepository.isFromSavings(tx.tags) }
     val initialGoalName = remember(tx.id) { LocalLedgerRepository.extractSavingsGoalName(tx.tags) }
+    val initialFixedSavingsName = remember(tx.id) { LocalLedgerRepository.extractFixedSavingsName(tx.tags) }
     var isFromSavings by remember { mutableStateOf(LocalLedgerRepository.isFromSavings(tx.tags)) }
     var savingsGoals by remember { mutableStateOf<List<AndroidSavingsGoal>>(emptyList()) }
     var selectedSavingsGoalId by remember { mutableStateOf<String?>(null) }
+    var fixedSavingsList by remember { mutableStateOf<List<FixedSavingsRecord>>(emptyList()) }
+    var selectedFixedSavingsName by remember { mutableStateOf(if (initialIsFromSavings) initialFixedSavingsName else null) }
     var txType by remember { mutableStateOf(tx.type) }
     var isSaving by remember { mutableStateOf(false) }
     var accountsList by remember { mutableStateOf(availableAccounts) }
@@ -2620,10 +2629,25 @@ fun EditTransactionBottomSheet(
             }
         }
         savingsGoals = loadedGoals
-        if (initialGoalName != null) {
+        val loadedFixedSavings = withContext(Dispatchers.IO) {
+            try {
+                LocalLedgerRepository.getFixedSavingsWithBalances(context)
+            } catch (e: Exception) {
+                Log.w("RecordsScreen", "Failed to load fixed savings in edit sheet: ${e.message}", e)
+                emptyList()
+            }
+        }
+        fixedSavingsList = loadedFixedSavings
+        if (initialFixedSavingsName != null && isFromSavings) {
+            selectedFixedSavingsName = loadedFixedSavings.firstOrNull {
+                it.name.equals(initialFixedSavingsName, ignoreCase = true)
+            }?.name ?: initialFixedSavingsName
+            selectedSavingsGoalId = null
+        } else if (initialGoalName != null) {
             selectedSavingsGoalId = loadedGoals.firstOrNull {
                 it.name.equals(initialGoalName, ignoreCase = true)
             }?.id
+            selectedFixedSavingsName = null
         }
         if (accountsList.isEmpty()) {
             NativeLedgerApi.getAccounts(context).onSuccess {
@@ -3160,11 +3184,19 @@ fun EditTransactionBottomSheet(
                 onValueChange = {
                     tags = it
                     isFromSavings = LocalLedgerRepository.isFromSavings(it)
+                    val parsedFixedName = LocalLedgerRepository.extractFixedSavingsName(it)
                     val parsedGoalName = LocalLedgerRepository.extractSavingsGoalName(it)
-                    selectedSavingsGoalId = if (isFromSavings && parsedGoalName != null) {
-                        savingsGoals.firstOrNull { g -> g.name.equals(parsedGoalName, ignoreCase = true) }?.id
+                    if (isFromSavings && parsedFixedName != null) {
+                        selectedFixedSavingsName = fixedSavingsList.firstOrNull { fs ->
+                            fs.name.equals(parsedFixedName, ignoreCase = true)
+                        }?.name ?: parsedFixedName
+                        selectedSavingsGoalId = null
+                    } else if (isFromSavings && parsedGoalName != null) {
+                        selectedSavingsGoalId = savingsGoals.firstOrNull { g -> g.name.equals(parsedGoalName, ignoreCase = true) }?.id
+                        selectedFixedSavingsName = null
                     } else {
-                        null
+                        selectedSavingsGoalId = null
+                        selectedFixedSavingsName = null
                     }
                 },
                 label = { Text(stringResource(R.string.records_edit_tags_label), color = MaterialTheme.colorScheme.onSurfaceVariant) },
@@ -3191,13 +3223,17 @@ fun EditTransactionBottomSheet(
                                 .clickable {
                                     val next = !isFromSavings
                                     isFromSavings = next
-                                    if (!next) selectedSavingsGoalId = null
-                                    val chosenGoalName = if (next) {
+                                    if (!next) {
+                                        selectedSavingsGoalId = null
+                                        selectedFixedSavingsName = null
+                                    }
+                                    val chosenFixedName = if (next) selectedFixedSavingsName else null
+                                    val chosenGoalName = if (next && chosenFixedName == null) {
                                         savingsGoals.firstOrNull { it.id == selectedSavingsGoalId }?.name
                                     } else {
                                         null
                                     }
-                                    tags = LocalLedgerRepository.withFromSavingsTag(tags, next, chosenGoalName)
+                                    tags = LocalLedgerRepository.withFromSavingsTag(tags, next, chosenGoalName, chosenFixedName)
                                 }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -3234,13 +3270,17 @@ fun EditTransactionBottomSheet(
                                 checked = isFromSavings,
                                 onCheckedChange = { checked ->
                                     isFromSavings = checked
-                                    if (!checked) selectedSavingsGoalId = null
-                                    val chosenGoalName = if (checked) {
+                                    if (!checked) {
+                                        selectedSavingsGoalId = null
+                                        selectedFixedSavingsName = null
+                                    }
+                                    val chosenFixedName = if (checked) selectedFixedSavingsName else null
+                                    val chosenGoalName = if (checked && chosenFixedName == null) {
                                         savingsGoals.firstOrNull { it.id == selectedSavingsGoalId }?.name
                                     } else {
                                         null
                                     }
-                                    tags = LocalLedgerRepository.withFromSavingsTag(tags, checked, chosenGoalName)
+                                    tags = LocalLedgerRepository.withFromSavingsTag(tags, checked, chosenGoalName, chosenFixedName)
                                 },
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = Color.White,
@@ -3276,10 +3316,11 @@ fun EditTransactionBottomSheet(
                                     item(key = "edit_general_savings") {
                                         SavingsGoalSelectorChip(
                                             label = stringResource(R.string.tx_savings_goal_general),
-                                            isSelected = selectedSavingsGoalId == null,
+                                            isSelected = selectedSavingsGoalId == null && selectedFixedSavingsName == null,
                                             onClick = {
                                                 selectedSavingsGoalId = null
-                                                tags = LocalLedgerRepository.withFromSavingsTag(tags, true, null)
+                                                selectedFixedSavingsName = null
+                                                tags = LocalLedgerRepository.withFromSavingsTag(tags, true, null, null)
                                             }
                                         )
                                     }
@@ -3287,10 +3328,23 @@ fun EditTransactionBottomSheet(
                                         val amountFormatted = String.format(Locale.US, "%,.2f", goal.currentAmount)
                                         SavingsGoalSelectorChip(
                                             label = "${goal.emoji} ${goal.name} · RM $amountFormatted",
-                                            isSelected = selectedSavingsGoalId == goal.id,
+                                            isSelected = selectedSavingsGoalId == goal.id && selectedFixedSavingsName == null,
                                             onClick = {
                                                 selectedSavingsGoalId = goal.id
-                                                tags = LocalLedgerRepository.withFromSavingsTag(tags, true, goal.name)
+                                                selectedFixedSavingsName = null
+                                                tags = LocalLedgerRepository.withFromSavingsTag(tags, true, goal.name, null)
+                                            }
+                                        )
+                                    }
+                                    items(fixedSavingsList, key = { "edit_fixed_savings_${it.id}_${it.name}" }) { fs ->
+                                        val balanceFormatted = String.format(Locale.US, "%,.2f", fs.availableBalance)
+                                        SavingsGoalSelectorChip(
+                                            label = "🏦 ${fs.name} · RM $balanceFormatted",
+                                            isSelected = selectedFixedSavingsName?.equals(fs.name, ignoreCase = true) == true,
+                                            onClick = {
+                                                selectedFixedSavingsName = fs.name
+                                                selectedSavingsGoalId = null
+                                                tags = LocalLedgerRepository.withFromSavingsTag(tags, true, null, fs.name)
                                             }
                                         )
                                     }
@@ -3316,14 +3370,16 @@ fun EditTransactionBottomSheet(
                         return@Button
                     }
                     val selectedGoal = savingsGoals.firstOrNull { it.id == selectedSavingsGoalId }
+                    val activeFixedSavingsName = selectedFixedSavingsName?.takeIf { it.isNotBlank() }
                     val finalTags = if (txType == "expense") {
                         LocalLedgerRepository.withFromSavingsTag(
                             tags,
                             isFromSavings,
-                            if (isFromSavings) selectedGoal?.name else null
+                            goalName = if (isFromSavings && activeFixedSavingsName == null) selectedGoal?.name else null,
+                            fixedSavingsName = if (isFromSavings) activeFixedSavingsName else null
                         )
                     } else {
-                        LocalLedgerRepository.withFromSavingsTag(tags.trim(), false, null)
+                        LocalLedgerRepository.withFromSavingsTag(tags.trim(), false, null, null)
                     }
                     isSaving = true
                     scope.launch {
@@ -3345,7 +3401,7 @@ fun EditTransactionBottomSheet(
                             } else {
                                 null
                             }
-                            val newGoal = if (txType == "expense" && isFromSavings) selectedGoal else null
+                            val newGoal = if (txType == "expense" && isFromSavings && activeFixedSavingsName == null) selectedGoal else null
                             if (oldGoal != null || newGoal != null) {
                                 withContext(Dispatchers.IO) {
                                     try {

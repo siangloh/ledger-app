@@ -41,9 +41,22 @@ data class SharedAccountsSummary(
     val items: List<SharedAccountItem>
 )
 
+data class FixedSavingsBalance(
+    val id: String,
+    val name: String,
+    val category: String,
+    val monthlyAmount: Double,
+    val deposited: Double,
+    val deducted: Double,
+    val availableBalance: Double
+)
+
 object SharedLedgerEngine {
     const val SAVINGS_DEDUCT_TAG = "动用储蓄"
     const val SAVINGS_GOAL_TAG_PREFIX = "储蓄目标:"
+    const val TAG_FIXED_SAVINGS_PREFIX = "固定储蓄:"
+    private const val TAG_FIXED_SAVINGS_PREFIX_FULLWIDTH = "固定储蓄："
+    private val GENERIC_FIXED_SAVINGS_NAMES = setOf("储蓄", "savings", "simpanan")
 
     private val initMutex = Mutex()
     private val writeMutex = Mutex()
@@ -63,6 +76,12 @@ object SharedLedgerEngine {
         return token.startsWith(SAVINGS_GOAL_TAG_PREFIX)
     }
 
+    private fun isFixedSavingsTag(raw: String): Boolean {
+        val token = raw.trim().removePrefix("#").trim()
+        return token.startsWith(TAG_FIXED_SAVINGS_PREFIX) ||
+            token.startsWith(TAG_FIXED_SAVINGS_PREFIX_FULLWIDTH)
+    }
+
     fun extractSavingsGoalName(tags: String): String? {
         if (tags.isBlank()) return null
         for (raw in tags.split(',')) {
@@ -75,19 +94,138 @@ object SharedLedgerEngine {
         return null
     }
 
-    fun withSavingsDeductTag(tags: String, enabled: Boolean, goalName: String? = null): String {
+    fun extractFixedSavingsName(tags: String?): String? {
+        if (tags.isNullOrBlank()) return null
+        for (raw in tags.split(',')) {
+            val token = raw.trim().removePrefix("#").trim()
+            val name = when {
+                token.startsWith(TAG_FIXED_SAVINGS_PREFIX) ->
+                    token.removePrefix(TAG_FIXED_SAVINGS_PREFIX).trim()
+                token.startsWith(TAG_FIXED_SAVINGS_PREFIX_FULLWIDTH) ->
+                    token.removePrefix(TAG_FIXED_SAVINGS_PREFIX_FULLWIDTH).trim()
+                else -> null
+            }
+            if (!name.isNullOrEmpty()) return name
+        }
+        return null
+    }
+
+    fun withSavingsDeductTag(
+        tags: String,
+        enabled: Boolean,
+        goalName: String? = null,
+        fixedSavingsName: String? = null
+    ): String {
         val cleaned = tags.split(',')
             .map { it.trim() }
-            .filter { it.isNotEmpty() && !isFromSavings(it) && !isSavingsGoalTag(it) }
+            .filter {
+                it.isNotEmpty() &&
+                    !isFromSavings(it) &&
+                    !isSavingsGoalTag(it) &&
+                    !isFixedSavingsTag(it)
+            }
             .toMutableList()
         if (enabled) {
             cleaned.add(SAVINGS_DEDUCT_TAG)
             val trimmedGoal = goalName?.replace(',', ' ')?.replace(Regex("\\s+"), " ")?.trim()
+            val trimmedFixed = fixedSavingsName?.replace(',', ' ')?.replace(Regex("\\s+"), " ")?.trim()
             if (!trimmedGoal.isNullOrBlank()) {
                 cleaned.add("$SAVINGS_GOAL_TAG_PREFIX$trimmedGoal")
+            } else if (!trimmedFixed.isNullOrBlank()) {
+                cleaned.add("$TAG_FIXED_SAVINGS_PREFIX$trimmedFixed")
             }
         }
         return cleaned.joinToString(",")
+    }
+
+    fun fixedSavingsDisplayName(category: String, note: String): String {
+        val cleanCat = cleanCategoryName(category)
+        val cleanNote = note.trim()
+        return if (cleanNote.isBlank()) cleanCat else "$cleanCat - $cleanNote"
+    }
+
+    private data class FixedSavingsRuleCandidate(
+        val rule: RecurringBill,
+        val name: String,
+        val isGeneric: Boolean
+    )
+
+    fun computeFixedSavingsBalances(
+        recurringRules: List<RecurringBill>,
+        transactions: List<LocalTransaction>,
+        includeDisabled: Boolean = false
+    ): List<FixedSavingsBalance> {
+        val targetRules = recurringRules.filter { bill ->
+            bill.type.equals("savings", ignoreCase = true) && (includeDisabled || bill.enabled)
+        }
+        if (targetRules.isEmpty()) return emptyList()
+
+        val candidates = targetRules.map { rule ->
+            val name = fixedSavingsDisplayName(rule.category, rule.title)
+            FixedSavingsRuleCandidate(
+                rule = rule,
+                name = name,
+                isGeneric = name.lowercase() in GENERIC_FIXED_SAVINGS_NAMES
+            )
+        }
+        val candidatesByLongestName = candidates.sortedByDescending { it.name.length }
+
+        val depositedById = mutableMapOf<String, Double>()
+        val deductedById = mutableMapOf<String, Double>()
+
+        for (tx in transactions) {
+            when (tx.type) {
+                "savings" -> {
+                    val txFixedName = extractFixedSavingsName(tx.tags)
+                    val hasFixedTag = tx.tags.contains("#fixed_savings", ignoreCase = true)
+                    val matched = candidatesByLongestName.firstOrNull { cand ->
+                        (txFixedName != null && txFixedName.equals(cand.name, ignoreCase = true)) ||
+                            (hasFixedTag && tx.note.contains(cand.name, ignoreCase = true)) ||
+                            (!cand.isGeneric && tx.note.contains(cand.name, ignoreCase = true))
+                    }
+                    if (matched != null) {
+                        depositedById[matched.rule.id] = (depositedById[matched.rule.id] ?: 0.0) + tx.amount
+                    }
+                }
+                "expense" -> {
+                    if (isFromSavings(tx.tags)) {
+                        val txFixedName = extractFixedSavingsName(tx.tags)
+                        if (txFixedName != null) {
+                            val matched = candidatesByLongestName.firstOrNull { cand ->
+                                cand.name.equals(txFixedName, ignoreCase = true)
+                            }
+                            if (matched != null) {
+                                deductedById[matched.rule.id] = (deductedById[matched.rule.id] ?: 0.0) + tx.amount
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return candidates.map { cand ->
+            val deposited = roundCents(depositedById[cand.rule.id] ?: 0.0)
+            val deducted = roundCents(deductedById[cand.rule.id] ?: 0.0)
+            val available = roundCents(deposited - deducted)
+            FixedSavingsBalance(
+                id = cand.rule.id,
+                name = cand.name,
+                category = cleanCategoryName(cand.rule.category),
+                monthlyAmount = roundCents(cand.rule.amount),
+                deposited = deposited,
+                deducted = deducted,
+                availableBalance = available
+            )
+        }
+    }
+
+    suspend fun getFixedSavingsBalances(
+        db: AppDatabase = AppDatabase.getInstance(),
+        includeDisabled: Boolean = false
+    ): List<FixedSavingsBalance> = withContext(Dispatchers.IO) {
+        val rules = RecurringBillStore.getAll()
+        val txs = db.localTransactionDao().getAll()
+        computeFixedSavingsBalances(rules, txs, includeDisabled = includeDisabled)
     }
 
     fun appendTag(existingTags: String, tagToAdd: String): String {

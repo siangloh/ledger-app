@@ -15,10 +15,12 @@ from services.savings_service import (
     is_from_savings_tag,
     is_tx_from_savings,
     extract_savings_goal_name,
+    extract_fixed_savings_name_from_tags,
     toggle_from_savings_tag,
     set_savings_goal_tag,
     get_savings_goal_name_by_id,
     apply_savings_goal_link_for_transaction,
+    get_fixed_savings_balances,
 )
 
 logger = logging.getLogger(__name__)
@@ -724,12 +726,17 @@ def add_native_transaction(user_id: Any, data: Dict[str, Any], db: Any = None) -
     from_savings = 1 if (tx_type == 'expense' and (data.get('from_savings') in (1, '1', True, 'true', 'on') or is_from_savings_tag(tags))) else 0
     savings_goal_id = data.get('savings_goal_id')
     linked_goal_name = None
-    if ((tx_type == 'expense' and from_savings) or tx_type == 'savings') and savings_goal_id not in (None, ''):
+    linked_fixed_savings_name = None
+    raw_gid_str = str(savings_goal_id).strip() if savings_goal_id is not None else ''
+    if tx_type == 'expense' and from_savings and raw_gid_str.startswith('fixed:'):
+        linked_fixed_savings_name = raw_gid_str[len('fixed:'):].strip() or None
+        tags = toggle_from_savings_tag(tags, True, fixed_savings_name=linked_fixed_savings_name)
+    elif ((tx_type == 'expense' and from_savings) or tx_type == 'savings') and raw_gid_str and not raw_gid_str.startswith('fixed:'):
         linked_goal_name = apply_savings_goal_link_for_transaction(
             user_id=str(user_id),
             tx_type=tx_type,
             amount=amount,
-            goal_id=savings_goal_id,
+            goal_id=raw_gid_str,
             db=db,
         )
         if tx_type == 'expense' and from_savings:
@@ -737,11 +744,18 @@ def add_native_transaction(user_id: Any, data: Dict[str, Any], db: Any = None) -
         elif tx_type == 'savings' and linked_goal_name:
             tags = set_savings_goal_tag(tags, linked_goal_name)
     elif tx_type == 'expense' and from_savings:
-        tags = toggle_from_savings_tag(tags, True, goal_name=extract_savings_goal_name(tags))
+        linked_fixed_savings_name = extract_fixed_savings_name_from_tags(tags)
+        linked_goal_name = extract_savings_goal_name(tags) if not linked_fixed_savings_name else None
+        tags = toggle_from_savings_tag(
+            tags,
+            True,
+            goal_name=linked_goal_name,
+            fixed_savings_name=linked_fixed_savings_name,
+        )
 
     from_savings_category = (data.get('from_savings_category') or '').strip() if from_savings else None
-    if from_savings and not from_savings_category and linked_goal_name:
-        from_savings_category = linked_goal_name
+    if from_savings and not from_savings_category:
+        from_savings_category = linked_fixed_savings_name or linked_goal_name or None
 
     cur = db.execute('''
         INSERT INTO transactions (user_id, date, type, group_name, category, amount, note, source, created_at, tags, account_id, from_savings, from_savings_category)
@@ -810,19 +824,30 @@ def update_native_transaction_full(user_id: Any, tx_id: int, data: Dict[str, Any
     if from_savings:
         if 'savings_goal_id' in data:
             raw_gid = data.get('savings_goal_id')
-            linked_goal_name = (
-                get_savings_goal_name_by_id(user_id=str(user_id), goal_id=raw_gid, db=db)
-                if raw_gid not in (None, '')
-                else None
-            )
-            tags = toggle_from_savings_tag(tags, True, goal_name=linked_goal_name)
+            raw_gid_str = str(raw_gid).strip() if raw_gid is not None else ''
+            if raw_gid_str.startswith('fixed:'):
+                fixed_name = raw_gid_str[len('fixed:'):].strip() or None
+                tags = toggle_from_savings_tag(tags, True, fixed_savings_name=fixed_name)
+            elif raw_gid_str:
+                linked_goal_name = get_savings_goal_name_by_id(user_id=str(user_id), goal_id=raw_gid_str, db=db)
+                tags = toggle_from_savings_tag(tags, True, goal_name=linked_goal_name)
+            else:
+                tags = toggle_from_savings_tag(tags, True)
         else:
-            tags = toggle_from_savings_tag(tags, True, goal_name=extract_savings_goal_name(tags))
+            existing_fixed = extract_fixed_savings_name_from_tags(tags)
+            existing_goal = extract_savings_goal_name(tags) if not existing_fixed else None
+            tags = toggle_from_savings_tag(
+                tags,
+                True,
+                goal_name=existing_goal,
+                fixed_savings_name=existing_fixed,
+            )
     elif tx_type == 'savings' and 'savings_goal_id' in data:
         raw_gid = data.get('savings_goal_id')
+        raw_gid_str = str(raw_gid).strip() if raw_gid is not None else ''
         linked_goal_name = (
-            get_savings_goal_name_by_id(user_id=str(user_id), goal_id=raw_gid, db=db)
-            if raw_gid not in (None, '')
+            get_savings_goal_name_by_id(user_id=str(user_id), goal_id=raw_gid_str, db=db)
+            if raw_gid_str and not raw_gid_str.startswith('fixed:')
             else None
         )
         tags = set_savings_goal_tag(tags, linked_goal_name)
@@ -1189,6 +1214,10 @@ def get_native_tools_summary(user_id: Any, db: Any = None) -> Dict[str, Any]:
     fixed_savings = []
     total_monthly_savings = Decimal("0.0")
     try:
+        balance_map = {
+            item['id']: item
+            for item in get_fixed_savings_balances(user_id=user_id, db=db)
+        }
         sav_rows = db.execute('''
             SELECT r.id, r.category, r.amount, r.day_of_month, r.note, r.account_id, a.name AS account_name
             FROM recurring_rules r
@@ -1201,6 +1230,7 @@ def get_native_tools_summary(user_id: Any, db: Any = None) -> Dict[str, Any]:
             total_monthly_savings += amt
             dom = r['day_of_month'] or 1
             name = r['category'] if not r['note'] else f"{r['category']} - {r['note']}"
+            bal = balance_map.get(r['id'], {})
             fixed_savings.append({
                 'id': r['id'],
                 'name': name,
@@ -1210,7 +1240,10 @@ def get_native_tools_summary(user_id: Any, db: Any = None) -> Dict[str, Any]:
                 'arrival_day': f"每月{dom}号",
                 'is_active': True,
                 'account_id': r['account_id'],
-                'account_name': r['account_name']
+                'account_name': r['account_name'],
+                'deposited': bal.get('deposited', 0.0),
+                'deducted': bal.get('deducted', 0.0),
+                'available_balance': bal.get('available_balance', 0.0),
             })
     except Exception as e:
         logger.debug("Fetch recurring savings rules error: %s", e)

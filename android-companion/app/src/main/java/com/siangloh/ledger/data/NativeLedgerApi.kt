@@ -175,7 +175,10 @@ data class FixedSavingsRecord(
     val arrivalDay: String = "每月1号",
     val isActive: Boolean = true,
     val accountId: Int? = null,
-    val accountName: String? = null
+    val accountName: String? = null,
+    val depositedAmount: Double = 0.0,
+    val deductedAmount: Double = 0.0,
+    val availableBalance: Double = 0.0
 )
 
 data class ToolsSummary(
@@ -712,7 +715,10 @@ object NativeLedgerApi {
                     arrivalDay = obj.optString("arrival_day", "每月1号"),
                     isActive = obj.optBoolean("is_active", true),
                     accountId = accId,
-                    accountName = accName
+                    accountName = accName,
+                    depositedAmount = obj.optDouble("deposited_amount", 0.0),
+                    deductedAmount = obj.optDouble("deducted_amount", 0.0),
+                    availableBalance = obj.optDouble("available_balance", 0.0)
                 )
             )
         }
@@ -1128,7 +1134,7 @@ object NativeLedgerApi {
             category = saving.category,
             date = today,
             note = "${saving.name} (固定储蓄)",
-            tags = "#fixed_savings",
+            tags = "#fixed_savings, ${LocalLedgerRepository.TAG_FIXED_SAVINGS_PREFIX}${saving.name.trim()}",
             accountId = saving.accountId,
             groupName = "main"
         )

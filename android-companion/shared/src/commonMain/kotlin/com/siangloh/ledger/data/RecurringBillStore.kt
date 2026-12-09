@@ -116,12 +116,19 @@ object RecurringBillStore {
 
     suspend fun processDueBills(todayDate: String, db: AppDatabase): Int =
         processDueBills(todayDate) { bill, postDate ->
+            val tags = if (bill.type.equals("savings", ignoreCase = true)) {
+                val fixedName = SharedLedgerEngine.fixedSavingsDisplayName(bill.category, bill.title)
+                "#fixed_savings,${SharedLedgerEngine.TAG_FIXED_SAVINGS_PREFIX}$fixedName"
+            } else {
+                ""
+            }
             SharedLedgerEngine.recordTransaction(
                 date = postDate,
                 type = bill.type,
                 category = bill.category,
                 amount = bill.amount,
                 note = bill.title,
+                tags = tags,
                 accountId = bill.accountId,
                 source = "recurring",
                 db = db

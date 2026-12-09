@@ -315,7 +315,20 @@ function extractSavingsGoalName(tagsStr) {
   return '';
 }
 
-function toggleFromSavingsTagValue(tagsStr, enabled, goalName) {
+function extractFixedSavingsName(tagsStr) {
+  if (!tagsStr) return '';
+  const parts = String(tagsStr).split(/[,，]+/);
+  for (let i = 0; i < parts.length; i++) {
+    const clean = parts[i].trim().replace(/^#+/, '').trim();
+    if (clean.startsWith('固定储蓄:') || clean.startsWith('固定储蓄：')) {
+      const name = clean.slice(5).trim();
+      if (name) return name;
+    }
+  }
+  return '';
+}
+
+function toggleFromSavingsTagValue(tagsStr, enabled, goalName, fixedSavingsName) {
   const raw = String(tagsStr || '').trim();
   const parts = raw
     ? raw.split(/[,，]+/).map(function (p) { return p.trim(); }).filter(function (p) {
@@ -324,29 +337,40 @@ function toggleFromSavingsTagValue(tagsStr, enabled, goalName) {
         const lower = clean.toLowerCase();
         if (lower === '动用储蓄' || lower === 'from_savings') return false;
         if (clean.startsWith('储蓄目标:') || clean.startsWith('储蓄目标：')) return false;
+        if (clean.startsWith('固定储蓄:') || clean.startsWith('固定储蓄：')) return false;
         return true;
       })
     : [];
   if (enabled) {
     parts.push('动用储蓄');
+    const cleanFixed = String(fixedSavingsName || '').trim();
     const cleanGoal = String(goalName || '').trim();
-    if (cleanGoal) {
+    if (cleanFixed) {
+      parts.push('固定储蓄:' + cleanFixed);
+    } else if (cleanGoal) {
       parts.push('储蓄目标:' + cleanGoal);
     }
   }
   return parts.join(', ');
 }
 
-function syncFromSavingsTagInInput(tagsInput, enabled, goalName) {
+function syncFromSavingsTagInInput(tagsInput, enabled, goalName, fixedSavingsName) {
   if (!tagsInput) return;
-  tagsInput.value = toggleFromSavingsTagValue(tagsInput.value, !!enabled, goalName);
+  tagsInput.value = toggleFromSavingsTagValue(tagsInput.value, !!enabled, goalName, fixedSavingsName);
 }
 
-function _getSelectedSavingsGoalName() {
+function _getSelectedSavingsTarget() {
   const sel = document.getElementById('savingsGoalSelect');
-  if (!sel || !sel.value) return '';
+  if (!sel || !sel.value) return { goalName: '', fixedSavingsName: '' };
   const opt = sel.options[sel.selectedIndex];
-  return (opt && opt.dataset && opt.dataset.goalName) ? opt.dataset.goalName : '';
+  const fixedName = (opt && opt.dataset && opt.dataset.fixedSavingsName)
+    ? opt.dataset.fixedSavingsName
+    : (sel.value.startsWith('fixed:') ? sel.value.slice(6).trim() : '');
+  if (fixedName) {
+    return { goalName: '', fixedSavingsName: fixedName };
+  }
+  const goalName = (opt && opt.dataset && opt.dataset.goalName) ? opt.dataset.goalName : '';
+  return { goalName: goalName, fixedSavingsName: '' };
 }
 
 function onSavingsGoalSelectChange() {
@@ -354,7 +378,8 @@ function onSavingsGoalSelectChange() {
   const tagsInput = document.querySelector('#quickAddForm input[name="tags"]');
   const active = !!(fromSavingsCheckbox && fromSavingsCheckbox.checked);
   if (tagsInput && active) {
-    syncFromSavingsTagInInput(tagsInput, true, _getSelectedSavingsGoalName());
+    const target = _getSelectedSavingsTarget();
+    syncFromSavingsTagInInput(tagsInput, true, target.goalName, target.fixedSavingsName);
   }
 }
 
@@ -385,12 +410,15 @@ function _applyFromSavingsState(isExpense, isFromSavings) {
   if (tagsInput) {
     const currentlyTagged = hasFromSavingsTag(tagsInput.value);
     const currentlyGoal = extractSavingsGoalName(tagsInput.value);
+    const currentlyFixed = extractFixedSavingsName(tagsInput.value);
     if (active) {
-      const selectedGoal = _getSelectedSavingsGoalName() || currentlyGoal;
-      if (!currentlyTagged || selectedGoal !== currentlyGoal) {
-        syncFromSavingsTagInInput(tagsInput, true, selectedGoal);
+      const target = _getSelectedSavingsTarget();
+      const selectedFixed = target.fixedSavingsName || (!target.goalName ? currentlyFixed : '');
+      const selectedGoal = selectedFixed ? '' : (target.goalName || currentlyGoal);
+      if (!currentlyTagged || selectedGoal !== currentlyGoal || selectedFixed !== currentlyFixed) {
+        syncFromSavingsTagInInput(tagsInput, true, selectedGoal, selectedFixed);
       }
-    } else if (currentlyTagged || currentlyGoal) {
+    } else if (currentlyTagged || currentlyGoal || currentlyFixed) {
       syncFromSavingsTagInInput(tagsInput, false);
     }
   }
@@ -523,6 +551,7 @@ window.onFromSavingsToggleChange = onFromSavingsToggleChange;
 window.onSavingsGoalSelectChange = onSavingsGoalSelectChange;
 window.hasFromSavingsTag = hasFromSavingsTag;
 window.extractSavingsGoalName = extractSavingsGoalName;
+window.extractFixedSavingsName = extractFixedSavingsName;
 window.toggleFromSavingsTagValue = toggleFromSavingsTagValue;
 window.syncFromSavingsTagInInput = syncFromSavingsTagInInput;
 window.quickFillForm = quickFillForm;
@@ -6395,6 +6424,8 @@ window.toggleBudgetDashExpand = function () {
 // ===========================================================================
 (function () {
   let _savingsGoalsCache = [];
+  let _fixedSavingsCache = [];
+  let _savingsGoalsLoaded = false;
 
   function getCsrfToken() {
     const meta = document.querySelector('meta[name="csrf-token"]');
@@ -6481,37 +6512,60 @@ window.toggleBudgetDashExpand = function () {
     }).join('');
   }
 
-  function populateSavingsGoalSelects(goals) {
+  function populateSavingsGoalSelects(goals, fixedSavings) {
     const selects = document.querySelectorAll('select[name="savings_goal_id"]');
     if (!selects || selects.length === 0) return;
     const sym = window.LEDGER_CURRENCY_SYMBOL || 'RM';
+    const goalsList = Array.isArray(goals) ? goals : [];
+    const fixedList = Array.isArray(fixedSavings) ? fixedSavings : [];
     selects.forEach(function (sel) {
       const prevVal = sel.value || '';
       const preselectName = (sel.dataset && sel.dataset.preselectName) ? sel.dataset.preselectName : '';
+      const preselectFixedName = (sel.dataset && sel.dataset.preselectFixedName) ? sel.dataset.preselectFixedName : '';
       let html = '<option value="">一般储蓄 (不指定目标)</option>';
-      let matchedId = '';
-      (goals || []).forEach(function (g) {
-        const gId = String(g.id);
-        const gName = g.name || '';
-        const emoji = g.emoji || '🎯';
-        const curAmt = Number(g.current_amount || 0).toFixed(2);
-        if (!prevVal && preselectName && gName === preselectName) {
-          matchedId = gId;
-        }
-        html += `<option value="${escapeHtml(gId)}" data-goal-name="${escapeHtml(gName)}">${escapeHtml(emoji)} ${escapeHtml(gName)} (${escapeHtml(sym)} ${curAmt})</option>`;
-      });
+      let matchedVal = '';
+      if (goalsList.length > 0) {
+        if (fixedList.length > 0) html += '<optgroup label="专项储蓄目标">';
+        goalsList.forEach(function (g) {
+          const gId = String(g.id);
+          const gName = g.name || '';
+          const emoji = g.emoji || '🎯';
+          const curAmt = Number(g.current_amount || 0).toFixed(2);
+          if (!prevVal && !matchedVal && preselectName && gName === preselectName) {
+            matchedVal = gId;
+          }
+          html += `<option value="${escapeHtml(gId)}" data-goal-name="${escapeHtml(gName)}">${escapeHtml(emoji)} ${escapeHtml(gName)} (${escapeHtml(sym)} ${curAmt})</option>`;
+        });
+        if (fixedList.length > 0) html += '</optgroup>';
+      }
+      if (fixedList.length > 0) {
+        html += '<optgroup label="固定储蓄">';
+        fixedList.forEach(function (fs) {
+          const fName = fs.name || '';
+          const fVal = 'fixed:' + fName;
+          const availAmt = Number(fs.available_balance || 0).toFixed(2);
+          if (!prevVal && !matchedVal && preselectFixedName && fName === preselectFixedName) {
+            matchedVal = fVal;
+          }
+          html += `<option value="${escapeHtml(fVal)}" data-fixed-savings-name="${escapeHtml(fName)}">💰 ${escapeHtml(fName)} (可用 ${escapeHtml(sym)} ${availAmt})</option>`;
+        });
+        html += '</optgroup>';
+      }
       sel.innerHTML = html;
       if (prevVal) {
         sel.value = prevVal;
-      } else if (matchedId) {
-        sel.value = matchedId;
-        if (sel.dataset) delete sel.dataset.preselectName;
+      } else if (matchedVal) {
+        sel.value = matchedVal;
+        if (sel.dataset) {
+          delete sel.dataset.preselectName;
+          delete sel.dataset.preselectFixedName;
+        }
       }
     });
   }
 
   window.ensureSavingsGoalsLoaded = async function () {
-    if (_savingsGoalsCache && _savingsGoalsCache.length > 0) {
+    if (_savingsGoalsLoaded) {
       return _savingsGoalsCache;
     }
     try {
@@ -6520,8 +6574,11 @@ window.toggleBudgetDashExpand = function () {
       const data = await resp.json();
       if (data && data.ok) {
         _savingsGoalsCache = data.goals || [];
+        _fixedSavingsCache = data.fixed_savings || [];
+        _savingsGoalsLoaded = true;
         window.SAVINGS_GOALS_CACHE = _savingsGoalsCache;
-        populateSavingsGoalSelects(_savingsGoalsCache);
+        window.FIXED_SAVINGS_CACHE = _fixedSavingsCache;
+        populateSavingsGoalSelects(_savingsGoalsCache, _fixedSavingsCache);
       }
     } catch (err) {
       console.error('Failed to ensure savings goals:', err);
@@ -6539,11 +6596,14 @@ window.toggleBudgetDashExpand = function () {
       const data = await resp.json();
       if (data && data.ok) {
         _savingsGoalsCache = data.goals || [];
+        _fixedSavingsCache = data.fixed_savings || [];
+        _savingsGoalsLoaded = true;
         window.SAVINGS_GOALS_CACHE = _savingsGoalsCache;
+        window.FIXED_SAVINGS_CACHE = _fixedSavingsCache;
         if (grid) {
           renderSavingsGoals(_savingsGoalsCache, data.total_saved || 0, data.total_target || 0);
         }
-        populateSavingsGoalSelects(_savingsGoalsCache);
+        populateSavingsGoalSelects(_savingsGoalsCache, _fixedSavingsCache);
       }
     } catch (err) {
       console.error('Failed to load savings goals:', err);

@@ -844,6 +844,8 @@
     <string name="sub_status_paused">已暂停</string>
     <string name="sub_quick_deposit_success_fmt">已成功将「%1$s」记入本月储蓄流水</string>
     <string name="sub_quick_deposit_btn">一键存入</string>
+    <string name="sub_savings_available_balance_label">可用余额</string>
+    <string name="sub_savings_balance_breakdown_fmt">已存 RM %1$s · 已用 RM %2$s</string>
     <string name="sub_income_overview">月度固定收入计划</string>
     <string name="sub_income_count_fmt">共 %1$d 项计划入账</string>
     <string name="sub_income_monthly_fmt">+RM %1$s / 月</string>

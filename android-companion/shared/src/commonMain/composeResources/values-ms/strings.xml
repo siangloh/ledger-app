@@ -849,6 +849,8 @@
     <string name="sub_savings_pick_date_desc">Pilih hari deposit</string>
     <string name="sub_savings_deleted_toast">Pelan simpanan dipadamkan</string>
     <string name="sub_savings_saved_toast">Pelan simpanan disimpan</string>
+    <string name="sub_savings_available_balance_label">Baki Tersedia</string>
+    <string name="sub_savings_balance_breakdown_fmt">Disimpan RM %1$s · Digunakan RM %2$s</string>
     <string name="inst_title">Penjejakan Ansuran &amp; Hutang</string>
     <string name="inst_total_remaining_label">Jumlah Baki Tertunggak</string>
     <string name="inst_count_fmt">Jumlah %1$d pelan pembayaran balik</string>

@@ -1033,7 +1033,7 @@ async function openEditRecordModal(txId) {
     savingsOptsHtml = `<option value="默认储蓄">${defSav}</option>`;
   }
 
-  // 4b. 构建专项储蓄目标选项
+  // 4b. 构建专项储蓄目标与固定储蓄选项
   const lblSavingsGoal = window.t ? window.t('dashboard.savings_goal_label', '关联储蓄目标（选填）：') : '关联储蓄目标（选填）：';
   let savingsGoalsList = Array.isArray(window.SAVINGS_GOALS_CACHE) ? window.SAVINGS_GOALS_CACHE : [];
   if (typeof window.ensureSavingsGoalsLoaded === 'function') {
@@ -1043,16 +1043,33 @@ async function openEditRecordModal(txId) {
       console.debug('Failed to load savings goals for edit modal:', e);
     }
   }
+  const fixedSavingsList = Array.isArray(window.FIXED_SAVINGS_CACHE) ? window.FIXED_SAVINGS_CACHE : [];
   const preselectedGoalName = (typeof window.extractSavingsGoalName === 'function' ? window.extractSavingsGoalName(rowData.tags) : '') || '';
+  const preselectedFixedName = (typeof window.extractFixedSavingsName === 'function' ? window.extractFixedSavingsName(rowData.tags) : '') || '';
   const escHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let savingsGoalOptsHtml = '<option value="">一般储蓄 (不指定目标)</option>';
-  savingsGoalsList.forEach(g => {
-    const gName = g.name || '';
-    const isSel = (preselectedGoalName && gName === preselectedGoalName) ? 'selected' : '';
-    const emoji = g.emoji || '🎯';
-    const curAmt = Number(g.current_amount || 0).toFixed(2);
-    savingsGoalOptsHtml += `<option value="${escHtml(g.id)}" data-goal-name="${escHtml(gName)}" ${isSel}>${escHtml(emoji)} ${escHtml(gName)} (${escHtml(sym)} ${curAmt})</option>`;
-  });
+  if (savingsGoalsList.length > 0) {
+    if (fixedSavingsList.length > 0) savingsGoalOptsHtml += '<optgroup label="专项储蓄目标">';
+    savingsGoalsList.forEach(g => {
+      const gName = g.name || '';
+      const isSel = (!preselectedFixedName && preselectedGoalName && gName === preselectedGoalName) ? 'selected' : '';
+      const emoji = g.emoji || '🎯';
+      const curAmt = Number(g.current_amount || 0).toFixed(2);
+      savingsGoalOptsHtml += `<option value="${escHtml(g.id)}" data-goal-name="${escHtml(gName)}" ${isSel}>${escHtml(emoji)} ${escHtml(gName)} (${escHtml(sym)} ${curAmt})</option>`;
+    });
+    if (fixedSavingsList.length > 0) savingsGoalOptsHtml += '</optgroup>';
+  }
+  if (fixedSavingsList.length > 0) {
+    savingsGoalOptsHtml += '<optgroup label="固定储蓄">';
+    fixedSavingsList.forEach(fs => {
+      const fName = fs.name || '';
+      const fVal = 'fixed:' + fName;
+      const isSel = (preselectedFixedName && fName === preselectedFixedName) ? 'selected' : '';
+      const availAmt = Number(fs.available_balance || 0).toFixed(2);
+      savingsGoalOptsHtml += `<option value="${escHtml(fVal)}" data-fixed-savings-name="${escHtml(fName)}" ${isSel}>💰 ${escHtml(fName)} (可用 ${escHtml(sym)} ${availAmt})</option>`;
+    });
+    savingsGoalOptsHtml += '</optgroup>';
+  }
 
   // 5. 弹出 SweetAlert2 交互表单
   Swal.fire({
@@ -1151,21 +1168,27 @@ async function openEditRecordModal(txId) {
       const tagsInput = popup.querySelector('#swalEditTags');
       const categorySelect = popup.querySelector('#swalEditCategory');
 
-      function getSelectedGoalName() {
-        if (!savingsGoalSelect || !savingsGoalSelect.value) return '';
+      function getSelectedSavingsTarget() {
+        if (!savingsGoalSelect || !savingsGoalSelect.value) return { goalName: '', fixedSavingsName: '' };
         const opt = savingsGoalSelect.options[savingsGoalSelect.selectedIndex];
-        return (opt && opt.dataset && opt.dataset.goalName) ? opt.dataset.goalName : '';
+        const fixedName = (opt && opt.dataset && opt.dataset.fixedSavingsName)
+          ? opt.dataset.fixedSavingsName
+          : (savingsGoalSelect.value.startsWith('fixed:') ? savingsGoalSelect.value.slice(6).trim() : '');
+        if (fixedName) return { goalName: '', fixedSavingsName: fixedName };
+        const goalName = (opt && opt.dataset && opt.dataset.goalName) ? opt.dataset.goalName : '';
+        return { goalName: goalName, fixedSavingsName: '' };
       }
 
       function syncTagsWithSavings(enabled) {
         if (!tagsInput || typeof window.syncFromSavingsTagInInput !== 'function') return;
-        const goalName = enabled ? getSelectedGoalName() : '';
         if (enabled) {
-          window.syncFromSavingsTagInInput(tagsInput, true, goalName);
+          const target = getSelectedSavingsTarget();
+          window.syncFromSavingsTagInInput(tagsInput, true, target.goalName, target.fixedSavingsName);
         } else {
           const currentlyTagged = typeof window.hasFromSavingsTag === 'function' ? window.hasFromSavingsTag(tagsInput.value) : false;
           const currentlyHasGoal = typeof window.extractSavingsGoalName === 'function' ? !!window.extractSavingsGoalName(tagsInput.value) : false;
-          if (currentlyTagged || currentlyHasGoal) {
+          const currentlyHasFixed = typeof window.extractFixedSavingsName === 'function' ? !!window.extractFixedSavingsName(tagsInput.value) : false;
+          if (currentlyTagged || currentlyHasGoal || currentlyHasFixed) {
             window.syncFromSavingsTagInInput(tagsInput, false);
           }
         }
@@ -1296,9 +1319,12 @@ async function openEditRecordModal(txId) {
       const savingsGoalSel = popup.querySelector('#swalEditSavingsGoalSelect');
       const savingsGoalId = fromSavings && savingsGoalSel ? savingsGoalSel.value : '';
       const selectedGoalOpt = (fromSavings && savingsGoalSel && savingsGoalId) ? savingsGoalSel.options[savingsGoalSel.selectedIndex] : null;
-      const savingsGoalName = (selectedGoalOpt && selectedGoalOpt.dataset && selectedGoalOpt.dataset.goalName) ? selectedGoalOpt.dataset.goalName : '';
+      const fixedSavingsName = (selectedGoalOpt && selectedGoalOpt.dataset && selectedGoalOpt.dataset.fixedSavingsName)
+        ? selectedGoalOpt.dataset.fixedSavingsName
+        : (savingsGoalId && savingsGoalId.startsWith('fixed:') ? savingsGoalId.slice(6).trim() : '');
+      const savingsGoalName = fixedSavingsName ? '' : ((selectedGoalOpt && selectedGoalOpt.dataset && selectedGoalOpt.dataset.goalName) ? selectedGoalOpt.dataset.goalName : '');
       const normalizedTags = (typeof window.toggleFromSavingsTagValue === 'function')
-        ? (fromSavings ? window.toggleFromSavingsTagValue(tagsVal, true, savingsGoalName) : window.toggleFromSavingsTagValue(tagsVal, false))
+        ? (fromSavings ? window.toggleFromSavingsTagValue(tagsVal, true, savingsGoalName, fixedSavingsName) : window.toggleFromSavingsTagValue(tagsVal, false))
         : tagsVal;
 
       const dateVal = popup.querySelector('#swalEditDate').value;
@@ -1327,6 +1353,7 @@ async function openEditRecordModal(txId) {
         from_savings_category: fromSavingsCategory,
         savings_goal_id: savingsGoalId,
         savings_goal_name: savingsGoalName,
+        fixed_savings_name: fixedSavingsName,
         date: dateVal,
         amount: amount,
         category: categoryVal,
@@ -1382,9 +1409,9 @@ async function openEditRecordModal(txId) {
         let typeHtml = `<span class="tag ${typeClass}">${typeText}</span>`;
         if (v.type === 'expense' && (v.from_savings || (typeof window.hasFromSavingsTag === 'function' && window.hasFromSavingsTag(v.tags)))) {
           const fromSavTitle = window.t ? window.t('dashboard.deduct_from_savings', '从储蓄中扣除') : '从储蓄中扣除';
-          const badgeGoalName = v.savings_goal_name || (typeof window.extractSavingsGoalName === 'function' ? window.extractSavingsGoalName(v.tags) : '') || '';
-          const badgeText = badgeGoalName ? `动用储蓄 · ${escHtml(badgeGoalName)}` : '动用储蓄';
-          const badgeTitle = badgeGoalName ? `${fromSavTitle} · ${escHtml(badgeGoalName)}` : fromSavTitle;
+          const badgeTargetName = v.fixed_savings_name || v.savings_goal_name || (typeof window.extractFixedSavingsName === 'function' ? window.extractFixedSavingsName(v.tags) : '') || (typeof window.extractSavingsGoalName === 'function' ? window.extractSavingsGoalName(v.tags) : '') || '';
+          const badgeText = badgeTargetName ? `动用储蓄 · ${escHtml(badgeTargetName)}` : '动用储蓄';
+          const badgeTitle = badgeTargetName ? `${fromSavTitle} · ${escHtml(badgeTargetName)}` : fromSavTitle;
           typeHtml += ` <span class="tag tag-savings from-savings-badge" style="margin-left: 4px; font-size: 10px; padding: 2px 6px;" title="${badgeTitle}">${badgeText}</span>`;
         }
         let tripBadgeName = '';
@@ -1445,7 +1472,7 @@ async function openEditRecordModal(txId) {
             const clean = t.replace(/^#+/, '').trim().toLowerCase();
             if (clean.startsWith('行程:') || clean.startsWith('行程：')) return false;
             if (isFromSavRow) {
-              if (clean === '动用储蓄' || clean === 'from_savings' || clean.startsWith('储蓄目标:') || clean.startsWith('储蓄目标：')) return false;
+              if (clean === '动用储蓄' || clean === 'from_savings' || clean.startsWith('储蓄目标:') || clean.startsWith('储蓄目标：') || clean.startsWith('固定储蓄:') || clean.startsWith('固定储蓄：')) return false;
             }
             return true;
           }).map(t =>

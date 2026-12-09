@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.sp
 import com.siangloh.ledger.core.format.formatMoney
 import com.siangloh.ledger.core.format.todayDateString
 import com.siangloh.ledger.data.AppDatabase
+import com.siangloh.ledger.data.FixedSavingsBalance
 import com.siangloh.ledger.data.SavingsGoal
 import com.siangloh.ledger.data.SavingsGoalStore
 import com.siangloh.ledger.data.SharedLedgerEngine
@@ -138,6 +139,8 @@ fun SharedAddTab(
     var payFromSavings by remember { mutableStateOf(false) }
     var savingsGoals by remember { mutableStateOf<List<SavingsGoal>>(emptyList()) }
     var selectedSavingsGoalId by remember { mutableStateOf<String?>(null) }
+    var fixedSavingsBalances by remember { mutableStateOf<List<FixedSavingsBalance>>(emptyList()) }
+    var selectedFixedSavingsName by remember { mutableStateOf<String?>(null) }
     var activeTrip by remember { mutableStateOf<TripRecord?>(null) }
     var includeInTrip by remember { mutableStateOf(true) }
     var foreignAmountText by remember { mutableStateOf("") }
@@ -152,12 +155,22 @@ fun SharedAddTab(
 
     LaunchedEffect(Unit, dataRevision) {
         try {
-            val (loadedGoals, loadedTrip) = withContext(Dispatchers.IO) {
-                SavingsGoalStore.getAll() to TripModeStore.getActiveTrip()
+            val (loadedGoals, loadedTrip, loadedFixedSavings) = withContext(Dispatchers.IO) {
+                Triple(
+                    SavingsGoalStore.getAll(),
+                    TripModeStore.getActiveTrip(),
+                    SharedLedgerEngine.getFixedSavingsBalances()
+                )
             }
             savingsGoals = loadedGoals
+            fixedSavingsBalances = loadedFixedSavings
             if (selectedSavingsGoalId != null && loadedGoals.none { it.id == selectedSavingsGoalId }) {
                 selectedSavingsGoalId = null
+            }
+            if (selectedFixedSavingsName != null &&
+                loadedFixedSavings.none { it.name.equals(selectedFixedSavingsName, ignoreCase = true) }
+            ) {
+                selectedFixedSavingsName = null
             }
             if (loadedTrip?.id != activeTrip?.id) {
                 includeInTrip = true
@@ -205,6 +218,7 @@ fun SharedAddTab(
             foreignAmountText = ""
         }
         selectedSavingsGoalId = null
+        selectedFixedSavingsName = null
         if (txType == "savings") {
             selectedToAccountId = null
         } else if (txType == "transfer" && (selectedToAccountId == null || selectedToAccountId == selectedAccountId)) {
@@ -884,7 +898,10 @@ fun SharedAddTab(
                             .clickable {
                                 val next = !payFromSavings
                                 payFromSavings = next
-                                if (!next) selectedSavingsGoalId = null
+                                if (!next) {
+                                    selectedSavingsGoalId = null
+                                    selectedFixedSavingsName = null
+                                }
                             }
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -921,7 +938,10 @@ fun SharedAddTab(
                             checked = payFromSavings,
                             onCheckedChange = { enabled ->
                                 payFromSavings = enabled
-                                if (!enabled) selectedSavingsGoalId = null
+                                if (!enabled) {
+                                    selectedSavingsGoalId = null
+                                    selectedFixedSavingsName = null
+                                }
                             },
                             modifier = Modifier.testTag("add_switch_from_savings"),
                             colors = SwitchDefaults.colors(
@@ -952,7 +972,16 @@ fun SharedAddTab(
                                 goals = savingsGoals,
                                 selectedGoalId = selectedSavingsGoalId,
                                 defaultOptionLabel = generalSavingsLabel,
-                                onSelect = { selectedSavingsGoalId = it }
+                                onSelect = {
+                                    selectedSavingsGoalId = it
+                                    if (it != null) selectedFixedSavingsName = null
+                                },
+                                fixedSavings = fixedSavingsBalances,
+                                selectedFixedSavingsName = selectedFixedSavingsName,
+                                onSelectFixedSavings = {
+                                    selectedFixedSavingsName = it
+                                    if (it != null) selectedSavingsGoalId = null
+                                }
                             )
                         }
                     }
@@ -1137,9 +1166,23 @@ fun SharedAddTab(
                         selectedCategory.ifBlank { categories.firstOrNull()?.name ?: "其他" }
                     }
 
-                    val selectedGoal = savingsGoals.firstOrNull { it.id == selectedSavingsGoalId }
+                    val selectedGoal = if (selectedFixedSavingsName == null) {
+                        savingsGoals.firstOrNull { it.id == selectedSavingsGoalId }
+                    } else {
+                        null
+                    }
+                    val selectedFixedName = if (txType == "expense" && payFromSavings && selectedGoal == null) {
+                        selectedFixedSavingsName?.trim()?.takeIf { it.isNotEmpty() }
+                    } else {
+                        null
+                    }
                     val baseTags = if (txType == "expense" && payFromSavings) {
-                        SharedLedgerEngine.withSavingsDeductTag("", true, selectedGoal?.name)
+                        SharedLedgerEngine.withSavingsDeductTag(
+                            tags = "",
+                            enabled = true,
+                            goalName = selectedGoal?.name,
+                            fixedSavingsName = selectedFixedName
+                        )
                     } else {
                         ""
                     }
@@ -1165,7 +1208,7 @@ fun SharedAddTab(
                     } else {
                         rawNote
                     }
-                    val shouldDeductGoal = txType == "expense" && payFromSavings && selectedGoal != null
+                    val shouldDeductGoal = txType == "expense" && payFromSavings && selectedGoal != null && selectedFixedName == null
                     val shouldDepositGoal = txType == "savings" && selectedGoal != null
 
                     isSaving = true
@@ -1199,6 +1242,7 @@ fun SharedAddTab(
                             noteText = ""
                             payFromSavings = false
                             selectedSavingsGoalId = null
+                            selectedFixedSavingsName = null
                             detectedChannel = null
                             showPlatformToast(SharedStrings.format1(s.savedAmountFmt, formatMoney(parsedAmount)))
                             onSaved()
@@ -1256,7 +1300,10 @@ internal fun SavingsGoalChipRow(
     selectedGoalId: String?,
     defaultOptionLabel: String,
     onSelect: (String?) -> Unit,
-    contentHorizontalPadding: androidx.compose.ui.unit.Dp = 16.dp
+    contentHorizontalPadding: androidx.compose.ui.unit.Dp = 16.dp,
+    fixedSavings: List<FixedSavingsBalance> = emptyList(),
+    selectedFixedSavingsName: String? = null,
+    onSelectFixedSavings: ((String?) -> Unit)? = null
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val extraColors = LocalLedgerExtraColors.current
@@ -1265,7 +1312,7 @@ internal fun SavingsGoalChipRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item(key = "__general_savings__") {
-            val isSelected = selectedGoalId == null
+            val isSelected = selectedGoalId == null && selectedFixedSavingsName == null
             Surface(
                 shape = RoundedCornerShape(999.dp),
                 color = if (isSelected) extraColors.heroTealContainer else colorScheme.surface,
@@ -1276,7 +1323,10 @@ internal fun SavingsGoalChipRow(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
                     .testTag("savings_goal_chip_general")
-                    .clickable { onSelect(null) }
+                    .clickable {
+                        onSelect(null)
+                        onSelectFixedSavings?.invoke(null)
+                    }
             ) {
                 Text(
                     text = defaultOptionLabel,
@@ -1288,8 +1338,8 @@ internal fun SavingsGoalChipRow(
                 )
             }
         }
-        items(goals, key = { it.id }) { goal ->
-            val isSelected = goal.id == selectedGoalId
+        items(goals, key = { "goal_${it.id}" }) { goal ->
+            val isSelected = goal.id == selectedGoalId && selectedFixedSavingsName == null
             Surface(
                 shape = RoundedCornerShape(999.dp),
                 color = if (isSelected) extraColors.heroTealContainer else colorScheme.surface,
@@ -1300,7 +1350,10 @@ internal fun SavingsGoalChipRow(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
                     .testTag("savings_goal_chip_${goal.id}")
-                    .clickable { onSelect(goal.id) }
+                    .clickable {
+                        onSelectFixedSavings?.invoke(null)
+                        onSelect(goal.id)
+                    }
             ) {
                 Text(
                     text = "${goal.emoji} ${goal.name} · RM ${formatMoney(goal.currentAmount)}",
@@ -1310,6 +1363,36 @@ internal fun SavingsGoalChipRow(
                     maxLines = 1,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                 )
+            }
+        }
+        if (onSelectFixedSavings != null) {
+            items(fixedSavings, key = { "fixed_${it.id}" }) { fs ->
+                val isSelected = selectedFixedSavingsName != null &&
+                    selectedFixedSavingsName.equals(fs.name, ignoreCase = true)
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (isSelected) extraColors.heroTealContainer else colorScheme.surface,
+                    border = BorderStroke(
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) extraColors.heroTealContainer else colorScheme.outline
+                    ),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .testTag("fixed_savings_chip_${fs.id}")
+                        .clickable {
+                            onSelect(null)
+                            onSelectFixedSavings(fs.name)
+                        }
+                ) {
+                    Text(
+                        text = "🏦 ${fs.name} · RM ${formatMoney(fs.availableBalance)}",
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) extraColors.onHeroTeal else colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
+                }
             }
         }
     }

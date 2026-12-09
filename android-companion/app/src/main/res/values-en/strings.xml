@@ -844,6 +844,8 @@
     <string name="sub_status_paused">Paused</string>
     <string name="sub_quick_deposit_success_fmt">Recorded \"%1$s\" into savings for this month</string>
     <string name="sub_quick_deposit_btn">Quick Deposit</string>
+    <string name="sub_savings_available_balance_label">Available Balance</string>
+    <string name="sub_savings_balance_breakdown_fmt">Saved RM %1$s · Used RM %2$s</string>
     <string name="sub_income_overview">Monthly Fixed Income Plans</string>
     <string name="sub_income_count_fmt">%1$d income items in total</string>
     <string name="sub_income_monthly_fmt">+RM %1$s / mo</string>

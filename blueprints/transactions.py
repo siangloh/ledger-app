@@ -34,6 +34,7 @@ from services.merchant_service import get_merchant_suggestions
 from services.savings_service import (
     is_from_savings_tag,
     extract_savings_goal_name,
+    extract_fixed_savings_name_from_tags,
     toggle_from_savings_tag,
     set_savings_goal_tag,
     get_savings_goal_name_by_id,
@@ -110,12 +111,17 @@ def add_transaction():
     from_savings = 1 if (tx_type == 'expense' and (f.get('from_savings') in (1, '1', True, 'true', 'on') or is_from_savings_tag(tags))) else 0
     savings_goal_id = f.get('savings_goal_id')
     linked_goal_name = None
-    if ((tx_type == 'expense' and from_savings) or tx_type == 'savings') and savings_goal_id not in (None, ''):
+    linked_fixed_savings_name = None
+    raw_gid_str = str(savings_goal_id).strip() if savings_goal_id is not None else ''
+    if tx_type == 'expense' and from_savings and raw_gid_str.startswith('fixed:'):
+        linked_fixed_savings_name = raw_gid_str[len('fixed:'):].strip() or None
+        tags = toggle_from_savings_tag(tags, True, fixed_savings_name=linked_fixed_savings_name)
+    elif ((tx_type == 'expense' and from_savings) or tx_type == 'savings') and raw_gid_str and not raw_gid_str.startswith('fixed:'):
         linked_goal_name = apply_savings_goal_link_for_transaction(
             user_id=user_id,
             tx_type=tx_type,
             amount=amount,
-            goal_id=savings_goal_id,
+            goal_id=raw_gid_str,
             db=db,
         )
         if tx_type == 'expense' and from_savings:
@@ -123,7 +129,14 @@ def add_transaction():
         elif tx_type == 'savings' and linked_goal_name:
             tags = set_savings_goal_tag(tags, linked_goal_name)
     elif tx_type == 'expense' and from_savings:
-        tags = toggle_from_savings_tag(tags, True, goal_name=extract_savings_goal_name(tags))
+        linked_fixed_savings_name = extract_fixed_savings_name_from_tags(tags)
+        linked_goal_name = extract_savings_goal_name(tags) if not linked_fixed_savings_name else None
+        tags = toggle_from_savings_tag(
+            tags,
+            True,
+            goal_name=linked_goal_name,
+            fixed_savings_name=linked_fixed_savings_name,
+        )
 
     raw_trip_name = (f.get('trip_name') or '').strip()
     include_in_trip = f.get('include_in_trip') in (1, '1', True, 'true', 'True', 'on')
@@ -139,7 +152,7 @@ def add_transaction():
 
     from_savings_category = (f.get('from_savings_category') or '').strip() if from_savings else None
     if from_savings and not from_savings_category:
-        from_savings_category = linked_goal_name or f.get('category') or '储蓄'
+        from_savings_category = linked_fixed_savings_name or linked_goal_name or f.get('category') or '储蓄'
 
     account_id = f.get('account_id')
     try:
@@ -223,6 +236,7 @@ def add_transaction():
                 'from_savings': from_savings,
                 'from_savings_category': from_savings_category,
                 'savings_goal_name': linked_goal_name,
+                'fixed_savings_name': linked_fixed_savings_name,
                 'trip_name': extract_trip_name(tags),
             },
             'savings_pool': savings_pool,
@@ -373,6 +387,7 @@ def records():
             format_source_display=format_source_display,
             is_from_savings_tag=is_from_savings_tag,
             extract_savings_goal_name=extract_savings_goal_name,
+            extract_fixed_savings_name_from_tags=extract_fixed_savings_name_from_tags,
             extract_trip_name=extract_trip_name,
             q=q,
             filter_id=filter_id,
@@ -408,6 +423,7 @@ def records():
             format_source_display=format_source_display,
             is_from_savings_tag=is_from_savings_tag,
             extract_savings_goal_name=extract_savings_goal_name,
+            extract_fixed_savings_name_from_tags=extract_fixed_savings_name_from_tags,
             extract_trip_name=extract_trip_name,
             q=q,
             filter_id=filter_id,
@@ -443,6 +459,7 @@ def records():
         format_source_display=format_source_display,
         is_from_savings_tag=is_from_savings_tag,
         extract_savings_goal_name=extract_savings_goal_name,
+        extract_fixed_savings_name_from_tags=extract_fixed_savings_name_from_tags,
         extract_trip_name=extract_trip_name,
         q=q,
         filter_id=filter_id,
@@ -563,19 +580,30 @@ def edit_record(tx_id):
         if from_savings:
             if 'savings_goal_id' in f:
                 raw_gid = f.get('savings_goal_id')
-                linked_goal_name = (
-                    get_savings_goal_name_by_id(user_id=user_id, goal_id=raw_gid, db=db)
-                    if raw_gid not in (None, '')
-                    else None
-                )
-                tags = toggle_from_savings_tag(tags, True, goal_name=linked_goal_name)
+                raw_gid_str = str(raw_gid).strip() if raw_gid is not None else ''
+                if raw_gid_str.startswith('fixed:'):
+                    fixed_name = raw_gid_str[len('fixed:'):].strip() or None
+                    tags = toggle_from_savings_tag(tags, True, fixed_savings_name=fixed_name)
+                elif raw_gid_str:
+                    linked_goal_name = get_savings_goal_name_by_id(user_id=user_id, goal_id=raw_gid_str, db=db)
+                    tags = toggle_from_savings_tag(tags, True, goal_name=linked_goal_name)
+                else:
+                    tags = toggle_from_savings_tag(tags, True)
             else:
-                tags = toggle_from_savings_tag(tags, True, goal_name=extract_savings_goal_name(tags))
+                existing_fixed = extract_fixed_savings_name_from_tags(tags)
+                existing_goal = extract_savings_goal_name(tags) if not existing_fixed else None
+                tags = toggle_from_savings_tag(
+                    tags,
+                    True,
+                    goal_name=existing_goal,
+                    fixed_savings_name=existing_fixed,
+                )
         elif tx_type == 'savings' and 'savings_goal_id' in f:
             raw_gid = f.get('savings_goal_id')
+            raw_gid_str = str(raw_gid).strip() if raw_gid is not None else ''
             linked_goal_name = (
-                get_savings_goal_name_by_id(user_id=user_id, goal_id=raw_gid, db=db)
-                if raw_gid not in (None, '')
+                get_savings_goal_name_by_id(user_id=user_id, goal_id=raw_gid_str, db=db)
+                if raw_gid_str and not raw_gid_str.startswith('fixed:')
                 else None
             )
             tags = set_savings_goal_tag(tags, linked_goal_name)
@@ -653,6 +681,7 @@ def edit_record(tx_id):
         savings_pool_by_category=savings_pool_by_category,
         is_from_savings_tag=is_from_savings_tag,
         extract_savings_goal_name=extract_savings_goal_name,
+        extract_fixed_savings_name_from_tags=extract_fixed_savings_name_from_tags,
     )
 
 

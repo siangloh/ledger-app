@@ -64,6 +64,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -86,6 +87,7 @@ import com.siangloh.ledger.core.format.todayDateString
 import com.siangloh.ledger.core.prefs.PlatformPrefs
 import com.siangloh.ledger.data.AppDatabase
 import com.siangloh.ledger.data.BackupPayload
+import com.siangloh.ledger.data.FixedSavingsBalance
 import com.siangloh.ledger.data.LedgerBackupCore
 import com.siangloh.ledger.data.RecurringBill
 import com.siangloh.ledger.data.RecurringBillStore
@@ -1165,12 +1167,35 @@ private fun RecurringBillsDialog(
     val extraColors = LocalLedgerExtraColors.current
     val scope = rememberCoroutineScope()
     var bills by remember { mutableStateOf(RecurringBillStore.getAll()) }
+    var fixedSavingsById by remember { mutableStateOf<Map<String, FixedSavingsBalance>>(emptyMap()) }
     var showAddForm by remember { mutableStateOf(false) }
     var titleInput by remember { mutableStateOf("") }
     var amountInput by remember { mutableStateOf("") }
     var categoryInput by remember { mutableStateOf("账单") }
     var dayInput by remember { mutableStateOf("1") }
     val presetCategories = remember { listOf("账单", "餐饮", "交通", "娱乐", "购物", "其他") }
+
+    LaunchedEffect(bills) {
+        if (bills.none { it.type.equals("savings", ignoreCase = true) }) {
+            fixedSavingsById = emptyMap()
+        } else {
+            try {
+                val txs = withContext(Dispatchers.IO) {
+                    AppDatabase.getInstance().localTransactionDao().getAll()
+                }
+                val balances = SharedLedgerEngine.computeFixedSavingsBalances(
+                    recurringRules = bills,
+                    transactions = txs,
+                    includeDisabled = true
+                )
+                fixedSavingsById = balances.associateBy { it.id }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                println("RecurringBillsDialog fixed savings load error: ${e.message}")
+            }
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1407,6 +1432,36 @@ private fun RecurringBillsDialog(
                                         fontSize = 11.sp,
                                         color = extraColors.subtleText
                                     )
+                                    val fsBalance = if (bill.type.equals("savings", ignoreCase = true)) {
+                                        fixedSavingsById[bill.id]
+                                    } else {
+                                        null
+                                    }
+                                    if (fsBalance != null) {
+                                        val availText = when (lang) {
+                                            "en" -> "Avail. RM ${formatMoney(fsBalance.availableBalance)}"
+                                            "ms" -> "Baki RM ${formatMoney(fsBalance.availableBalance)}"
+                                            else -> "可用 RM ${formatMoney(fsBalance.availableBalance)}"
+                                        }
+                                        Text(
+                                            text = availText,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (fsBalance.availableBalance < 0.0) colorScheme.error else colorScheme.primary
+                                        )
+                                        if (fsBalance.deducted > 0.0) {
+                                            val breakdownText = when (lang) {
+                                                "en" -> "Saved RM ${formatMoney(fsBalance.deposited)} · Used RM ${formatMoney(fsBalance.deducted)}"
+                                                "ms" -> "Disimpan RM ${formatMoney(fsBalance.deposited)} · Diguna RM ${formatMoney(fsBalance.deducted)}"
+                                                else -> "已存 RM ${formatMoney(fsBalance.deposited)} · 已用 RM ${formatMoney(fsBalance.deducted)}"
+                                            }
+                                            Text(
+                                                text = breakdownText,
+                                                fontSize = 10.sp,
+                                                color = extraColors.subtleText
+                                            )
+                                        }
+                                    }
                                 }
                                 Switch(
                                     checked = bill.enabled,

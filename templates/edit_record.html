@@ -48,7 +48,7 @@
     <label class="from-savings-label" for="savingsGoalSelect" style="margin-top: 10px;">
       {{ t('dashboard.savings_goal_label', '关联储蓄目标（选填）：') }}
     </label>
-    <select name="savings_goal_id" id="savingsGoalSelect" class="from-savings-select" data-preselect-name="{{ (extract_savings_goal_name(row.tags) if extract_savings_goal_name else '') or '' }}" onchange="onSavingsGoalSelectChange()">
+    <select name="savings_goal_id" id="savingsGoalSelect" class="from-savings-select" data-preselect-name="{{ (extract_savings_goal_name(row.tags) if extract_savings_goal_name else '') or '' }}" data-preselect-fixed-name="{{ (extract_fixed_savings_name_from_tags(row.tags) if extract_fixed_savings_name_from_tags else '') or '' }}" onchange="onSavingsGoalSelectChange()">
       <option value="">一般储蓄 (不指定目标)</option>
     </select>
   </div>
