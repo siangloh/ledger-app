@@ -15,7 +15,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +60,12 @@ object SourceBrandBadgeHelper {
             c == "rhb" || c.contains("rhb") -> "rhb"
             c == "hlb" || c.contains("hong leong") || c.contains("hongleong") -> "hlb"
             c == "moomoo" || c.contains("moomoo") || c.contains("futu") -> "moomoo"
+            c == "gxbank" || c.contains("gxbank") || c.contains("gx bank") -> "gxbank"
+            c == "boost_bank" || c == "boost" || c.contains("boost") -> "boost_bank"
+            c == "aeon_bank" || c == "aeon" || c.contains("aeon") -> "aeon_bank"
+            c == "wise" || c.contains("wise") || c.contains("transferwise") -> "wise"
+            c == "bigpay" || c.contains("bigpay") -> "bigpay"
+            c == "setel" || c.contains("setel") -> "setel"
             c.contains("bank") || c.contains("card") || c.contains("sms") -> "bank_card"
             c.isNotEmpty() && c != "generic" && c != "notification" -> c
             else -> null
@@ -77,6 +85,12 @@ object SourceBrandBadgeHelper {
                 n.contains("rhb") -> "rhb"
                 n.contains("hong leong") || n.contains("hongleong") || n.contains("hlb") -> "hlb"
                 n.contains("moomoo") || n.contains("futu") -> "moomoo"
+                n.contains("gxbank") || n.contains("gx bank") -> "gxbank"
+                n.contains("boost") -> "boost_bank"
+                n.contains("aeon") -> "aeon_bank"
+                n.contains("wise") || n.contains("transferwise") -> "wise"
+                n.contains("bigpay") -> "bigpay"
+                n.contains("setel") -> "setel"
                 else -> null
             }
             if (inferred != null) return inferred
@@ -219,6 +233,61 @@ object SourceBrandBadgeHelper {
                 isDark = isDark,
                 iconRes = R.drawable.ic_brand_moomoo
             )
+            "gxbank" -> return tonalBadge(
+                label = "GXBank",
+                emoji = "🟣",
+                lightBg = Color(0xFFF5F3FF),
+                lightFg = Color(0xFF7C3AED),
+                lightBorder = Color(0xFFDDD6FE),
+                darkFg = Color(0xFFC4B5FD),
+                isDark = isDark,
+                iconRes = R.drawable.ic_brand_gxbank
+            )
+            "boost_bank" -> return tonalBadge(
+                label = "Boost",
+                emoji = "🔴",
+                lightBg = Color(0xFFFEF2F2),
+                lightFg = Color(0xFFDC2626),
+                lightBorder = Color(0xFFFECACA),
+                darkFg = Color(0xFFFCA5A5),
+                isDark = isDark
+            )
+            "aeon_bank" -> return tonalBadge(
+                label = "AEON Bank",
+                emoji = "🩷",
+                lightBg = Color(0xFFFDF2F8),
+                lightFg = Color(0xFFBE185D),
+                lightBorder = Color(0xFFFBCFE8),
+                darkFg = Color(0xFFF9A8D4),
+                isDark = isDark
+            )
+            "wise" -> return tonalBadge(
+                label = "Wise",
+                emoji = "🟢",
+                lightBg = Color(0xFFECFCCB),
+                lightFg = Color(0xFF3F6212),
+                lightBorder = Color(0xFFD9F99D),
+                darkFg = Color(0xFFBEF264),
+                isDark = isDark
+            )
+            "bigpay" -> return tonalBadge(
+                label = "BigPay",
+                emoji = "🔵",
+                lightBg = Color(0xFFEFF6FF),
+                lightFg = Color(0xFF1D4ED8),
+                lightBorder = Color(0xFFBFDBFE),
+                darkFg = Color(0xFF93C5FD),
+                isDark = isDark
+            )
+            "setel" -> return tonalBadge(
+                label = "Setel",
+                emoji = "🩵",
+                lightBg = Color(0xFFECFEFF),
+                lightFg = Color(0xFF0E7490),
+                lightBorder = Color(0xFFA5F3FC),
+                darkFg = Color(0xFF67E8F9),
+                isDark = isDark
+            )
             "bank_card" -> return tonalBadge(
                 label = stringResource(R.string.source_label_notification),
                 emoji = "💳",
@@ -340,6 +409,12 @@ object SourceBrandBadgeHelper {
             accLower.contains("rhb") || normCh == "rhb" -> "rhb"
             accLower.contains("hong leong") || accLower.contains("hongleong") || accLower.contains("hlb") || normCh == "hlb" -> "hlb"
             accLower.contains("moomoo") || accLower.contains("futu") || normCh == "moomoo" -> "moomoo"
+            accLower.contains("gxbank") || accLower.contains("gx bank") || normCh == "gxbank" -> "gxbank"
+            accLower.contains("boost") || normCh == "boost_bank" -> "boost_bank"
+            accLower.contains("aeon") || normCh == "aeon_bank" -> "aeon_bank"
+            accLower.contains("wise") || accLower.contains("transferwise") || normCh == "wise" -> "wise"
+            accLower.contains("bigpay") || normCh == "bigpay" -> "bigpay"
+            accLower.contains("setel") || normCh == "setel" -> "setel"
             accLower.contains("cash") || accLower.contains("现金") -> "cash"
             accLower.contains("card") || accLower.contains("卡") || accLower.contains("credit") -> "card"
             else -> null
@@ -446,6 +521,61 @@ object SourceBrandBadgeHelper {
                 isDark = isDark,
                 iconRes = R.drawable.ic_brand_moomoo
             )
+            "gxbank" -> tonalBadge(
+                label = accountName.ifBlank { "GXBank" },
+                emoji = "🟣",
+                lightBg = Color(0xFFF5F3FF),
+                lightFg = Color(0xFF7C3AED),
+                lightBorder = Color(0xFFDDD6FE),
+                darkFg = Color(0xFFC4B5FD),
+                isDark = isDark,
+                iconRes = R.drawable.ic_brand_gxbank
+            )
+            "boost_bank" -> tonalBadge(
+                label = accountName.ifBlank { "Boost" },
+                emoji = "🔴",
+                lightBg = Color(0xFFFEF2F2),
+                lightFg = Color(0xFFDC2626),
+                lightBorder = Color(0xFFFECACA),
+                darkFg = Color(0xFFFCA5A5),
+                isDark = isDark
+            )
+            "aeon_bank" -> tonalBadge(
+                label = accountName.ifBlank { "AEON Bank" },
+                emoji = "🩷",
+                lightBg = Color(0xFFFDF2F8),
+                lightFg = Color(0xFFBE185D),
+                lightBorder = Color(0xFFFBCFE8),
+                darkFg = Color(0xFFF9A8D4),
+                isDark = isDark
+            )
+            "wise" -> tonalBadge(
+                label = accountName.ifBlank { "Wise" },
+                emoji = "🟢",
+                lightBg = Color(0xFFECFCCB),
+                lightFg = Color(0xFF3F6212),
+                lightBorder = Color(0xFFD9F99D),
+                darkFg = Color(0xFFBEF264),
+                isDark = isDark
+            )
+            "bigpay" -> tonalBadge(
+                label = accountName.ifBlank { "BigPay" },
+                emoji = "🔵",
+                lightBg = Color(0xFFEFF6FF),
+                lightFg = Color(0xFF1D4ED8),
+                lightBorder = Color(0xFFBFDBFE),
+                darkFg = Color(0xFF93C5FD),
+                isDark = isDark
+            )
+            "setel" -> tonalBadge(
+                label = accountName.ifBlank { "Setel" },
+                emoji = "🩵",
+                lightBg = Color(0xFFECFEFF),
+                lightFg = Color(0xFF0E7490),
+                lightBorder = Color(0xFFA5F3FC),
+                darkFg = Color(0xFF67E8F9),
+                isDark = isDark
+            )
             "cash" -> tonalBadge(
                 label = accountName.ifBlank { "现金" },
                 emoji = "💵",
@@ -490,9 +620,22 @@ object SourceBrandBadgeHelper {
 @Composable
 fun BrandIcon(
     config: SourceBrandBadgeHelper.BrandBadgeConfig,
-    modifier: Modifier = Modifier.size(13.dp)
+    modifier: Modifier = Modifier.size(13.dp),
+    accountId: Int? = null,
+    accountName: String? = null
 ) {
-    if (config.iconRes != null) {
+    val boundAppIcon = rememberBoundAccountAppIcon(
+        accountId = accountId,
+        accountName = accountName ?: config.label
+    )
+    if (boundAppIcon != null) {
+        Image(
+            bitmap = boundAppIcon,
+            contentDescription = accountName ?: config.label,
+            contentScale = ContentScale.Crop,
+            modifier = modifier.clip(RoundedCornerShape(4.dp))
+        )
+    } else if (config.iconRes != null) {
         Image(
             painter = painterResource(id = config.iconRes),
             contentDescription = config.label,

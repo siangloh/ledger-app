@@ -14,6 +14,11 @@ class SharedSourceBrandBadgeTest {
         assertEquals("PB", SharedSourceBrandHelper.resolveBadgeStyle("Public Bank", null, "ios_shortcut_bank_sms", "", "en")?.label)
         assertEquals("Grab", SharedSourceBrandHelper.resolveBadgeStyle("Grab", null, "ios_shortcut_bank_sms", "", "ms")?.label)
         assertEquals("CIMB", SharedSourceBrandHelper.resolveBadgeStyle("CIMB", null, "ios_shortcut_bank_sms", "", "zh")?.label)
+        assertEquals("GXBank", SharedSourceBrandHelper.resolveBadgeStyle("GXBank", null, "ios_shortcut_bank_sms", "", "zh")?.label)
+        assertEquals("Boost", SharedSourceBrandHelper.resolveBadgeStyle("Boost Bank", null, "ios_shortcut_bank_sms", "", "en")?.label)
+        assertEquals("AEON", SharedSourceBrandHelper.resolveBadgeStyle("AEON Bank", null, "ios_shortcut_bank_sms", "", "en")?.label)
+        assertEquals("Wise", SharedSourceBrandHelper.resolveBadgeStyle("Wise", null, "ios_shortcut_bank_sms", "", "en")?.label)
+        assertEquals("BigPay", SharedSourceBrandHelper.resolveBadgeStyle("BigPay", null, "ios_shortcut_bank_sms", "", "en")?.label)
         assertEquals("Setel", SharedSourceBrandHelper.resolveBadgeStyle("Setel", null, "ios_shortcut_bank_sms", "", "en")?.label)
         assertEquals("Apple Pay", SharedSourceBrandHelper.resolveBadgeStyle("Apple Pay", "信用卡", "ios_shortcut_apple_pay", "Starbucks", "zh")?.label)
     }

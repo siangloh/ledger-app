@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -31,13 +32,20 @@ import androidx.compose.ui.unit.sp
 import com.siangloh.ledger.R
 import com.siangloh.ledger.data.AccountRecord
 import com.siangloh.ledger.data.AccountsSummary
+import com.siangloh.ledger.data.AppDatabase
 import com.siangloh.ledger.data.LocalDataStore
 import com.siangloh.ledger.data.NativeLedgerApi
+import com.siangloh.ledger.ui.compose.components.AccountAppIconHelper
 import com.siangloh.ledger.ui.compose.components.AccountsSkeletonScreen
 import com.siangloh.ledger.ui.compose.components.BrandIcon
+import com.siangloh.ledger.ui.compose.components.InstalledAppInfo
 import com.siangloh.ledger.ui.compose.components.SourceBrandBadgeHelper
+import com.siangloh.ledger.ui.compose.components.rememberBoundAccountAppIcon
+import com.siangloh.ledger.ui.compose.components.rememberInstalledAppIcon
 import com.siangloh.ledger.ui.compose.theme.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.util.Locale
 import com.siangloh.ledger.ui.compose.components.AppToastManager
@@ -641,13 +649,26 @@ fun AccountCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     val badgeCfg = SourceBrandBadgeHelper.getAccountBrandConfig(account.name, null, isDark = ledgerColors.isDark)
+                    val boundAppIcon = rememberBoundAccountAppIcon(account.id, account.name)
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .background(if (badgeCfg.iconRes != null) Color.Transparent else accountIconSpec.bg, CircleShape),
+                            .background(
+                                if (boundAppIcon != null || badgeCfg.iconRes != null) Color.Transparent else accountIconSpec.bg,
+                                CircleShape
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (badgeCfg.iconRes != null) {
+                        if (boundAppIcon != null) {
+                            Image(
+                                bitmap = boundAppIcon,
+                                contentDescription = account.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                            )
+                        } else if (badgeCfg.iconRes != null) {
                             Image(
                                 painter = androidx.compose.ui.res.painterResource(id = badgeCfg.iconRes),
                                 contentDescription = account.name,
@@ -837,13 +858,26 @@ private fun AccountDetailSheet(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    val boundAppIcon = rememberBoundAccountAppIcon(account.id, account.name)
                     Box(
                         modifier = Modifier
                             .size(46.dp)
-                            .background(if (badgeCfg.iconRes != null) Color.Transparent else iconSpec.bg, CircleShape),
+                            .background(
+                                if (boundAppIcon != null || badgeCfg.iconRes != null) Color.Transparent else iconSpec.bg,
+                                CircleShape
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (badgeCfg.iconRes != null) {
+                        if (boundAppIcon != null) {
+                            Image(
+                                bitmap = boundAppIcon,
+                                contentDescription = account.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                            )
+                        } else if (badgeCfg.iconRes != null) {
                             Image(
                                 painter = androidx.compose.ui.res.painterResource(id = badgeCfg.iconRes),
                                 contentDescription = account.name,
@@ -1153,7 +1187,24 @@ fun AddAccountDialog(
             if (editingAccount != null && editingAccount.creditLimit > 0) String.format(Locale.US, "%.0f", editingAccount.creditLimit) else ""
         )
     }
+    var selectedPackageName by remember(editingAccount?.id) {
+        mutableStateOf(
+            editingAccount?.let { AccountAppIconHelper.getBoundPackageName(context, it.id, it.name) }
+        )
+    }
+    var selectedAppLabel by remember(editingAccount?.id) {
+        mutableStateOf(
+            editingAccount?.let { acc ->
+                AccountAppIconHelper.getBoundPackageName(context, acc.id, acc.name)?.let { pkg ->
+                    AccountAppIconHelper.getAppLabel(context, pkg)
+                }
+            }
+        )
+    }
+    var showAppPicker by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
+
+    val selectedAppIcon = rememberInstalledAppIcon(selectedPackageName)
 
     val accountTypes = listOf(
         "savings" to stringResource(R.string.account_type_savings),
@@ -1182,11 +1233,131 @@ fun AddAccountDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // 从手机应用选择入口（自动带入真实官方应用图标与名称）
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { showAppPicker = true }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Apps,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = if (selectedPackageName != null) {
+                                    stringResource(R.string.account_change_app)
+                                } else {
+                                    stringResource(R.string.account_pick_from_apps)
+                                },
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                if (selectedPackageName != null) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                if (selectedAppIcon != null) {
+                                    Image(
+                                        bitmap = selectedAppIcon,
+                                        contentDescription = selectedAppLabel ?: name,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(RoundedCornerShape(7.dp))
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Apps,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = selectedAppLabel ?: name.ifBlank { stringResource(R.string.account_linked_app_label) },
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.account_linked_app_label),
+                                        fontSize = 10.5.sp,
+                                        color = ledgerColors.textMuted
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = {
+                                    selectedPackageName = null
+                                    selectedAppLabel = null
+                                },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = null,
+                                    tint = ledgerColors.textMuted,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.account_name_label)) },
-                    placeholder = { Text("Maybank, TNG, Cash...") },
+                    placeholder = { Text("Maybank, TNG, GXBank, Cash...") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ledgerInputColors()
@@ -1238,7 +1409,8 @@ fun AddAccountDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    if (name.isBlank()) {
+                    val trimmedName = name.trim()
+                    if (trimmedName.isBlank()) {
                         AppToastManager.show("请输入账户名称")
                         return@Button
                     }
@@ -1248,12 +1420,28 @@ fun AddAccountDialog(
                         val res = NativeLedgerApi.addOrUpdateAccount(
                             context = context,
                             id = editingAccount?.id,
-                            name = name,
+                            name = trimmedName,
                             type = selectedType,
                             creditLimit = limit
                         )
                         isSaving = false
                         res.onSuccess {
+                            val savedId = editingAccount?.id ?: withContext(Dispatchers.IO) {
+                                AppDatabase.getInstance(context)
+                                    .localAccountDao()
+                                    .getAll()
+                                    .lastOrNull { it.name.equals(trimmedName, ignoreCase = true) }
+                                    ?.id
+                            }
+                            if (editingAccount != null && !editingAccount.name.equals(trimmedName, ignoreCase = true)) {
+                                AccountAppIconHelper.bindAccountApp(context, null, editingAccount.name, null)
+                            }
+                            AccountAppIconHelper.bindAccountApp(
+                                context = context,
+                                accountId = savedId,
+                                accountName = trimmedName,
+                                packageName = selectedPackageName
+                            )
                             AppToastManager.show(context.getString(R.string.common_success))
                             onSuccess()
                         }.onFailure {
@@ -1276,6 +1464,276 @@ fun AddAccountDialog(
             }
         }
     )
+
+    if (showAppPicker) {
+        InstalledAppPickerDialog(
+            onDismiss = { showAppPicker = false },
+            onSelect = { app ->
+                name = app.label
+                selectedType = app.suggestedType
+                selectedPackageName = app.packageName
+                selectedAppLabel = app.label
+                showAppPicker = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun InstalledAppPickerDialog(
+    onDismiss: () -> Unit,
+    onSelect: (InstalledAppInfo) -> Unit
+) {
+    val context = LocalContext.current
+    val ledgerColors = LocalLedgerColors.current
+    var searchQuery by remember { mutableStateOf("") }
+    var allApps by remember { mutableStateOf<List<InstalledAppInfo>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        isLoading = true
+        allApps = AccountAppIconHelper.loadInstalledApps(context)
+        isLoading = false
+    }
+
+    val filteredApps = remember(allApps, searchQuery) {
+        val q = searchQuery.trim().lowercase(Locale.ROOT)
+        if (q.isEmpty()) {
+            allApps
+        } else {
+            allApps.filter {
+                it.label.lowercase(Locale.ROOT).contains(q) ||
+                    it.packageName.lowercase(Locale.ROOT).contains(q)
+            }
+        }
+    }
+    val financeApps = remember(filteredApps) { filteredApps.filter { it.isFinanceApp } }
+    val otherApps = remember(filteredApps) { filteredApps.filterNot { it.isFinanceApp } }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(22.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = {
+            Text(
+                text = stringResource(R.string.account_app_picker_title),
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 260.dp, max = 460.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.account_app_picker_search),
+                            fontSize = 12.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = ledgerColors.textMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(
+                                onClick = { searchQuery = "" },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = null,
+                                    tint = ledgerColors.textMuted,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ledgerInputColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                )
+
+                if (isLoading) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(28.dp),
+                                strokeWidth = 2.5.dp
+                            )
+                            Text(
+                                text = stringResource(R.string.account_app_picker_loading),
+                                fontSize = 12.5.sp,
+                                color = ledgerColors.textMuted
+                            )
+                        }
+                    }
+                } else if (filteredApps.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.account_app_picker_empty),
+                            fontSize = 13.sp,
+                            color = ledgerColors.textSubtle
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (financeApps.isNotEmpty()) {
+                            item(key = "header_finance") {
+                                Text(
+                                    text = stringResource(R.string.account_app_picker_finance_section),
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(top = 2.dp, bottom = 2.dp, start = 2.dp)
+                                )
+                            }
+                            items(financeApps, key = { "fin_${it.packageName}" }) { app ->
+                                InstalledAppRowItem(app = app, onClick = { onSelect(app) })
+                            }
+                        }
+
+                        if (otherApps.isNotEmpty()) {
+                            item(key = "header_other") {
+                                Text(
+                                    text = stringResource(R.string.account_app_picker_other_section),
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ledgerColors.textMuted,
+                                    modifier = Modifier.padding(
+                                        top = if (financeApps.isNotEmpty()) 8.dp else 2.dp,
+                                        bottom = 2.dp,
+                                        start = 2.dp
+                                    )
+                                )
+                            }
+                            items(otherApps, key = { "oth_${it.packageName}" }) { app ->
+                                InstalledAppRowItem(app = app, onClick = { onSelect(app) })
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    )
+}
+
+@Composable
+private fun InstalledAppRowItem(
+    app: InstalledAppInfo,
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val ledgerColors = LocalLedgerColors.current
+    val iconBitmap = rememberInstalledAppIcon(app.packageName)
+    val suggestedTypeLabel = CategoryUiHelper.getAccountTypeName(context, app.suggestedType)
+
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                if (iconBitmap != null) {
+                    Image(
+                        bitmap = iconBitmap,
+                        contentDescription = app.label,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.Apps,
+                        contentDescription = null,
+                        tint = ledgerColors.textMuted,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = app.label,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (app.isFinanceApp) {
+                    Text(
+                        text = suggestedTypeLabel,
+                        fontSize = 10.5.sp,
+                        color = ledgerColors.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = ledgerColors.textSubtle,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
 }
 
 @Composable
@@ -1367,7 +1825,12 @@ fun TransferFundsDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
                             ) {
-                                BrandIcon(config = badgeCfg, modifier = Modifier.size(13.dp))
+                                BrandIcon(
+                                    config = badgeCfg,
+                                    modifier = Modifier.size(13.dp),
+                                    accountId = acc.id,
+                                    accountName = acc.name
+                                )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = acc.name,
@@ -1399,7 +1862,12 @@ fun TransferFundsDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
                             ) {
-                                BrandIcon(config = badgeCfg, modifier = Modifier.size(13.dp))
+                                BrandIcon(
+                                    config = badgeCfg,
+                                    modifier = Modifier.size(13.dp),
+                                    accountId = acc.id,
+                                    accountName = acc.name
+                                )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = acc.name,

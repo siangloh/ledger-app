@@ -1356,4 +1356,15 @@
     <string name="trip_add_include_desc">Include in active trip pocket</string>
     <string name="trip_fx_input_label_fmt">Foreign Amount (%1$s → MYR)</string>
     <string name="trip_fx_rate_hint_fmt">Auto-converted at 1 %1$s = RM %2$s</string>
+
+    <!-- Account Phone App Picker -->
+    <string name="account_pick_from_apps">Pick from Phone Apps</string>
+    <string name="account_change_app">Change Linked App</string>
+    <string name="account_linked_app_label">Linked App Icon</string>
+    <string name="account_app_picker_title">Select Phone App</string>
+    <string name="account_app_picker_search">Search banks, e-wallets, or apps...</string>
+    <string name="account_app_picker_finance_section">Finance &amp; Payment Apps</string>
+    <string name="account_app_picker_other_section">Other Installed Apps</string>
+    <string name="account_app_picker_empty">No matching apps found</string>
+    <string name="account_app_picker_loading">Loading installed apps...</string>
 </resources>

@@ -1043,6 +1043,7 @@ fun RecordsScreen(
                                 "tng" -> "Touch 'n Go"
                                 "grab" -> "Grab"
                                 "public_bank" -> "Public Bank"
+                                "gxbank" -> "GXBank"
                                 "moomoo" -> "Moomoo"
                                 "shopee" -> "ShopeePay"
                                 "bank_card" -> stringResource(R.string.records_channel_bank_card)
@@ -3080,7 +3081,12 @@ fun EditTransactionBottomSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                         ) {
-                            BrandIcon(config = badgeCfg, modifier = Modifier.size(15.dp))
+                            BrandIcon(
+                                config = badgeCfg,
+                                modifier = Modifier.size(15.dp),
+                                accountId = acc.id,
+                                accountName = acc.name
+                            )
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
                                 text = CategoryUiHelper.getLocalizedAccountName(context, acc.name),
@@ -3125,7 +3131,12 @@ fun EditTransactionBottomSheet(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                             ) {
-                                BrandIcon(config = badgeCfg, modifier = Modifier.size(15.dp))
+                                BrandIcon(
+                                    config = badgeCfg,
+                                    modifier = Modifier.size(15.dp),
+                                    accountId = acc.id,
+                                    accountName = acc.name
+                                )
                                 Spacer(modifier = Modifier.width(5.dp))
                                 Text(
                                     text = CategoryUiHelper.getLocalizedAccountName(context, acc.name),
@@ -3864,6 +3875,7 @@ fun AdvancedFilterBottomSheet(
                         "tng" to "Touch 'n Go",
                         "grab" to "Grab",
                         "public_bank" to "Public Bank",
+                        "gxbank" to "GXBank",
                         "moomoo" to "Moomoo",
                         "shopee" to "ShopeePay",
                         "bank_card" to stringResource(R.string.records_channel_bank_card),

@@ -1286,4 +1286,15 @@
     <string name="trip_add_include_desc">Sertakan dalam poket perjalanan aktif</string>
     <string name="trip_fx_input_label_fmt">Jumlah Asing (%1$s → MYR)</string>
     <string name="trip_fx_rate_hint_fmt">Ditukar automatik pada 1 %1$s = RM %2$s</string>
+
+    <!-- Pemilih Aplikasi Akaun -->
+    <string name="account_pick_from_apps">Pilih dari Aplikasi Telefon</string>
+    <string name="account_change_app">Tukar Aplikasi Dipautkan</string>
+    <string name="account_linked_app_label">Ikon Aplikasi Dipautkan</string>
+    <string name="account_app_picker_title">Pilih Aplikasi Telefon</string>
+    <string name="account_app_picker_search">Cari bank, e-dompet atau aplikasi...</string>
+    <string name="account_app_picker_finance_section">Aplikasi Kewangan &amp; Pembayaran</string>
+    <string name="account_app_picker_other_section">Aplikasi Lain Dipasang</string>
+    <string name="account_app_picker_empty">Tiada aplikasi sepadan ditemui</string>
+    <string name="account_app_picker_loading">Memuatkan senarai aplikasi...</string>
 </resources>

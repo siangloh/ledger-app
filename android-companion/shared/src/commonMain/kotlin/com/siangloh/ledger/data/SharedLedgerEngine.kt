@@ -281,7 +281,8 @@ object SharedLedgerEngine {
         LocalAccount(name = "CIMB Bank", type = "savings", balance = 0.0, orderNum = 5),
         LocalAccount(name = "GrabPay", type = "e_wallet", balance = 0.0, orderNum = 6),
         LocalAccount(name = "信用卡", type = "credit_card", balance = 0.0, creditLimit = 5000.0, orderNum = 7),
-        LocalAccount(name = "Moomoo", type = "investment", balance = 0.0, orderNum = 8)
+        LocalAccount(name = "Moomoo", type = "investment", balance = 0.0, orderNum = 8),
+        LocalAccount(name = "GXBank", type = "savings", balance = 0.0, orderNum = 9)
     )
 
     fun defaultCategories(): List<LocalCategory> = listOf(
@@ -557,6 +558,15 @@ object SharedLedgerEngine {
                 if (!hasMoomoo) {
                     accountDao.insert(
                         LocalAccount(name = "Moomoo", type = "investment", balance = 0.0, orderNum = nextOrder++)
+                    )
+                }
+                val hasGxBank = existingAccounts.any {
+                    it.name.trim().contains("GXBank", ignoreCase = true) ||
+                        it.name.trim().contains("GX Bank", ignoreCase = true)
+                }
+                if (!hasGxBank) {
+                    accountDao.insert(
+                        LocalAccount(name = "GXBank", type = "savings", balance = 0.0, orderNum = nextOrder++)
                     )
                 }
             }

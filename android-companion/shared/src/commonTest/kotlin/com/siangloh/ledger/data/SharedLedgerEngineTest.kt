@@ -180,7 +180,7 @@ class SharedLedgerEngineTest {
     @Test
     fun defaultsAndCleanCategory_seedExpectedAccountsAndCategories() {
         val accounts = SharedLedgerEngine.defaultAccounts()
-        assertEquals(8, accounts.size)
+        assertEquals(9, accounts.size)
         assertTrue(accounts.any { it.name == "Touch 'n Go" && it.type == "e_wallet" })
         assertTrue(accounts.any { it.name == "Maybank / MAE" && it.type == "savings" })
         assertTrue(accounts.any { it.name == "Public Bank" && it.type == "savings" })
@@ -188,6 +188,7 @@ class SharedLedgerEngineTest {
         assertTrue(accounts.any { it.name == "GrabPay" && it.type == "e_wallet" })
         assertTrue(accounts.any { it.type == "credit_card" && it.creditLimit == 5000.0 })
         assertTrue(accounts.any { it.name == "Moomoo" && it.type == "investment" })
+        assertTrue(accounts.any { it.name == "GXBank" && it.type == "savings" })
 
         val categories = SharedLedgerEngine.defaultCategories()
         assertTrue(categories.any { it.type == "expense" })

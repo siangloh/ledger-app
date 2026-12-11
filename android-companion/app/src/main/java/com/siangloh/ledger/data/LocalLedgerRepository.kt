@@ -126,7 +126,8 @@ object LocalLedgerRepository {
                         LocalAccount(name = "CIMB Bank", type = "savings", balance = 0.0, orderNum = 5),
                         LocalAccount(name = "GrabPay", type = "e_wallet", balance = 0.0, orderNum = 6),
                         LocalAccount(name = "信用卡", type = "credit_card", balance = 0.0, creditLimit = 5000.0, orderNum = 7),
-                        LocalAccount(name = "Moomoo", type = "investment", balance = 0.0, orderNum = 8)
+                        LocalAccount(name = "Moomoo", type = "investment", balance = 0.0, orderNum = 8),
+                        LocalAccount(name = "GXBank", type = "savings", balance = 0.0, orderNum = 9)
                     )
                     db.localAccountDao().insertAll(defaults)
                 } else {
@@ -154,6 +155,21 @@ object LocalLedgerRepository {
                             )
                         } catch (e: Exception) {
                             Log.w(TAG, "initDefaultsIfNeeded: Turso Moomoo sync skipped: ${e.message}")
+                        }
+                    }
+                    val hasGxBank = existingAccounts.any {
+                        it.name.contains("GXBank", ignoreCase = true) || it.name.contains("GX Bank", ignoreCase = true)
+                    }
+                    if (!hasGxBank) {
+                        val gxBankAcc = LocalAccount(name = "GXBank", type = "savings", balance = 0.0, orderNum = nextOrder++)
+                        val insertedId = db.localAccountDao().insert(gxBankAcc).toInt()
+                        try {
+                            TursoCloudClient.upsertAccount(
+                                context = context,
+                                acc = gxBankAcc.copy(id = insertedId)
+                            )
+                        } catch (e: Exception) {
+                            Log.w(TAG, "initDefaultsIfNeeded: Turso GXBank sync skipped: ${e.message}")
                         }
                     }
                 }
@@ -337,6 +353,18 @@ object LocalLedgerRepository {
                 accounts.find { it.name.contains("RHB", ignoreCase = true) }
             combined.contains("hong leong") || combined.contains("hlb") ->
                 accounts.find { it.name.contains("Hong Leong", ignoreCase = true) || it.name.contains("HLB", ignoreCase = true) }
+            combined.contains("gxbank") || combined.contains("gx bank") ->
+                accounts.find { it.name.contains("GXBank", ignoreCase = true) || it.name.contains("GX Bank", ignoreCase = true) }
+            combined.contains("boost") ->
+                accounts.find { it.name.contains("Boost", ignoreCase = true) }
+            combined.contains("aeon") ->
+                accounts.find { it.name.contains("AEON", ignoreCase = true) }
+            combined.contains("wise") || combined.contains("transferwise") ->
+                accounts.find { it.name.contains("Wise", ignoreCase = true) }
+            combined.contains("bigpay") ->
+                accounts.find { it.name.contains("BigPay", ignoreCase = true) }
+            combined.contains("setel") ->
+                accounts.find { it.name.contains("Setel", ignoreCase = true) }
             combined.contains("moomoo") || combined.contains("futu") ->
                 accounts.find { it.name.contains("Moomoo", ignoreCase = true) }
                     ?: accounts.find { it.type == "investment" }

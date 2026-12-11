@@ -1286,4 +1286,15 @@
     <string name="trip_add_include_desc">自动归入当前旅行账本</string>
     <string name="trip_fx_input_label_fmt">外币金额（%1$s → MYR）</string>
     <string name="trip_fx_rate_hint_fmt">按 1 %1$s = RM %2$s 自动换算</string>
+
+    <!-- 账户关联手机应用图标 -->
+    <string name="account_pick_from_apps">从手机应用选择</string>
+    <string name="account_change_app">更换关联应用</string>
+    <string name="account_linked_app_label">已关联应用图标</string>
+    <string name="account_app_picker_title">选择手机应用</string>
+    <string name="account_app_picker_search">搜索银行、电子钱包或应用名称...</string>
+    <string name="account_app_picker_finance_section">常用金融与支付应用</string>
+    <string name="account_app_picker_other_section">其他已安装应用</string>
+    <string name="account_app_picker_empty">未找到匹配的应用</string>
+    <string name="account_app_picker_loading">正在读取应用列表...</string>
 </resources>

@@ -36,6 +36,11 @@ object SmartPasteHelper {
             lower.contains("rhb") -> listOf("rhb")
             lower.contains("hong leong") || lower.contains("hlb") -> listOf("hong leong", "hlb")
             lower.contains("moomoo") || lower.contains("futu") -> listOf("moomoo", "futu")
+            lower.contains("gxbank") || lower.contains("gx bank") || lower.contains("gxcard") -> listOf("gxbank", "gx bank")
+            lower.contains("boost") -> listOf("boost")
+            lower.contains("aeon") -> listOf("aeon")
+            lower.contains("wise") -> listOf("wise")
+            lower.contains("bigpay") || lower.contains("big pay") -> listOf("bigpay", "big pay")
             lower.contains("setel") -> listOf("setel")
             else -> emptyList()
         }

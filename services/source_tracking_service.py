@@ -108,6 +108,46 @@ CHANNEL_DEFINITIONS = {
         'color': '#f97316',
         'short_label': 'Moomoo'
     },
+    'gxbank': {
+        'id': 'gxbank',
+        'name': 'GXBank',
+        'icon': 'fa-building-columns',
+        'emoji': '🟣',
+        'color': '#7c3aed',
+        'short_label': 'GXBank'
+    },
+    'boost_bank': {
+        'id': 'boost_bank',
+        'name': 'Boost Bank',
+        'icon': 'fa-building-columns',
+        'emoji': '🔴',
+        'color': '#e11d48',
+        'short_label': 'Boost Bank'
+    },
+    'aeon_bank': {
+        'id': 'aeon_bank',
+        'name': 'AEON Bank',
+        'icon': 'fa-building-columns',
+        'emoji': '🟣',
+        'color': '#9333ea',
+        'short_label': 'AEON Bank'
+    },
+    'wise': {
+        'id': 'wise',
+        'name': 'Wise',
+        'icon': 'fa-globe',
+        'emoji': '🟢',
+        'color': '#16a34a',
+        'short_label': 'Wise'
+    },
+    'bigpay': {
+        'id': 'bigpay',
+        'name': 'BigPay',
+        'icon': 'fa-credit-card',
+        'emoji': '🔵',
+        'color': '#2563eb',
+        'short_label': 'BigPay'
+    },
     'bank_card': {
         'id': 'bank_card',
         'name': '银行卡动账短信',
@@ -156,6 +196,16 @@ def normalize_channel(
             return 'hong_leong'
         if 'moomoo' in pkg or 'futu' in pkg:
             return 'moomoo'
+        if 'gxbank' in pkg or 'gx.bank' in pkg:
+            return 'gxbank'
+        if 'boost' in pkg:
+            return 'boost_bank'
+        if 'aeonbank' in pkg or 'aeon.bank' in pkg:
+            return 'aeon_bank'
+        if 'transferwise' in pkg or 'com.wise' in pkg or '.wise' in pkg:
+            return 'wise'
+        if 'bigpay' in pkg:
+            return 'bigpay'
 
     c = (raw_channel or '').strip().lower()
     if c:
@@ -179,6 +229,16 @@ def normalize_channel(
             return 'duitnow'
         if c in ('moomoo', 'moomoo my', 'moomoo malaysia', 'futu'):
             return 'moomoo'
+        if c in ('gxbank', 'gx bank', 'gx bank berhad', 'gx'):
+            return 'gxbank'
+        if c in ('boost_bank', 'boost bank', 'boost bank berhad', 'boost'):
+            return 'boost_bank'
+        if c in ('aeon_bank', 'aeon bank', 'aeon bank (m) berhad', 'aeon'):
+            return 'aeon_bank'
+        if c in ('wise', 'transferwise'):
+            return 'wise'
+        if c in ('bigpay', 'big pay'):
+            return 'bigpay'
         if c in ('bank', 'bank_card', '卡短信', '银行卡动账短信'):
             return 'bank_card'
         if c in ('generic', 'notification', '手机通知'):
@@ -200,6 +260,16 @@ def normalize_channel(
             return 'cimb'
         if 'moomoo' in t or 'futu' in t:
             return 'moomoo'
+        if any(k in t for k in ['gxbank', 'gx bank']):
+            return 'gxbank'
+        if any(k in t for k in ['boost bank', 'boostpay', 'myboost']):
+            return 'boost_bank'
+        if any(k in t for k in ['aeon bank', 'aeonbank']):
+            return 'aeon_bank'
+        if any(k in t for k in ['transferwise', 'wise']):
+            return 'wise'
+        if any(k in t for k in ['bigpay', 'big pay']):
+            return 'bigpay'
 
     return None
 
@@ -250,6 +320,16 @@ def resolve_account_for_channel(
             match_keys = ['hong leong', 'hlb']
         elif chan == 'moomoo':
             match_keys = ['moomoo', 'futu']
+        elif chan == 'gxbank':
+            match_keys = ['gxbank', 'gx bank']
+        elif chan == 'boost_bank':
+            match_keys = ['boost']
+        elif chan == 'aeon_bank':
+            match_keys = ['aeon']
+        elif chan == 'wise':
+            match_keys = ['wise']
+        elif chan == 'bigpay':
+            match_keys = ['bigpay']
         elif chan == 'bank_card':
             match_keys = ['卡', 'card', 'credit']
         else:

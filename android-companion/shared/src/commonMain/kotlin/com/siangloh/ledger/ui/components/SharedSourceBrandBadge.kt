@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Payments
@@ -86,6 +87,11 @@ object SharedSourceBrandHelper {
                 c == "rhb" || c.contains("rhb ") || c.endsWith(" rhb") -> return "rhb"
                 c.contains("hong leong") || c.contains("hongleong") || c == "hlb" -> return "hlb"
                 c.contains("moomoo") || c.contains("futu") -> return "moomoo"
+                c == "gxbank" || c.contains("gxbank") || c.contains("gx bank") || c.contains("gxcard") || c.contains("gx card") -> return "gxbank"
+                c == "boost_bank" || c.contains("boost bank") || c.contains("boostbank") || c == "boost" || c.contains("boost ") || c.endsWith(" boost") -> return "boost_bank"
+                c == "aeon_bank" || c.contains("aeon bank") || c.contains("aeonbank") || c == "aeon" || c.contains("aeon ") || c.endsWith(" aeon") -> return "aeon_bank"
+                c == "wise" || c.contains("wise ") || c.endsWith(" wise") || c.contains("transferwise") -> return "wise"
+                c == "bigpay" || c.contains("bigpay") || c.contains("big pay") -> return "bigpay"
                 c.contains("setel") -> return "setel"
             }
         }
@@ -215,6 +221,56 @@ object SharedSourceBrandHelper {
                 lightBorder = Color(0xFFFED7AA),
                 darkAccent = Color(0xFFFB923C),
                 logoRes = null
+            )
+            "gxbank" -> return brandBadge(
+                key = "gxbank",
+                label = "GXBank",
+                isDark = isDark,
+                lightContainer = Color(0xFFF3E8FF),
+                lightContent = Color(0xFF7C3AED),
+                lightBorder = Color(0xFFDDD6FE),
+                darkAccent = Color(0xFFA78BFA),
+                fallbackIcon = Icons.Rounded.AccountBalance
+            )
+            "boost_bank" -> return brandBadge(
+                key = "boost_bank",
+                label = "Boost",
+                isDark = isDark,
+                lightContainer = Color(0xFFFEE2E2),
+                lightContent = Color(0xFFDC2626),
+                lightBorder = Color(0xFFFECACA),
+                darkAccent = Color(0xFFF87171),
+                fallbackIcon = Icons.Rounded.AccountBalance
+            )
+            "aeon_bank" -> return brandBadge(
+                key = "aeon_bank",
+                label = "AEON",
+                isDark = isDark,
+                lightContainer = Color(0xFFFCE7F3),
+                lightContent = Color(0xFFBE185D),
+                lightBorder = Color(0xFFFBCFE8),
+                darkAccent = Color(0xFFF472B6),
+                fallbackIcon = Icons.Rounded.AccountBalance
+            )
+            "wise" -> return brandBadge(
+                key = "wise",
+                label = "Wise",
+                isDark = isDark,
+                lightContainer = Color(0xFFECFCCB),
+                lightContent = Color(0xFF3F6212),
+                lightBorder = Color(0xFFBEF264),
+                darkAccent = Color(0xFFA3E635),
+                fallbackIcon = Icons.Rounded.AccountBalanceWallet
+            )
+            "bigpay" -> return brandBadge(
+                key = "bigpay",
+                label = "BigPay",
+                isDark = isDark,
+                lightContainer = Color(0xFFDBEAFE),
+                lightContent = Color(0xFF1D4ED8),
+                lightBorder = Color(0xFFBFDBFE),
+                darkAccent = Color(0xFF60A5FA),
+                fallbackIcon = Icons.Rounded.AccountBalanceWallet
             )
             "duitnow" -> return brandBadge(
                 key = "duitnow",

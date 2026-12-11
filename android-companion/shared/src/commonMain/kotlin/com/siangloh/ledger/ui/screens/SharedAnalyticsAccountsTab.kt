@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -97,6 +99,7 @@ import com.siangloh.ledger.ui.components.SharedBrandLogoOrNull
 import com.siangloh.ledger.ui.components.SharedCategoryBadge
 import com.siangloh.ledger.ui.components.SharedMonthSwitcher
 import com.siangloh.ledger.ui.components.SharedSegmentedTabs
+import com.siangloh.ledger.ui.components.SharedSourceBrandHelper
 import com.siangloh.ledger.ui.i18n.LedgerUiStrings
 import com.siangloh.ledger.ui.i18n.SharedStrings
 import com.siangloh.ledger.ui.theme.ExpenseRed
@@ -138,6 +141,29 @@ private val AccountGroups = listOf(
     AccountGroupDef("credit_card", "Credit Card", Icons.Rounded.CreditCard),
     AccountGroupDef("cash", "Cash", Icons.Rounded.Payments),
     AccountGroupDef("other", "Other", Icons.Rounded.Savings)
+)
+
+private data class PopularInstitutionPreset(
+    val name: String,
+    val type: String,
+    val brandKey: String
+)
+
+private val PopularInstitutions = listOf(
+    PopularInstitutionPreset("GXBank", "savings", "gxbank"),
+    PopularInstitutionPreset("Moomoo", "investment", "moomoo"),
+    PopularInstitutionPreset("Maybank / MAE", "savings", "maybank"),
+    PopularInstitutionPreset("Public Bank", "savings", "public_bank"),
+    PopularInstitutionPreset("Touch 'n Go", "e_wallet", "tng"),
+    PopularInstitutionPreset("CIMB Bank", "savings", "cimb"),
+    PopularInstitutionPreset("HLB", "savings", "hlb"),
+    PopularInstitutionPreset("RHB", "savings", "rhb"),
+    PopularInstitutionPreset("Boost Bank", "savings", "boost_bank"),
+    PopularInstitutionPreset("AEON Bank", "savings", "aeon_bank"),
+    PopularInstitutionPreset("Wise", "e_wallet", "wise"),
+    PopularInstitutionPreset("BigPay", "e_wallet", "bigpay"),
+    PopularInstitutionPreset("GrabPay", "e_wallet", "grab"),
+    PopularInstitutionPreset("ShopeePay", "e_wallet", "shopee")
 )
 
 @Composable
@@ -487,11 +513,24 @@ fun SharedAnalyticsAccountsTab(
     }
 
     if (showAddAccountDialog) {
+        val isEn = currentLang == "en"
+        val isMs = currentLang == "ms"
+        val popularInstitutionsLabel = when {
+            isEn -> "Popular Banks / Wallets / Brokers"
+            isMs -> "Bank / E-Dompet / Broker Popular"
+            else -> "热门银行 / 钱包 / 券商"
+        }
+        val investmentTypeLabel = when {
+            isEn -> "Investment"
+            isMs -> "Pelaburan"
+            else -> "投资账户"
+        }
         val accountTypeOptions = listOf(
             "cash" to s.groupCash,
             "savings" to s.groupBank,
             "e_wallet" to s.groupEWallet,
-            "credit_card" to s.groupCreditCard
+            "credit_card" to s.groupCreditCard,
+            "investment" to investmentTypeLabel
         )
         AlertDialog(
             onDismissRequest = { showAddAccountDialog = false },
@@ -506,6 +545,75 @@ fun SharedAnalyticsAccountsTab(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = popularInstitutionsLabel,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.onSurfaceVariant
+                    )
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(PopularInstitutions, key = { it.name }) { preset ->
+                            val badgeStyle = remember(preset.brandKey, preset.name, currentLang, extraColors.isDark) {
+                                SharedSourceBrandHelper.resolveBadgeStyle(
+                                    channel = preset.brandKey,
+                                    accountName = preset.name,
+                                    source = "manual",
+                                    note = "",
+                                    lang = currentLang,
+                                    isDark = extraColors.isDark
+                                )
+                            }
+                            val isSelected = newAccountName.trim().equals(preset.name, ignoreCase = true)
+                            val accentColor = badgeStyle?.contentColor ?: colorScheme.primary
+                            val chipBg = if (isSelected) {
+                                badgeStyle?.containerColor ?: colorScheme.primaryContainer
+                            } else {
+                                badgeStyle?.containerColor?.copy(alpha = if (extraColors.isDark) 0.65f else 0.5f)
+                                    ?: colorScheme.surfaceVariant
+                            }
+                            val chipBorder = if (isSelected) {
+                                accentColor
+                            } else {
+                                badgeStyle?.borderColor ?: colorScheme.outline
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = chipBg,
+                                border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, chipBorder),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable {
+                                        newAccountName = preset.name
+                                        newAccountType = preset.type
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (!SharedBrandLogoOrNull(accountName = preset.name, size = 16.dp)) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(accentColor)
+                                        )
+                                    }
+                                    Text(
+                                        text = preset.name,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                        color = accentColor,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
                     OutlinedTextField(
                         value = newAccountName,
                         onValueChange = { if (it.length <= 32) newAccountName = it },

@@ -1746,7 +1746,12 @@ private fun AccountChipPill(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
-            BrandIcon(config = badgeCfg, modifier = Modifier.size(18.dp))
+            BrandIcon(
+                config = badgeCfg,
+                modifier = Modifier.size(18.dp),
+                accountId = account.id,
+                accountName = account.name
+            )
             Spacer(modifier = Modifier.width(7.dp))
             Column {
                 Text(

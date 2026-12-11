@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- 网络请求与状态权限 -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -12,7 +13,7 @@
     <!-- 系统级即时记账悬浮卡片权限 (仿 ExpenseMY，用于付款后浮现快捷确认与分类修正) -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
-    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
 
     <!-- 查询已安装应用 (用于自定义监听应用列表) -->
     <queries>
@@ -26,6 +27,7 @@
         <package android:name="com.grabtaxi.passenger" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
         </intent>
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />

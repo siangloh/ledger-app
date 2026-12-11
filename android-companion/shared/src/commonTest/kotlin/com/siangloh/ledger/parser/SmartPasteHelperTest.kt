@@ -46,12 +46,24 @@ class SmartPasteHelperTest {
             LocalAccount(id = 2, name = "GrabPay eWallet", type = "e_wallet", balance = 80.0),
             LocalAccount(id = 3, name = "TNG eWallet", type = "ewallet", balance = 50.0),
             LocalAccount(id = 4, name = "Maybank MAE", type = "bank", balance = 1000.0),
-            LocalAccount(id = 5, name = "ShopeePay", type = "e_wallet", balance = 40.0)
+            LocalAccount(id = 5, name = "ShopeePay", type = "e_wallet", balance = 40.0),
+            LocalAccount(id = 6, name = "GXBank", type = "savings", balance = 500.0),
+            LocalAccount(id = 7, name = "Boost Bank", type = "savings", balance = 200.0),
+            LocalAccount(id = 8, name = "AEON Bank", type = "savings", balance = 150.0),
+            LocalAccount(id = 9, name = "Wise", type = "e_wallet", balance = 300.0),
+            LocalAccount(id = 10, name = "BigPay", type = "e_wallet", balance = 120.0),
+            LocalAccount(id = 11, name = "Setel", type = "e_wallet", balance = 60.0)
         )
         assertEquals(3, SmartPasteHelper.matchAccountIdForChannel("Touch 'n Go", accounts))
         assertEquals(2, SmartPasteHelper.matchAccountIdForChannel("Grab", accounts))
         assertEquals(4, SmartPasteHelper.matchAccountIdForChannel("Maybank", accounts))
         assertEquals(5, SmartPasteHelper.matchAccountIdForChannel("ShopeePay", accounts))
+        assertEquals(6, SmartPasteHelper.matchAccountIdForChannel("GXBank", accounts))
+        assertEquals(7, SmartPasteHelper.matchAccountIdForChannel("Boost Bank", accounts))
+        assertEquals(8, SmartPasteHelper.matchAccountIdForChannel("AEON Bank", accounts))
+        assertEquals(9, SmartPasteHelper.matchAccountIdForChannel("Wise", accounts))
+        assertEquals(10, SmartPasteHelper.matchAccountIdForChannel("BigPay", accounts))
+        assertEquals(11, SmartPasteHelper.matchAccountIdForChannel("Setel", accounts))
         assertNull(SmartPasteHelper.matchAccountIdForChannel("银行/卡", accounts))
     }
 }

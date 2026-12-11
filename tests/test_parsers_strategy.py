@@ -576,3 +576,46 @@ def test_public_bank_to_moomoo_transfer_is_internal_transfer():
     assert res.category == "转账/充值"
     assert res.is_on_hold is True
     assert res.channel == "Public Bank"
+
+
+def test_public_bank_to_gxbank_transfer_on_hold_and_category():
+    """验证 Public Bank DuitNow 转账至 GX BANK BERHAD 解析为 is_on_hold=True 且 category='转账/充值'"""
+    from services.parsers.public_bank_parser import PublicBankParser
+
+    text = "Money Sent PBB. You have made a DuitNow Online Banking/Wallets Payment of RM250.00 to GX BANK BERHAD."
+    parser = PublicBankParser()
+    assert parser.can_handle(text) is True
+    res = parser.parse(text)
+    assert res is not None
+    assert res.amount == 250.0
+    assert res.type == "expense"
+    assert res.is_on_hold is True
+    assert res.category == "转账/充值"
+    assert res.channel == "Public Bank"
+
+
+def test_normalize_channel_gxbank_moomoo_and_digital_banks():
+    """验证 normalize_channel 正确归一化 gxbank、moomoo 及其他马来西亚数字银行/钱包渠道"""
+    from services.source_tracking_service import normalize_channel, CHANNEL_DEFINITIONS
+
+    # GXBank
+    assert normalize_channel(None, package_name="my.com.gxbank.app") == "gxbank"
+    assert normalize_channel(None, raw_text="GXBank: You have paid RM 12.00 to Zus Coffee.") == "gxbank"
+    assert normalize_channel("GXBank") == "gxbank"
+    assert "gxbank" in CHANNEL_DEFINITIONS
+    assert CHANNEL_DEFINITIONS["gxbank"]["color"] == "#7c3aed"
+
+    # Moomoo
+    assert normalize_channel(None, package_name="com.moomoo.trade") == "moomoo"
+    assert normalize_channel(None, raw_text="Moomoo: Deposit of RM 500.00 received.") == "moomoo"
+    assert normalize_channel("Moomoo") == "moomoo"
+
+    # Boost Bank, AEON Bank, Wise, BigPay
+    assert normalize_channel(None, package_name="com.boost.my") == "boost_bank"
+    assert normalize_channel("Boost Bank") == "boost_bank"
+    assert normalize_channel(None, package_name="my.com.aeonbank.app") == "aeon_bank"
+    assert normalize_channel("AEON Bank") == "aeon_bank"
+    assert normalize_channel(None, package_name="com.transferwise.android") == "wise"
+    assert normalize_channel("Wise") == "wise"
+    assert normalize_channel(None, package_name="com.bigpay.android") == "bigpay"
+    assert normalize_channel("BigPay") == "bigpay"
