@@ -163,7 +163,16 @@ private val PopularInstitutions = listOf(
     PopularInstitutionPreset("Wise", "e_wallet", "wise"),
     PopularInstitutionPreset("BigPay", "e_wallet", "bigpay"),
     PopularInstitutionPreset("GrabPay", "e_wallet", "grab"),
-    PopularInstitutionPreset("ShopeePay", "e_wallet", "shopee")
+    PopularInstitutionPreset("ShopeePay", "e_wallet", "shopee"),
+    PopularInstitutionPreset("Alipay", "e_wallet", "alipay"),
+    PopularInstitutionPreset("WeChat Pay", "e_wallet", "wechat"),
+    PopularInstitutionPreset("YouTrip", "e_wallet", "youtrip"),
+    PopularInstitutionPreset("Revolut", "e_wallet", "revolut"),
+    PopularInstitutionPreset("PayPal", "e_wallet", "paypal"),
+    PopularInstitutionPreset("DBS", "savings", "dbs"),
+    PopularInstitutionPreset("TrueMoney", "e_wallet", "truemoney"),
+    PopularInstitutionPreset("LINE Pay", "e_wallet", "linepay"),
+    PopularInstitutionPreset("PayPay", "e_wallet", "paypay")
 )
 
 @Composable

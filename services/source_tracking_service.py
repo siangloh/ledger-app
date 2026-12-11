@@ -206,6 +206,24 @@ def normalize_channel(
             return 'wise'
         if 'bigpay' in pkg:
             return 'bigpay'
+        if 'alipay' in pkg:
+            return 'alipay'
+        if 'tencent.mm' in pkg or 'wechat' in pkg:
+            return 'wechat'
+        if 'youtrip' in pkg:
+            return 'youtrip'
+        if 'revolut' in pkg:
+            return 'revolut'
+        if 'paypal' in pkg:
+            return 'paypal'
+        if 'com.dbs' in pkg or '.dbs.' in pkg or 'posb' in pkg:
+            return 'dbs'
+        if 'truemoney' in pkg:
+            return 'truemoney'
+        if 'linepay' in pkg:
+            return 'linepay'
+        if 'paypay' in pkg:
+            return 'paypay'
 
     c = (raw_channel or '').strip().lower()
     if c:
@@ -239,6 +257,24 @@ def normalize_channel(
             return 'wise'
         if c in ('bigpay', 'big pay'):
             return 'bigpay'
+        if c in ('alipay', '支付宝'):
+            return 'alipay'
+        if c in ('wechat', 'wechat pay', '微信', '微信支付', 'weixin'):
+            return 'wechat'
+        if c == 'youtrip':
+            return 'youtrip'
+        if c == 'revolut':
+            return 'revolut'
+        if c == 'paypal':
+            return 'paypal'
+        if c in ('dbs', 'posb', 'dbs digibank'):
+            return 'dbs'
+        if c == 'truemoney':
+            return 'truemoney'
+        if c in ('linepay', 'line pay'):
+            return 'linepay'
+        if c == 'paypay':
+            return 'paypay'
         if c in ('bank', 'bank_card', '卡短信', '银行卡动账短信'):
             return 'bank_card'
         if c in ('generic', 'notification', '手机通知'):
@@ -270,6 +306,24 @@ def normalize_channel(
             return 'wise'
         if any(k in t for k in ['bigpay', 'big pay']):
             return 'bigpay'
+        if any(k in t for k in ['alipay', '支付宝']):
+            return 'alipay'
+        if any(k in t for k in ['wechat', '微信']):
+            return 'wechat'
+        if 'youtrip' in t:
+            return 'youtrip'
+        if 'revolut' in t:
+            return 'revolut'
+        if 'paypal' in t:
+            return 'paypal'
+        if any(k in t for k in ['dbs digibank', 'posb']):
+            return 'dbs'
+        if 'truemoney' in t:
+            return 'truemoney'
+        if any(k in t for k in ['line pay', 'linepay']):
+            return 'linepay'
+        if 'paypay' in t:
+            return 'paypay'
 
     return None
 

@@ -47,6 +47,11 @@ object AccountAppIconHelper {
         "webull", "stashaway", "rakuten", "ibkr", "wahed", "uob",
         "ocbc", "hsbc", "sc mobile", "standard chartered", "ambank",
         "bank islam", "alliance", "affin", "ryt", "atome", "spay",
+        "alipay", "支付宝", "wechat", "微信", "weixin", "youtrip",
+        "revolut", "paypal", "dbs", "posb", "truemoney", "line pay",
+        "linepay", "paypay", "suica", "icoca", "k plus", "kplus",
+        "promptpay", "octopus", "八达通", "payme", "gcash", "maya",
+        "gopay", "ovo", "dana",
         "pay", "bank", "wallet", "invest", "trade"
     )
 
@@ -57,7 +62,11 @@ object AccountAppIconHelper {
 
     private val eWalletKeywords = listOf(
         "tng", "touch", "grab", "shopee", "boost",
-        "bigpay", "setel", "wise", "wallet", "atome"
+        "bigpay", "setel", "wise", "wallet", "atome",
+        "alipay", "支付宝", "wechat", "微信", "weixin", "youtrip",
+        "revolut", "paypal", "truemoney", "line pay", "linepay",
+        "paypay", "suica", "icoca", "octopus", "八达通", "payme",
+        "gcash", "maya", "gopay", "ovo", "dana"
     )
 
     fun bindAccountApp(

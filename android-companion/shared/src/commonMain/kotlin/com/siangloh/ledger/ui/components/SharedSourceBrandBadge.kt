@@ -93,6 +93,15 @@ object SharedSourceBrandHelper {
                 c == "wise" || c.contains("wise ") || c.endsWith(" wise") || c.contains("transferwise") -> return "wise"
                 c == "bigpay" || c.contains("bigpay") || c.contains("big pay") -> return "bigpay"
                 c.contains("setel") -> return "setel"
+                c.contains("alipay") || c.contains("支付宝") -> return "alipay"
+                c.contains("wechat") || c.contains("微信") || c.contains("weixin") -> return "wechat"
+                c.contains("youtrip") -> return "youtrip"
+                c.contains("revolut") -> return "revolut"
+                c.contains("paypal") -> return "paypal"
+                c == "dbs" || c.contains("dbs ") || c.endsWith(" dbs") || c.contains("posb") -> return "dbs"
+                c.contains("truemoney") -> return "truemoney"
+                c.contains("line pay") || c.contains("linepay") -> return "linepay"
+                c.contains("paypay") -> return "paypay"
             }
         }
         return null
@@ -270,6 +279,96 @@ object SharedSourceBrandHelper {
                 lightContent = Color(0xFF1D4ED8),
                 lightBorder = Color(0xFFBFDBFE),
                 darkAccent = Color(0xFF60A5FA),
+                fallbackIcon = Icons.Rounded.AccountBalanceWallet
+            )
+            "alipay" -> return brandBadge(
+                key = "alipay",
+                label = "Alipay",
+                isDark = isDark,
+                lightContainer = Color(0xFFEFF6FF),
+                lightContent = Color(0xFF1677FF),
+                lightBorder = Color(0xFFBFDBFE),
+                darkAccent = Color(0xFF60A5FA),
+                fallbackIcon = Icons.Rounded.AccountBalanceWallet
+            )
+            "wechat" -> return brandBadge(
+                key = "wechat",
+                label = "WeChat Pay",
+                isDark = isDark,
+                lightContainer = Color(0xFFECFDF5),
+                lightContent = Color(0xFF07C160),
+                lightBorder = Color(0xFFA7F3D0),
+                darkAccent = Color(0xFF34D399),
+                fallbackIcon = Icons.Rounded.AccountBalanceWallet
+            )
+            "youtrip" -> return brandBadge(
+                key = "youtrip",
+                label = "YouTrip",
+                isDark = isDark,
+                lightContainer = Color(0xFFF5F3FF),
+                lightContent = Color(0xFF6D28D9),
+                lightBorder = Color(0xFFDDD6FE),
+                darkAccent = Color(0xFFA78BFA),
+                fallbackIcon = Icons.Rounded.AccountBalanceWallet
+            )
+            "revolut" -> return brandBadge(
+                key = "revolut",
+                label = "Revolut",
+                isDark = isDark,
+                lightContainer = Color(0xFFF1F5F9),
+                lightContent = Color(0xFF0F172A),
+                lightBorder = Color(0xFFCBD5E1),
+                darkAccent = Color(0xFFE2E8F0),
+                fallbackIcon = Icons.Rounded.AccountBalanceWallet
+            )
+            "paypal" -> return brandBadge(
+                key = "paypal",
+                label = "PayPal",
+                isDark = isDark,
+                lightContainer = Color(0xFFEFF6FF),
+                lightContent = Color(0xFF003087),
+                lightBorder = Color(0xFFBFDBFE),
+                darkAccent = Color(0xFF93C5FD),
+                fallbackIcon = Icons.Rounded.AccountBalanceWallet
+            )
+            "dbs" -> return brandBadge(
+                key = "dbs",
+                label = "DBS",
+                isDark = isDark,
+                lightContainer = Color(0xFFFEF2F2),
+                lightContent = Color(0xFFDC2626),
+                lightBorder = Color(0xFFFECACA),
+                darkAccent = Color(0xFFF87171),
+                fallbackIcon = Icons.Rounded.AccountBalance
+            )
+            "truemoney" -> return brandBadge(
+                key = "truemoney",
+                label = "TrueMoney",
+                isDark = isDark,
+                lightContainer = Color(0xFFFFF7ED),
+                lightContent = Color(0xFFEA580C),
+                lightBorder = Color(0xFFFED7AA),
+                darkAccent = Color(0xFFFB923C),
+                fallbackIcon = Icons.Rounded.AccountBalanceWallet
+            )
+            "linepay" -> return brandBadge(
+                key = "linepay",
+                label = "LINE Pay",
+                isDark = isDark,
+                lightContainer = Color(0xFFECFDF5),
+                lightContent = Color(0xFF06C755),
+                lightBorder = Color(0xFFA7F3D0),
+                darkAccent = Color(0xFF4ADE80),
+                fallbackIcon = Icons.Rounded.AccountBalanceWallet
+            )
+            "paypay" -> return brandBadge(
+                key = "paypay",
+                label = "PayPay",
+                isDark = isDark,
+                lightContainer = Color(0xFFFFF1F2),
+                lightContent = Color(0xFFE11D48),
+                lightBorder = Color(0xFFFECDD3),
+                darkAccent = Color(0xFFFB7185),
                 fallbackIcon = Icons.Rounded.AccountBalanceWallet
             )
             "duitnow" -> return brandBadge(

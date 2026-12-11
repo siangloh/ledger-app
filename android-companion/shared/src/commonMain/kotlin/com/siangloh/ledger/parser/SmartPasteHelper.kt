@@ -42,6 +42,15 @@ object SmartPasteHelper {
             lower.contains("wise") -> listOf("wise")
             lower.contains("bigpay") || lower.contains("big pay") -> listOf("bigpay", "big pay")
             lower.contains("setel") -> listOf("setel")
+            lower.contains("alipay") || lower.contains("支付宝") -> listOf("alipay", "支付宝")
+            lower.contains("wechat") || lower.contains("微信") || lower.contains("weixin") -> listOf("wechat", "微信")
+            lower.contains("youtrip") -> listOf("youtrip")
+            lower.contains("revolut") -> listOf("revolut")
+            lower.contains("paypal") -> listOf("paypal")
+            lower.contains("dbs") || lower.contains("posb") -> listOf("dbs", "posb")
+            lower.contains("truemoney") -> listOf("truemoney")
+            lower.contains("line pay") || lower.contains("linepay") -> listOf("line pay", "linepay")
+            lower.contains("paypay") -> listOf("paypay")
             else -> emptyList()
         }
         if (keywords.isEmpty()) return null

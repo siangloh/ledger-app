@@ -365,6 +365,24 @@ object LocalLedgerRepository {
                 accounts.find { it.name.contains("BigPay", ignoreCase = true) }
             combined.contains("setel") ->
                 accounts.find { it.name.contains("Setel", ignoreCase = true) }
+            combined.contains("alipay") || combined.contains("支付宝") ->
+                accounts.find { it.name.contains("Alipay", ignoreCase = true) || it.name.contains("支付宝", ignoreCase = true) }
+            combined.contains("wechat") || combined.contains("微信") || combined.contains("weixin") ->
+                accounts.find { it.name.contains("WeChat", ignoreCase = true) || it.name.contains("微信", ignoreCase = true) }
+            combined.contains("youtrip") ->
+                accounts.find { it.name.contains("YouTrip", ignoreCase = true) }
+            combined.contains("revolut") ->
+                accounts.find { it.name.contains("Revolut", ignoreCase = true) }
+            combined.contains("paypal") ->
+                accounts.find { it.name.contains("PayPal", ignoreCase = true) }
+            combined.contains("dbs") || combined.contains("posb") ->
+                accounts.find { it.name.contains("DBS", ignoreCase = true) || it.name.contains("POSB", ignoreCase = true) }
+            combined.contains("truemoney") ->
+                accounts.find { it.name.contains("TrueMoney", ignoreCase = true) }
+            combined.contains("line pay") || combined.contains("linepay") ->
+                accounts.find { it.name.contains("LINE Pay", ignoreCase = true) || it.name.contains("LinePay", ignoreCase = true) }
+            combined.contains("paypay") ->
+                accounts.find { it.name.contains("PayPay", ignoreCase = true) }
             combined.contains("moomoo") || combined.contains("futu") ->
                 accounts.find { it.name.contains("Moomoo", ignoreCase = true) }
                     ?: accounts.find { it.type == "investment" }

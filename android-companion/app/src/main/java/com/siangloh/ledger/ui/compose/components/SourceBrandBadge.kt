@@ -66,6 +66,15 @@ object SourceBrandBadgeHelper {
             c == "wise" || c.contains("wise") || c.contains("transferwise") -> "wise"
             c == "bigpay" || c.contains("bigpay") -> "bigpay"
             c == "setel" || c.contains("setel") -> "setel"
+            c == "alipay" || c.contains("alipay") || c.contains("支付宝") -> "alipay"
+            c == "wechat" || c.contains("wechat") || c.contains("微信") || c.contains("weixin") -> "wechat"
+            c == "youtrip" || c.contains("youtrip") -> "youtrip"
+            c == "revolut" || c.contains("revolut") -> "revolut"
+            c == "paypal" || c.contains("paypal") -> "paypal"
+            c == "dbs" || c.contains("dbs") || c.contains("posb") -> "dbs"
+            c == "truemoney" || c.contains("truemoney") -> "truemoney"
+            c == "linepay" || c.contains("line pay") || c.contains("linepay") -> "linepay"
+            c == "paypay" || c.contains("paypay") -> "paypay"
             c.contains("bank") || c.contains("card") || c.contains("sms") -> "bank_card"
             c.isNotEmpty() && c != "generic" && c != "notification" -> c
             else -> null
@@ -91,6 +100,15 @@ object SourceBrandBadgeHelper {
                 n.contains("wise") || n.contains("transferwise") -> "wise"
                 n.contains("bigpay") -> "bigpay"
                 n.contains("setel") -> "setel"
+                n.contains("alipay") || n.contains("支付宝") -> "alipay"
+                n.contains("wechat") || n.contains("微信") || n.contains("weixin") -> "wechat"
+                n.contains("youtrip") -> "youtrip"
+                n.contains("revolut") -> "revolut"
+                n.contains("paypal") -> "paypal"
+                n.contains("dbs") || n.contains("posb") -> "dbs"
+                n.contains("truemoney") -> "truemoney"
+                n.contains("line pay") || n.contains("linepay") -> "linepay"
+                n.contains("paypay") -> "paypay"
                 else -> null
             }
             if (inferred != null) return inferred
@@ -288,6 +306,87 @@ object SourceBrandBadgeHelper {
                 darkFg = Color(0xFF67E8F9),
                 isDark = isDark
             )
+            "alipay" -> return tonalBadge(
+                label = "Alipay",
+                emoji = "🔵",
+                lightBg = Color(0xFFEFF6FF),
+                lightFg = Color(0xFF1677FF),
+                lightBorder = Color(0xFFBFDBFE),
+                darkFg = Color(0xFF60A5FA),
+                isDark = isDark
+            )
+            "wechat" -> return tonalBadge(
+                label = "WeChat Pay",
+                emoji = "🟢",
+                lightBg = Color(0xFFECFDF5),
+                lightFg = Color(0xFF07C160),
+                lightBorder = Color(0xFFA7F3D0),
+                darkFg = Color(0xFF34D399),
+                isDark = isDark
+            )
+            "youtrip" -> return tonalBadge(
+                label = "YouTrip",
+                emoji = "🟣",
+                lightBg = Color(0xFFF5F3FF),
+                lightFg = Color(0xFF6D28D9),
+                lightBorder = Color(0xFFDDD6FE),
+                darkFg = Color(0xFFC4B5FD),
+                isDark = isDark
+            )
+            "revolut" -> return tonalBadge(
+                label = "Revolut",
+                emoji = "⚫",
+                lightBg = Color(0xFFF1F5F9),
+                lightFg = Color(0xFF0F172A),
+                lightBorder = Color(0xFFCBD5E1),
+                darkFg = Color(0xFFE2E8F0),
+                isDark = isDark
+            )
+            "paypal" -> return tonalBadge(
+                label = "PayPal",
+                emoji = "🔵",
+                lightBg = Color(0xFFEFF6FF),
+                lightFg = Color(0xFF003087),
+                lightBorder = Color(0xFFBFDBFE),
+                darkFg = Color(0xFF93C5FD),
+                isDark = isDark
+            )
+            "dbs" -> return tonalBadge(
+                label = "DBS",
+                emoji = "🔴",
+                lightBg = Color(0xFFFEF2F2),
+                lightFg = Color(0xFFDC2626),
+                lightBorder = Color(0xFFFECACA),
+                darkFg = Color(0xFFFCA5A5),
+                isDark = isDark
+            )
+            "truemoney" -> return tonalBadge(
+                label = "TrueMoney",
+                emoji = "🟠",
+                lightBg = Color(0xFFFFF7ED),
+                lightFg = Color(0xFFEA580C),
+                lightBorder = Color(0xFFFED7AA),
+                darkFg = Color(0xFFFB923C),
+                isDark = isDark
+            )
+            "linepay" -> return tonalBadge(
+                label = "LINE Pay",
+                emoji = "🟢",
+                lightBg = Color(0xFFECFDF5),
+                lightFg = Color(0xFF06C755),
+                lightBorder = Color(0xFFA7F3D0),
+                darkFg = Color(0xFF4ADE80),
+                isDark = isDark
+            )
+            "paypay" -> return tonalBadge(
+                label = "PayPay",
+                emoji = "🔴",
+                lightBg = Color(0xFFFFF1F2),
+                lightFg = Color(0xFFE11D48),
+                lightBorder = Color(0xFFFECDD3),
+                darkFg = Color(0xFFFB7185),
+                isDark = isDark
+            )
             "bank_card" -> return tonalBadge(
                 label = stringResource(R.string.source_label_notification),
                 emoji = "💳",
@@ -415,6 +514,15 @@ object SourceBrandBadgeHelper {
             accLower.contains("wise") || accLower.contains("transferwise") || normCh == "wise" -> "wise"
             accLower.contains("bigpay") || normCh == "bigpay" -> "bigpay"
             accLower.contains("setel") || normCh == "setel" -> "setel"
+            accLower.contains("alipay") || accLower.contains("支付宝") || normCh == "alipay" -> "alipay"
+            accLower.contains("wechat") || accLower.contains("微信") || accLower.contains("weixin") || normCh == "wechat" -> "wechat"
+            accLower.contains("youtrip") || normCh == "youtrip" -> "youtrip"
+            accLower.contains("revolut") || normCh == "revolut" -> "revolut"
+            accLower.contains("paypal") || normCh == "paypal" -> "paypal"
+            accLower.contains("dbs") || accLower.contains("posb") || normCh == "dbs" -> "dbs"
+            accLower.contains("truemoney") || normCh == "truemoney" -> "truemoney"
+            accLower.contains("line pay") || accLower.contains("linepay") || normCh == "linepay" -> "linepay"
+            accLower.contains("paypay") || normCh == "paypay" -> "paypay"
             accLower.contains("cash") || accLower.contains("现金") -> "cash"
             accLower.contains("card") || accLower.contains("卡") || accLower.contains("credit") -> "card"
             else -> null
@@ -574,6 +682,87 @@ object SourceBrandBadgeHelper {
                 lightFg = Color(0xFF0E7490),
                 lightBorder = Color(0xFFA5F3FC),
                 darkFg = Color(0xFF67E8F9),
+                isDark = isDark
+            )
+            "alipay" -> tonalBadge(
+                label = accountName.ifBlank { "Alipay" },
+                emoji = "🔵",
+                lightBg = Color(0xFFEFF6FF),
+                lightFg = Color(0xFF1677FF),
+                lightBorder = Color(0xFFBFDBFE),
+                darkFg = Color(0xFF60A5FA),
+                isDark = isDark
+            )
+            "wechat" -> tonalBadge(
+                label = accountName.ifBlank { "WeChat Pay" },
+                emoji = "🟢",
+                lightBg = Color(0xFFECFDF5),
+                lightFg = Color(0xFF07C160),
+                lightBorder = Color(0xFFA7F3D0),
+                darkFg = Color(0xFF34D399),
+                isDark = isDark
+            )
+            "youtrip" -> tonalBadge(
+                label = accountName.ifBlank { "YouTrip" },
+                emoji = "🟣",
+                lightBg = Color(0xFFF5F3FF),
+                lightFg = Color(0xFF6D28D9),
+                lightBorder = Color(0xFFDDD6FE),
+                darkFg = Color(0xFFC4B5FD),
+                isDark = isDark
+            )
+            "revolut" -> tonalBadge(
+                label = accountName.ifBlank { "Revolut" },
+                emoji = "⚫",
+                lightBg = Color(0xFFF1F5F9),
+                lightFg = Color(0xFF0F172A),
+                lightBorder = Color(0xFFCBD5E1),
+                darkFg = Color(0xFFE2E8F0),
+                isDark = isDark
+            )
+            "paypal" -> tonalBadge(
+                label = accountName.ifBlank { "PayPal" },
+                emoji = "🔵",
+                lightBg = Color(0xFFEFF6FF),
+                lightFg = Color(0xFF003087),
+                lightBorder = Color(0xFFBFDBFE),
+                darkFg = Color(0xFF93C5FD),
+                isDark = isDark
+            )
+            "dbs" -> tonalBadge(
+                label = accountName.ifBlank { "DBS" },
+                emoji = "🔴",
+                lightBg = Color(0xFFFEF2F2),
+                lightFg = Color(0xFFDC2626),
+                lightBorder = Color(0xFFFECACA),
+                darkFg = Color(0xFFFCA5A5),
+                isDark = isDark
+            )
+            "truemoney" -> tonalBadge(
+                label = accountName.ifBlank { "TrueMoney" },
+                emoji = "🟠",
+                lightBg = Color(0xFFFFF7ED),
+                lightFg = Color(0xFFEA580C),
+                lightBorder = Color(0xFFFED7AA),
+                darkFg = Color(0xFFFB923C),
+                isDark = isDark
+            )
+            "linepay" -> tonalBadge(
+                label = accountName.ifBlank { "LINE Pay" },
+                emoji = "🟢",
+                lightBg = Color(0xFFECFDF5),
+                lightFg = Color(0xFF06C755),
+                lightBorder = Color(0xFFA7F3D0),
+                darkFg = Color(0xFF4ADE80),
+                isDark = isDark
+            )
+            "paypay" -> tonalBadge(
+                label = accountName.ifBlank { "PayPay" },
+                emoji = "🔴",
+                lightBg = Color(0xFFFFF1F2),
+                lightFg = Color(0xFFE11D48),
+                lightBorder = Color(0xFFFECDD3),
+                darkFg = Color(0xFFFB7185),
                 isDark = isDark
             )
             "cash" -> tonalBadge(

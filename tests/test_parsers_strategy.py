@@ -618,4 +618,14 @@ def test_normalize_channel_gxbank_moomoo_and_digital_banks():
     assert normalize_channel(None, package_name="com.transferwise.android") == "wise"
     assert normalize_channel("Wise") == "wise"
     assert normalize_channel(None, package_name="com.bigpay.android") == "bigpay"
+
+    # International wallets & banks
+    assert normalize_channel(None, package_name="com.eg.android.AlipayGphone") == "alipay"
+    assert normalize_channel("支付宝") == "alipay"
+    assert normalize_channel(None, package_name="com.tencent.mm") == "wechat"
+    assert normalize_channel("WeChat Pay") == "wechat"
+    assert normalize_channel(None, package_name="co.youtrip.app") == "youtrip"
+    assert normalize_channel(None, package_name="com.revolut.revolut") == "revolut"
+    assert normalize_channel("PayPal") == "paypal"
+    assert normalize_channel("DBS") == "dbs"
     assert normalize_channel("BigPay") == "bigpay"
