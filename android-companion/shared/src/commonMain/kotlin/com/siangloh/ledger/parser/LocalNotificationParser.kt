@@ -342,6 +342,50 @@ object LocalNotificationParser {
         val isCimb = pkg.contains("cimb") || lower.contains("cimb")
         val isRhb = pkg.contains("rhb") || lower.contains("rhb")
         val isHlb = pkg.contains("hongleong") || pkg.contains("hlb") || lower.contains("hong leong") || lower.contains("hlb")
+        val isShopeePay = pkg.contains("shopee") || lower.contains("shopeepay")
+        val isGxBank = pkg.contains("gxbank") || lower.contains("gxbank") || lower.contains("gx bank") || lower.contains("gx card") || lower.contains("gxcard")
+        val isMoomoo = pkg.contains("moomoo") || pkg.contains("futu") || lower.contains("moomoo") || lower.contains("futu")
+        val isBoostBank = pkg.contains("boost") || lower.contains("boost bank") || lower.contains("boostbank")
+        val isAeonBank = pkg.contains("aeonbank") || lower.contains("aeon bank") || lower.contains("aeonbank")
+        val isWise = pkg.contains("transferwise") || pkg.contains("wise") || lower.contains("transferwise") || lower == "wise" || lower.startsWith("wise ") || lower.startsWith("wise:") || lower.contains(" wise ") || lower.endsWith(" wise")
+        val isBigPay = pkg.contains("bigpay") || lower.contains("bigpay") || lower.contains("big pay")
+        val isAlipay = pkg.contains("alipay") || lower.contains("alipay") || lower.contains("支付宝")
+        val isWeChat = pkg.contains("wechat") || pkg.contains("tencent.mm") || lower.contains("wechat") || lower.contains("微信") || lower.contains("weixin")
+        val isYouTrip = pkg.contains("youtrip") || lower.contains("youtrip")
+        val isRevolut = pkg.contains("revolut") || lower.contains("revolut")
+        val isPayPal = pkg.contains("paypal") || lower.contains("paypal")
+        val isDbs = pkg.contains("dbs") || pkg.contains("posb") || lower == "dbs" || lower.startsWith("dbs ") || lower.startsWith("dbs:") || lower.contains(" dbs ") || lower.endsWith(" dbs") || lower.contains("posb")
+        val isTrueMoney = pkg.contains("truemoney") || lower.contains("truemoney") || lower.contains("true money")
+        val isLinePay = pkg.contains("linepay") || lower.contains("line pay") || lower.contains("linepay")
+        val isPayPay = pkg.contains("paypay") || lower.contains("paypay")
+
+        val detectedChannel = when {
+            isSetel -> "Setel"
+            isGxBank -> "GXBank"
+            isMoomoo -> "Moomoo"
+            isBoostBank -> "Boost Bank"
+            isAeonBank -> "AEON Bank"
+            isWise -> "Wise"
+            isBigPay -> "BigPay"
+            isShopeePay -> "ShopeePay"
+            isAlipay -> "Alipay"
+            isWeChat -> "WeChat Pay"
+            isYouTrip -> "YouTrip"
+            isRevolut -> "Revolut"
+            isPayPal -> "PayPal"
+            isDbs -> "DBS"
+            isTrueMoney -> "TrueMoney"
+            isLinePay -> "LINE Pay"
+            isPayPay -> "PayPay"
+            isTng -> "Touch 'n Go"
+            isGrab -> "Grab"
+            isMaybank -> "Maybank"
+            isPublicBank -> "Public Bank"
+            isCimb -> "CIMB"
+            isRhb -> "RHB"
+            isHlb -> "Hong Leong"
+            else -> "银行/卡"
+        }
 
         val today = getToday()
 
@@ -349,17 +393,7 @@ object LocalNotificationParser {
         parseRefundOrRebate(
             trimmed = trimmed,
             lower = lower,
-            channel = when {
-                isTng -> "Touch 'n Go"
-                isSetel -> "Setel"
-                isGrab -> "Grab"
-                isMaybank -> "Maybank"
-                isPublicBank -> "Public Bank"
-                isCimb -> "CIMB"
-                isRhb -> "RHB"
-                isHlb -> "Hong Leong"
-                else -> "银行/卡"
-            },
+            channel = detectedChannel,
             today = today
         )?.let { return it }
 
@@ -491,17 +525,7 @@ object LocalNotificationParser {
                 val amt = parseAmount(mRm.groupOrNull(1))
                 if (amt > 0) {
                     val type = if (isIncome) "income" else "expense"
-                    val channel = when {
-                        isSetel -> "Setel"
-                        isTng -> "Touch 'n Go"
-                        isGrab -> "Grab"
-                        isMaybank -> "Maybank"
-                        isPublicBank -> "Public Bank"
-                        isCimb -> "CIMB"
-                        isRhb -> "RHB"
-                        isHlb -> "Hong Leong"
-                        else -> "银行/卡"
-                    }
+                    val channel = detectedChannel
                     val mMcht = GENERIC_MERCHANT_PATTERN.find(trimmed)
                     val regexMerchant = if (mMcht != null) cleanMerchant(mMcht.groupOrNull(1) ?: "", "") else ""
                     val rawMerchant = when {

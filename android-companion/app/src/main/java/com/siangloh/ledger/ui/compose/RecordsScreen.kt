@@ -2439,7 +2439,12 @@ fun TransactionCard(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             ) {
-                                BrandIcon(config = badgeCfg, modifier = Modifier.size(13.dp))
+                                BrandIcon(
+                                    config = badgeCfg,
+                                    modifier = Modifier.size(13.dp),
+                                    accountId = tx.accountId,
+                                    accountName = tx.accountName.ifBlank { null }
+                                )
                                 Spacer(modifier = Modifier.width(3.5.dp))
                                 Text(
                                     text = displayAccountName,

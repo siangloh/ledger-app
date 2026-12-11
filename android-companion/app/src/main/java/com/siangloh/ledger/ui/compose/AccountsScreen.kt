@@ -1422,6 +1422,8 @@ fun AddAccountDialog(
                             id = editingAccount?.id,
                             name = trimmedName,
                             type = selectedType,
+                            balance = null,
+                            currency = editingAccount?.currency,
                             creditLimit = limit
                         )
                         isSaving = false
@@ -1455,7 +1457,10 @@ fun AddAccountDialog(
                     contentColor = Color.White
                 )
             ) {
-                Text(stringResource(R.string.accounts_btn_add), color = Color.White)
+                Text(
+                    stringResource(if (editingAccount != null) R.string.common_save else R.string.accounts_btn_add),
+                    color = Color.White
+                )
             }
         },
         dismissButton = {
@@ -1469,8 +1474,12 @@ fun AddAccountDialog(
         InstalledAppPickerDialog(
             onDismiss = { showAppPicker = false },
             onSelect = { app ->
-                name = app.label
-                selectedType = app.suggestedType
+                if (editingAccount == null || name.isBlank()) {
+                    name = app.label
+                }
+                if (editingAccount == null) {
+                    selectedType = app.suggestedType
+                }
                 selectedPackageName = app.packageName
                 selectedAppLabel = app.label
                 showAppPicker = false

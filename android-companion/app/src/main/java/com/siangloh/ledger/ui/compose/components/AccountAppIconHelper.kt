@@ -219,10 +219,10 @@ fun rememberInstalledAppIcon(packageName: String?): ImageBitmap? {
         initialValue = packageName?.let { AccountAppIconHelper.getCachedIcon(it) },
         key1 = packageName
     ) {
-        value = if (packageName.isNullOrBlank()) {
-            null
-        } else {
-            withContext(Dispatchers.IO) {
+        val cached = packageName?.let { AccountAppIconHelper.getCachedIcon(it) }
+        value = cached
+        if (cached == null && !packageName.isNullOrBlank()) {
+            value = withContext(Dispatchers.IO) {
                 AccountAppIconHelper.loadAppIconBitmap(context, packageName)
             }
         }

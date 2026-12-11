@@ -629,3 +629,120 @@ def test_normalize_channel_gxbank_moomoo_and_digital_banks():
     assert normalize_channel("PayPal") == "paypal"
     assert normalize_channel("DBS") == "dbs"
     assert normalize_channel("BigPay") == "bigpay"
+    assert normalize_channel(None, package_name="th.co.truemoney.wallet") == "truemoney"
+    assert normalize_channel("TrueMoney") == "truemoney"
+    assert normalize_channel(None, raw_text="TrueMoney Wallet: Paid THB 120.00") == "truemoney"
+    assert normalize_channel(None, package_name="com.linecorp.linepay") == "linepay"
+    assert normalize_channel("LINE Pay") == "linepay"
+    assert normalize_channel(None, raw_text="LINE Pay payment of TWD 250 completed") == "linepay"
+    assert normalize_channel(None, package_name="jp.ne.paypay.android.app") == "paypay"
+    assert normalize_channel("PayPay") == "paypay"
+    assert normalize_channel(None, raw_text="PayPay: Paid JPY 850 at Lawson") == "paypay"
+
+    # CHANNEL_DEFINITIONS parity for all 9 international channels
+    intl_channels = [
+        "alipay", "wechat", "youtrip", "revolut", "paypal",
+        "dbs", "truemoney", "linepay", "paypay",
+    ]
+    for ch in intl_channels:
+        assert ch in CHANNEL_DEFINITIONS, f"{ch} missing from CHANNEL_DEFINITIONS"
+        assert CHANNEL_DEFINITIONS[ch]["id"] == ch
+
+
+def test_resolve_account_for_channel_new_channels_and_fallback():
+    """验证 resolve_account_for_channel 支持全部 15 个新增渠道（含 direct 与 else 回退分支）"""
+    import sqlite3
+    from services.source_tracking_service import resolve_account_for_channel
+
+    db = sqlite3.connect(":memory:")
+    db.row_factory = sqlite3.Row
+    db.execute(
+        "CREATE TABLE accounts (id INTEGER PRIMARY KEY, user_id TEXT, name TEXT, type TEXT, is_active INTEGER)"
+    )
+
+    accounts = [
+        (1, "u1", "Moomoo MY", "investment", 1),
+        (2, "u1", "GXBank Savings", "bank", 1),
+        (3, "u1", "Boost Bank", "bank", 1),
+        (4, "u1", "AEON Bank", "bank", 1),
+        (5, "u1", "Wise Multi-Currency", "e_wallet", 1),
+        (6, "u1", "Big Pay Card", "e_wallet", 1),
+        (7, "u1", "Alipay 支付宝", "e_wallet", 1),
+        (8, "u1", "WeChat Pay 微信", "e_wallet", 1),
+        (9, "u1", "YouTrip Travel", "e_wallet", 1),
+        (10, "u1", "Revolut Card", "e_wallet", 1),
+        (11, "u1", "PayPal USD", "e_wallet", 1),
+        (12, "u1", "DBS Multiplier", "bank", 1),
+        (13, "u1", "TrueMoney TH", "e_wallet", 1),
+        (14, "u1", "LINE Pay", "e_wallet", 1),
+        (15, "u1", "PayPay JP", "e_wallet", 1),
+    ]
+    db.executemany("INSERT INTO accounts VALUES (?, ?, ?, ?, ?)", accounts)
+
+    direct_cases = [
+        ("moomoo", 1),
+        ("gxbank", 2),
+        ("boost_bank", 3),
+        ("aeon_bank", 4),
+        ("wise", 5),
+        ("bigpay", 6),
+        ("alipay", 7),
+        ("wechat", 8),
+        ("youtrip", 9),
+        ("revolut", 10),
+        ("paypal", 11),
+        ("dbs", 12),
+        ("truemoney", 13),
+        ("linepay", 14),
+        ("paypay", 15),
+    ]
+    for chan, expected_id in direct_cases:
+        assert resolve_account_for_channel(db, "u1", channel=chan) == expected_id
+
+    fallback_cases = [
+        ("Paid via Moomoo", 1),
+        ("GX Bank transfer", 2),
+        ("Boost Bank savings", 3),
+        ("AEON Bank debit", 4),
+        ("Wise card spend", 5),
+        ("Big Pay reload", 6),
+        ("支付宝消费", 7),
+        ("微信支付商户", 8),
+        ("YouTrip overseas", 9),
+        ("Revolut FX", 10),
+        ("PayPal checkout", 11),
+        ("DBS digibank", 12),
+        ("TrueMoney QR", 13),
+        ("LINE Pay order", 14),
+        ("PayPay scan", 15),
+    ]
+    for note_text, expected_id in fallback_cases:
+        assert resolve_account_for_channel(db, "u1", channel="duitnow", note=note_text) == expected_id
+
+    db.close()
+
+
+def test_normalize_channel_and_public_bank_no_false_positives():
+    """验证 normalize_channel 与 PublicBankParser 不会因 otherwise/future/booster/wisetech 误匹配"""
+    from services.source_tracking_service import normalize_channel
+    from services.parsers.public_bank_parser import PublicBankParser
+
+    # Word-boundary & package-name false positive guards
+    assert normalize_channel(None, raw_text="Please confirm, otherwise ignore this alert.") is None
+    assert normalize_channel(None, raw_text="Keep this receipt for future reference.") is None
+    assert normalize_channel(None, package_name="com.samsung.gamebooster") is None
+    assert normalize_channel(None, package_name="com.wisetech.app") is None
+
+    # Positive checks still pass
+    assert normalize_channel(None, raw_text="Wise: You spent MYR 20.00") == "wise"
+    assert normalize_channel(None, raw_text="Futu Malaysia deposit received") == "moomoo"
+    assert normalize_channel(None, package_name="com.wise.android") == "wise"
+
+    # Public Bank QR payment to FUTURE TECH SDN BHD must NOT trigger on_hold
+    parser = PublicBankParser()
+    text = "Money Sent PBB. You have made a DuitNow QR Payment of RM45.00 to FUTURE TECH SDN BHD."
+    res = parser.parse(text)
+    assert res is not None
+    assert res.amount == 45.0
+    assert res.is_on_hold is False
+    assert "FUTURE TECH" in res.merchant

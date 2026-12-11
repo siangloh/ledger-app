@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CreditCard
@@ -85,12 +86,12 @@ object SharedSourceBrandHelper {
                 c.contains("cimb") -> return "cimb"
                 c.contains("duitnow") -> return "duitnow"
                 c == "rhb" || c.contains("rhb ") || c.endsWith(" rhb") -> return "rhb"
-                c.contains("hong leong") || c.contains("hongleong") || c == "hlb" -> return "hlb"
+                c.contains("hong leong") || c.contains("hongleong") || c == "hlb" || c.startsWith("hlb ") || c.contains(" hlb") -> return "hlb"
                 c.contains("moomoo") || c.contains("futu") -> return "moomoo"
                 c == "gxbank" || c.contains("gxbank") || c.contains("gx bank") || c.contains("gxcard") || c.contains("gx card") -> return "gxbank"
                 c == "boost_bank" || c.contains("boost bank") || c.contains("boostbank") || c == "boost" || c.contains("boost ") || c.endsWith(" boost") -> return "boost_bank"
-                c == "aeon_bank" || c.contains("aeon bank") || c.contains("aeonbank") || c == "aeon" || c.contains("aeon ") || c.endsWith(" aeon") -> return "aeon_bank"
-                c == "wise" || c.contains("wise ") || c.endsWith(" wise") || c.contains("transferwise") -> return "wise"
+                c == "aeon_bank" || c.contains("aeon bank") || c.contains("aeonbank") || c == "aeon" -> return "aeon_bank"
+                c == "wise" || c.startsWith("wise ") || c.contains(" wise ") || c.endsWith(" wise") || c.contains("transferwise") -> return "wise"
                 c == "bigpay" || c.contains("bigpay") || c.contains("big pay") -> return "bigpay"
                 c.contains("setel") -> return "setel"
                 c.contains("alipay") || c.contains("支付宝") -> return "alipay"
@@ -98,7 +99,7 @@ object SharedSourceBrandHelper {
                 c.contains("youtrip") -> return "youtrip"
                 c.contains("revolut") -> return "revolut"
                 c.contains("paypal") -> return "paypal"
-                c == "dbs" || c.contains("dbs ") || c.endsWith(" dbs") || c.contains("posb") -> return "dbs"
+                c == "dbs" || c.startsWith("dbs ") || c.contains(" dbs ") || c.endsWith(" dbs") || c.contains("posb") -> return "dbs"
                 c.contains("truemoney") -> return "truemoney"
                 c.contains("line pay") || c.contains("linepay") -> return "linepay"
                 c.contains("paypay") -> return "paypay"
@@ -229,7 +230,8 @@ object SharedSourceBrandHelper {
                 lightContent = Color(0xFFEA580C),
                 lightBorder = Color(0xFFFED7AA),
                 darkAccent = Color(0xFFFB923C),
-                logoRes = null
+                logoRes = null,
+                fallbackIcon = Icons.AutoMirrored.Rounded.TrendingUp
             )
             "gxbank" -> return brandBadge(
                 key = "gxbank",
@@ -523,7 +525,9 @@ fun SharedSourceBrandBadge(
                     modifier = Modifier.size(12.dp)
                 )
             }
-            Spacer(modifier = Modifier.width(4.dp))
+            if (style.logoRes != null || style.fallbackIcon != null) {
+                Spacer(modifier = Modifier.width(4.dp))
+            }
             Text(
                 text = style.label,
                 fontSize = 10.sp,

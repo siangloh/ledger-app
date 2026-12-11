@@ -24,6 +24,39 @@ class SharedSourceBrandBadgeTest {
     }
 
     @Test
+    fun resolvesBrokerAndInternationalWalletsWithIconsAndDarkMode() {
+        val moomooLight = SharedSourceBrandHelper.resolveBadgeStyle("Moomoo", null, "manual", "", "en", isDark = false)
+        assertNotNull(moomooLight)
+        assertEquals("Moomoo", moomooLight.label)
+        assertNotNull(moomooLight.fallbackIcon)
+
+        val moomooDark = SharedSourceBrandHelper.resolveBadgeStyle("Moomoo", null, "manual", "", "en", isDark = true)
+        assertNotNull(moomooDark)
+        assertEquals("Moomoo", moomooDark.label)
+        assertNotNull(moomooDark.fallbackIcon)
+
+        assertEquals("Alipay", SharedSourceBrandHelper.resolveBadgeStyle("Alipay", null, "manual", "", "en")?.label)
+        assertEquals("WeChat Pay", SharedSourceBrandHelper.resolveBadgeStyle("WeChat Pay", null, "manual", "", "en")?.label)
+        assertEquals("YouTrip", SharedSourceBrandHelper.resolveBadgeStyle("YouTrip", null, "manual", "", "en")?.label)
+        assertEquals("Revolut", SharedSourceBrandHelper.resolveBadgeStyle("Revolut", null, "manual", "", "en", isDark = true)?.label)
+        assertEquals("PayPal", SharedSourceBrandHelper.resolveBadgeStyle("PayPal", null, "manual", "", "en")?.label)
+        assertEquals("DBS", SharedSourceBrandHelper.resolveBadgeStyle("DBS", null, "manual", "", "en")?.label)
+        assertEquals("TrueMoney", SharedSourceBrandHelper.resolveBadgeStyle("TrueMoney", null, "manual", "", "en")?.label)
+        assertEquals("LINE Pay", SharedSourceBrandHelper.resolveBadgeStyle("LINE Pay", null, "manual", "", "en")?.label)
+        assertEquals("PayPay", SharedSourceBrandHelper.resolveBadgeStyle("PayPay", null, "manual", "", "en")?.label)
+        assertEquals("HLB", SharedSourceBrandHelper.resolveBadgeStyle(null, "HLB Savings", "manual", "", "en")?.label)
+    }
+
+    @Test
+    fun doesNotFalsePositiveOnAeonRetailMerchants() {
+        assertNull(SharedSourceBrandHelper.resolveBadgeStyle(null, null, "manual", "AEON Mall", "en"))
+        assertNull(SharedSourceBrandHelper.resolveBadgeStyle(null, null, "manual", "AEON Big groceries", "en"))
+        assertNull(SharedSourceBrandHelper.resolveBadgeStyle(null, null, "manual", "AEON Wellness", "en"))
+        assertEquals("AEON", SharedSourceBrandHelper.resolveBadgeStyle(null, "AEON Bank", "manual", "", "en")?.label)
+        assertEquals("AEON", SharedSourceBrandHelper.resolveBadgeStyle("aeon_bank", null, "manual", "", "en")?.label)
+    }
+
+    @Test
     fun resolvesBrandFromAccountNameWhenChannelBlank() {
         val tng = SharedSourceBrandHelper.resolveBadgeStyle(null, "Touch 'n Go", "manual", "", "zh")
         assertNotNull(tng)

@@ -29,6 +29,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CalendarToday
@@ -1484,10 +1485,11 @@ private fun AccountChipRow(
 }
 
 private fun accountTypeIcon(type: String): ImageVector = when (type) {
-    "e_wallet" -> Icons.Rounded.AccountBalanceWallet
-    "savings" -> Icons.Rounded.AccountBalance
+    "e_wallet", "ewallet" -> Icons.Rounded.AccountBalanceWallet
+    "savings", "bank" -> Icons.Rounded.AccountBalance
     "credit_card" -> Icons.Rounded.CreditCard
     "cash" -> Icons.Rounded.Payments
+    "investment" -> Icons.AutoMirrored.Rounded.TrendingUp
     else -> Icons.Rounded.Savings
 }
 

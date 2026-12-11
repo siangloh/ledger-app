@@ -588,11 +588,20 @@ object NativeLedgerApi {
         id: Int? = null,
         name: String,
         type: String,
-        currency: String = "MYR",
+        balance: Double? = null,
+        currency: String? = null,
         creditLimit: Double = 0.0
     ): Result<Unit> = withContext(Dispatchers.IO) {
         invalidateCache()
-        LocalLedgerRepository.addOrUpdateAccount(context, id, name, type, 0.0, creditLimit, currency)
+        LocalLedgerRepository.addOrUpdateAccount(
+            context = context,
+            id = id,
+            name = name,
+            type = type,
+            balance = balance,
+            creditLimit = creditLimit,
+            currency = currency
+        )
     }
 
     fun parseCategoriesJson(json: JSONObject): CategoriesResult {

@@ -2,6 +2,8 @@ package com.siangloh.ledger.data
 
 import com.siangloh.ledger.core.format.daysInMonth
 import com.siangloh.ledger.core.format.shiftMonth
+import com.siangloh.ledger.core.prefs.PlatformContextHolder
+import com.siangloh.ledger.core.prefs.PlatformPrefs
 import com.siangloh.ledger.data.entities.LocalAccount
 import com.siangloh.ledger.data.entities.LocalCategory
 import com.siangloh.ledger.data.entities.LocalTransaction
@@ -57,6 +59,8 @@ object SharedLedgerEngine {
     const val TAG_FIXED_SAVINGS_PREFIX = "固定储蓄:"
     private const val TAG_FIXED_SAVINGS_PREFIX_FULLWIDTH = "固定储蓄："
     private val GENERIC_FIXED_SAVINGS_NAMES = setOf("储蓄", "savings", "simpanan")
+    private const val ENGINE_PREFS_NAME = "shared_ledger_engine"
+    private const val KEY_SEEDED_DEFAULT_ACCOUNTS_V2 = "seeded_default_accounts_v2"
 
     private val initMutex = Mutex()
     private val writeMutex = Mutex()
@@ -542,11 +546,13 @@ object SharedLedgerEngine {
 
     suspend fun initDefaultsIfNeeded(db: AppDatabase = AppDatabase.getInstance()) = withContext(Dispatchers.IO) {
         initMutex.withLock {
+            val enginePrefs = if (PlatformContextHolder.isInitialized) PlatformPrefs(ENGINE_PREFS_NAME) else null
             val accountDao = db.localAccountDao()
             val existingAccounts = accountDao.getAll()
             if (existingAccounts.isEmpty()) {
                 accountDao.insertAll(defaultAccounts())
-            } else {
+                enginePrefs?.putBoolean(KEY_SEEDED_DEFAULT_ACCOUNTS_V2, true)
+            } else if (enginePrefs?.getBoolean(KEY_SEEDED_DEFAULT_ACCOUNTS_V2, false) != true) {
                 var nextOrder = (existingAccounts.maxOfOrNull { it.orderNum } ?: 6) + 1
                 val hasPublicBank = existingAccounts.any { it.name.trim().equals("Public Bank", ignoreCase = true) }
                 if (!hasPublicBank) {
@@ -569,6 +575,7 @@ object SharedLedgerEngine {
                         LocalAccount(name = "GXBank", type = "savings", balance = 0.0, orderNum = nextOrder++)
                     )
                 }
+                enginePrefs?.putBoolean(KEY_SEEDED_DEFAULT_ACCOUNTS_V2, true)
             }
 
             val categoryDao = db.localCategoryDao()

@@ -116,6 +116,7 @@ object LocalLedgerRepository {
         initMutex.withLock {
             try {
                 val db = AppDatabase.getInstance(context)
+                val prefs = context.getSharedPreferences("ledger_repo_prefs", Context.MODE_PRIVATE)
                 val existingAccounts = db.localAccountDao().getAll()
                 if (existingAccounts.isEmpty()) {
                     val defaults = listOf(
@@ -130,47 +131,38 @@ object LocalLedgerRepository {
                         LocalAccount(name = "GXBank", type = "savings", balance = 0.0, orderNum = 9)
                     )
                     db.localAccountDao().insertAll(defaults)
+                    prefs.edit().putBoolean("seeded_moomoo_gxbank_v1", true).apply()
                 } else {
                     val seenNames = mutableSetOf<String>()
                     for (acc in existingAccounts) {
-                        if (!seenNames.add(acc.name)) {
+                        val normName = acc.name.trim().lowercase(Locale.ROOT)
+                        if (!seenNames.add(normName)) {
                             db.localAccountDao().deleteById(acc.id)
                         }
                     }
-                    var nextOrder = (existingAccounts.maxOfOrNull { it.orderNum } ?: 6) + 1
-                    val hasPublicBank = existingAccounts.any { it.name.equals("Public Bank", ignoreCase = true) }
-                    if (!hasPublicBank) {
-                        db.localAccountDao().insert(
-                            LocalAccount(name = "Public Bank", type = "savings", balance = 0.0, orderNum = nextOrder++)
-                        )
-                    }
-                    val hasMoomoo = existingAccounts.any { it.name.contains("Moomoo", ignoreCase = true) }
-                    if (!hasMoomoo) {
-                        val moomooAcc = LocalAccount(name = "Moomoo", type = "investment", balance = 0.0, orderNum = nextOrder++)
-                        val insertedId = db.localAccountDao().insert(moomooAcc).toInt()
-                        try {
-                            TursoCloudClient.upsertAccount(
-                                context = context,
-                                acc = moomooAcc.copy(id = insertedId)
+                    if (!prefs.getBoolean("seeded_moomoo_gxbank_v1", false)) {
+                        var nextOrder = (existingAccounts.maxOfOrNull { it.orderNum } ?: 6) + 1
+                        val hasPublicBank = existingAccounts.any { it.name.equals("Public Bank", ignoreCase = true) }
+                        if (!hasPublicBank) {
+                            db.localAccountDao().insert(
+                                LocalAccount(name = "Public Bank", type = "savings", balance = 0.0, orderNum = nextOrder++)
                             )
-                        } catch (e: Exception) {
-                            Log.w(TAG, "initDefaultsIfNeeded: Turso Moomoo sync skipped: ${e.message}")
                         }
-                    }
-                    val hasGxBank = existingAccounts.any {
-                        it.name.contains("GXBank", ignoreCase = true) || it.name.contains("GX Bank", ignoreCase = true)
-                    }
-                    if (!hasGxBank) {
-                        val gxBankAcc = LocalAccount(name = "GXBank", type = "savings", balance = 0.0, orderNum = nextOrder++)
-                        val insertedId = db.localAccountDao().insert(gxBankAcc).toInt()
-                        try {
-                            TursoCloudClient.upsertAccount(
-                                context = context,
-                                acc = gxBankAcc.copy(id = insertedId)
+                        val hasMoomoo = existingAccounts.any { it.name.contains("Moomoo", ignoreCase = true) }
+                        if (!hasMoomoo) {
+                            db.localAccountDao().insert(
+                                LocalAccount(name = "Moomoo", type = "investment", balance = 0.0, orderNum = nextOrder++)
                             )
-                        } catch (e: Exception) {
-                            Log.w(TAG, "initDefaultsIfNeeded: Turso GXBank sync skipped: ${e.message}")
                         }
+                        val hasGxBank = existingAccounts.any {
+                            it.name.contains("GXBank", ignoreCase = true) || it.name.contains("GX Bank", ignoreCase = true)
+                        }
+                        if (!hasGxBank) {
+                            db.localAccountDao().insert(
+                                LocalAccount(name = "GXBank", type = "savings", balance = 0.0, orderNum = nextOrder++)
+                            )
+                        }
+                        prefs.edit().putBoolean("seeded_moomoo_gxbank_v1", true).apply()
                     }
                 }
 
@@ -332,64 +324,67 @@ object LocalLedgerRepository {
         note: String?,
         accounts: Collection<LocalAccount>
     ): LocalAccount? {
+        fun matchText(text: String): LocalAccount? {
+            if (text.isBlank()) return null
+            return when {
+                text.contains("touch") || text.contains("tng") ->
+                    accounts.find { it.name.contains("Touch", ignoreCase = true) || it.name.contains("tng", ignoreCase = true) }
+                        ?: accounts.find { it.type == "e_wallet" }
+                text.contains("grab") ->
+                    accounts.find { it.name.contains("Grab", ignoreCase = true) }
+                text.contains("maybank") || text.contains("mae") || text.contains("m2u") ->
+                    accounts.find { it.name.contains("Maybank", ignoreCase = true) || it.name.contains("mae", ignoreCase = true) }
+                text.contains("cimb") ->
+                    accounts.find { it.name.contains("CIMB", ignoreCase = true) }
+                text.contains("public") || text.contains("pbb") || text.contains("mypb") ->
+                    accounts.find { it.name.contains("Public", ignoreCase = true) }
+                text.contains("shopee") ->
+                    accounts.find { it.name.contains("Shopee", ignoreCase = true) }
+                text.contains("rhb") ->
+                    accounts.find { it.name.contains("RHB", ignoreCase = true) }
+                text.contains("hong leong") || text.contains("hlb") ->
+                    accounts.find { it.name.contains("Hong Leong", ignoreCase = true) || it.name.contains("HLB", ignoreCase = true) }
+                text.contains("gxbank") || text.contains("gx bank") ->
+                    accounts.find { it.name.contains("GXBank", ignoreCase = true) || it.name.contains("GX Bank", ignoreCase = true) }
+                text.contains("boost") ->
+                    accounts.find { it.name.contains("Boost", ignoreCase = true) }
+                text.contains("aeon") ->
+                    accounts.find { it.name.contains("AEON", ignoreCase = true) }
+                text.contains("wise") || text.contains("transferwise") ->
+                    accounts.find { it.name.contains("Wise", ignoreCase = true) }
+                text.contains("bigpay") ->
+                    accounts.find { it.name.contains("BigPay", ignoreCase = true) }
+                text.contains("setel") ->
+                    accounts.find { it.name.contains("Setel", ignoreCase = true) }
+                text.contains("alipay") || text.contains("支付宝") ->
+                    accounts.find { it.name.contains("Alipay", ignoreCase = true) || it.name.contains("支付宝", ignoreCase = true) }
+                text.contains("wechat") || text.contains("微信") || text.contains("weixin") ->
+                    accounts.find { it.name.contains("WeChat", ignoreCase = true) || it.name.contains("微信", ignoreCase = true) }
+                text.contains("youtrip") ->
+                    accounts.find { it.name.contains("YouTrip", ignoreCase = true) }
+                text.contains("revolut") ->
+                    accounts.find { it.name.contains("Revolut", ignoreCase = true) }
+                text.contains("paypal") ->
+                    accounts.find { it.name.contains("PayPal", ignoreCase = true) }
+                text.contains("dbs") || text.contains("posb") ->
+                    accounts.find { it.name.contains("DBS", ignoreCase = true) || it.name.contains("POSB", ignoreCase = true) }
+                text.contains("truemoney") ->
+                    accounts.find { it.name.contains("TrueMoney", ignoreCase = true) }
+                text.contains("line pay") || text.contains("linepay") ->
+                    accounts.find { it.name.contains("LINE Pay", ignoreCase = true) || it.name.contains("LinePay", ignoreCase = true) }
+                text.contains("paypay") ->
+                    accounts.find { it.name.contains("PayPay", ignoreCase = true) }
+                text.contains("moomoo") || text.contains("futu") ->
+                    accounts.find { it.name.contains("Moomoo", ignoreCase = true) }
+                        ?: accounts.find { it.type == "investment" }
+                text.contains("credit") || text.contains("信用卡") || text.contains("card") ->
+                    accounts.find { it.type == "credit_card" || it.name.contains("信用卡", ignoreCase = true) }
+                else -> null
+            }
+        }
         val ch = (channel ?: "").lowercase(Locale.ROOT)
         val nt = (note ?: "").lowercase(Locale.ROOT)
-        val combined = "$ch $nt"
-        return when {
-            combined.contains("touch") || combined.contains("tng") ->
-                accounts.find { it.name.contains("Touch", ignoreCase = true) || it.name.contains("tng", ignoreCase = true) }
-                    ?: accounts.find { it.type == "e_wallet" }
-            combined.contains("grab") ->
-                accounts.find { it.name.contains("Grab", ignoreCase = true) }
-            combined.contains("maybank") || combined.contains("mae") || combined.contains("m2u") ->
-                accounts.find { it.name.contains("Maybank", ignoreCase = true) || it.name.contains("mae", ignoreCase = true) }
-            combined.contains("cimb") ->
-                accounts.find { it.name.contains("CIMB", ignoreCase = true) }
-            combined.contains("public") || combined.contains("pbb") || combined.contains("mypb") ->
-                accounts.find { it.name.contains("Public", ignoreCase = true) }
-            combined.contains("shopee") ->
-                accounts.find { it.name.contains("Shopee", ignoreCase = true) }
-            combined.contains("rhb") ->
-                accounts.find { it.name.contains("RHB", ignoreCase = true) }
-            combined.contains("hong leong") || combined.contains("hlb") ->
-                accounts.find { it.name.contains("Hong Leong", ignoreCase = true) || it.name.contains("HLB", ignoreCase = true) }
-            combined.contains("gxbank") || combined.contains("gx bank") ->
-                accounts.find { it.name.contains("GXBank", ignoreCase = true) || it.name.contains("GX Bank", ignoreCase = true) }
-            combined.contains("boost") ->
-                accounts.find { it.name.contains("Boost", ignoreCase = true) }
-            combined.contains("aeon") ->
-                accounts.find { it.name.contains("AEON", ignoreCase = true) }
-            combined.contains("wise") || combined.contains("transferwise") ->
-                accounts.find { it.name.contains("Wise", ignoreCase = true) }
-            combined.contains("bigpay") ->
-                accounts.find { it.name.contains("BigPay", ignoreCase = true) }
-            combined.contains("setel") ->
-                accounts.find { it.name.contains("Setel", ignoreCase = true) }
-            combined.contains("alipay") || combined.contains("支付宝") ->
-                accounts.find { it.name.contains("Alipay", ignoreCase = true) || it.name.contains("支付宝", ignoreCase = true) }
-            combined.contains("wechat") || combined.contains("微信") || combined.contains("weixin") ->
-                accounts.find { it.name.contains("WeChat", ignoreCase = true) || it.name.contains("微信", ignoreCase = true) }
-            combined.contains("youtrip") ->
-                accounts.find { it.name.contains("YouTrip", ignoreCase = true) }
-            combined.contains("revolut") ->
-                accounts.find { it.name.contains("Revolut", ignoreCase = true) }
-            combined.contains("paypal") ->
-                accounts.find { it.name.contains("PayPal", ignoreCase = true) }
-            combined.contains("dbs") || combined.contains("posb") ->
-                accounts.find { it.name.contains("DBS", ignoreCase = true) || it.name.contains("POSB", ignoreCase = true) }
-            combined.contains("truemoney") ->
-                accounts.find { it.name.contains("TrueMoney", ignoreCase = true) }
-            combined.contains("line pay") || combined.contains("linepay") ->
-                accounts.find { it.name.contains("LINE Pay", ignoreCase = true) || it.name.contains("LinePay", ignoreCase = true) }
-            combined.contains("paypay") ->
-                accounts.find { it.name.contains("PayPay", ignoreCase = true) }
-            combined.contains("moomoo") || combined.contains("futu") ->
-                accounts.find { it.name.contains("Moomoo", ignoreCase = true) }
-                    ?: accounts.find { it.type == "investment" }
-            combined.contains("credit") || combined.contains("信用卡") || combined.contains("card") ->
-                accounts.find { it.type == "credit_card" || it.name.contains("信用卡", ignoreCase = true) }
-            else -> null
-        }
+        return matchText(ch) ?: matchText(nt)
     }
 
     fun isMemorizableMerchant(rawMerchant: String): Boolean {
@@ -1547,9 +1542,9 @@ object LocalLedgerRepository {
         id: Int? = null,
         name: String,
         type: String,
-        balance: Double,
+        balance: Double? = null,
         creditLimit: Double = 0.0,
-        currency: String = "RM"
+        currency: String? = null
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             val db = AppDatabase.getInstance(context)
@@ -1557,14 +1552,26 @@ object LocalLedgerRepository {
             if (id != null && id > 0) {
                 val acc = db.localAccountDao().getById(id)
                 if (acc != null) {
-                    val updated = acc.copy(name = name, type = type, balance = balance, creditLimit = creditLimit, currency = currency)
+                    val updated = acc.copy(
+                        name = name,
+                        type = type,
+                        balance = balance ?: acc.balance,
+                        creditLimit = creditLimit,
+                        currency = currency ?: acc.currency
+                    )
                     db.localAccountDao().update(updated)
                     savedAcc = updated
                 } else {
                     savedAcc = null
                 }
             } else {
-                val newAcc = LocalAccount(name = name, type = type, balance = balance, creditLimit = creditLimit, currency = currency)
+                val newAcc = LocalAccount(
+                    name = name,
+                    type = type,
+                    balance = balance ?: 0.0,
+                    creditLimit = creditLimit,
+                    currency = currency ?: "MYR"
+                )
                 val newId = db.localAccountDao().insert(newAcc).toInt()
                 savedAcc = newAcc.copy(id = newId)
             }

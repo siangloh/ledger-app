@@ -13,6 +13,7 @@ services/source_tracking_service.py
 
 import json
 import logging
+import re
 import uuid
 from datetime import datetime, date
 from typing import Any, Dict, List, Optional
@@ -148,6 +149,78 @@ CHANNEL_DEFINITIONS = {
         'color': '#2563eb',
         'short_label': 'BigPay'
     },
+    'alipay': {
+        'id': 'alipay',
+        'name': 'Alipay 支付宝',
+        'icon': 'fa-wallet',
+        'emoji': '🔵',
+        'color': '#1677ff',
+        'short_label': 'Alipay'
+    },
+    'wechat': {
+        'id': 'wechat',
+        'name': 'WeChat Pay 微信支付',
+        'icon': 'fa-comments',
+        'emoji': '🟢',
+        'color': '#07c160',
+        'short_label': 'WeChat'
+    },
+    'youtrip': {
+        'id': 'youtrip',
+        'name': 'YouTrip',
+        'icon': 'fa-credit-card',
+        'emoji': '🟣',
+        'color': '#6d28d9',
+        'short_label': 'YouTrip'
+    },
+    'revolut': {
+        'id': 'revolut',
+        'name': 'Revolut',
+        'icon': 'fa-credit-card',
+        'emoji': '⚫',
+        'color': '#111827',
+        'short_label': 'Revolut'
+    },
+    'paypal': {
+        'id': 'paypal',
+        'name': 'PayPal',
+        'icon': 'fa-wallet',
+        'emoji': '🔵',
+        'color': '#003087',
+        'short_label': 'PayPal'
+    },
+    'dbs': {
+        'id': 'dbs',
+        'name': 'DBS / POSB',
+        'icon': 'fa-building-columns',
+        'emoji': '🔴',
+        'color': '#dc2626',
+        'short_label': 'DBS'
+    },
+    'truemoney': {
+        'id': 'truemoney',
+        'name': 'TrueMoney',
+        'icon': 'fa-wallet',
+        'emoji': '🟠',
+        'color': '#f97316',
+        'short_label': 'TrueMoney'
+    },
+    'linepay': {
+        'id': 'linepay',
+        'name': 'LINE Pay',
+        'icon': 'fa-wallet',
+        'emoji': '🟢',
+        'color': '#06c755',
+        'short_label': 'LINE Pay'
+    },
+    'paypay': {
+        'id': 'paypay',
+        'name': 'PayPay',
+        'icon': 'fa-wallet',
+        'emoji': '🔴',
+        'color': '#ff0033',
+        'short_label': 'PayPay'
+    },
     'bank_card': {
         'id': 'bank_card',
         'name': '银行卡动账短信',
@@ -198,11 +271,11 @@ def normalize_channel(
             return 'moomoo'
         if 'gxbank' in pkg or 'gx.bank' in pkg:
             return 'gxbank'
-        if 'boost' in pkg:
+        if any(k in pkg for k in ['myboost', 'boostbank', 'com.boost', 'axiata.boost']):
             return 'boost_bank'
         if 'aeonbank' in pkg or 'aeon.bank' in pkg:
             return 'aeon_bank'
-        if 'transferwise' in pkg or 'com.wise' in pkg or '.wise' in pkg:
+        if 'transferwise' in pkg or 'com.wise.' in pkg or pkg == 'com.wise' or '.wise.' in pkg or pkg.endswith('.wise'):
             return 'wise'
         if 'bigpay' in pkg:
             return 'bigpay'
@@ -294,7 +367,7 @@ def normalize_channel(
             return 'shopee'
         if 'cimb' in t:
             return 'cimb'
-        if 'moomoo' in t or 'futu' in t:
+        if 'moomoo' in t or re.search(r'\bfutu\b', t) or any(k in t for k in ['futu malaysia', 'futu sg']):
             return 'moomoo'
         if any(k in t for k in ['gxbank', 'gx bank']):
             return 'gxbank'
@@ -302,7 +375,7 @@ def normalize_channel(
             return 'boost_bank'
         if any(k in t for k in ['aeon bank', 'aeonbank']):
             return 'aeon_bank'
-        if any(k in t for k in ['transferwise', 'wise']):
+        if 'transferwise' in t or re.search(r'\bwise\b', t):
             return 'wise'
         if any(k in t for k in ['bigpay', 'big pay']):
             return 'bigpay'
@@ -383,7 +456,25 @@ def resolve_account_for_channel(
         elif chan == 'wise':
             match_keys = ['wise']
         elif chan == 'bigpay':
-            match_keys = ['bigpay']
+            match_keys = ['bigpay', 'big pay']
+        elif chan == 'alipay':
+            match_keys = ['alipay', '支付宝']
+        elif chan == 'wechat':
+            match_keys = ['wechat', '微信', 'weixin']
+        elif chan == 'youtrip':
+            match_keys = ['youtrip']
+        elif chan == 'revolut':
+            match_keys = ['revolut']
+        elif chan == 'paypal':
+            match_keys = ['paypal']
+        elif chan == 'dbs':
+            match_keys = ['dbs', 'posb']
+        elif chan == 'truemoney':
+            match_keys = ['truemoney']
+        elif chan == 'linepay':
+            match_keys = ['linepay', 'line pay']
+        elif chan == 'paypay':
+            match_keys = ['paypay']
         elif chan == 'bank_card':
             match_keys = ['卡', 'card', 'credit']
         else:
@@ -398,6 +489,36 @@ def resolve_account_for_channel(
                 match_keys = ['cimb']
             elif 'public' in combined_txt:
                 match_keys = ['public']
+            elif 'moomoo' in combined_txt or re.search(r'\bfutu\b', combined_txt):
+                match_keys = ['moomoo', 'futu']
+            elif any(k in combined_txt for k in ['gxbank', 'gx bank']):
+                match_keys = ['gxbank', 'gx bank']
+            elif any(k in combined_txt for k in ['boost bank', 'boostpay', 'myboost']):
+                match_keys = ['boost']
+            elif any(k in combined_txt for k in ['aeon bank', 'aeonbank']):
+                match_keys = ['aeon']
+            elif 'transferwise' in combined_txt or re.search(r'\bwise\b', combined_txt):
+                match_keys = ['wise']
+            elif any(k in combined_txt for k in ['bigpay', 'big pay']):
+                match_keys = ['bigpay', 'big pay']
+            elif any(k in combined_txt for k in ['alipay', '支付宝']):
+                match_keys = ['alipay', '支付宝']
+            elif any(k in combined_txt for k in ['wechat', '微信', 'weixin']):
+                match_keys = ['wechat', '微信', 'weixin']
+            elif 'youtrip' in combined_txt:
+                match_keys = ['youtrip']
+            elif 'revolut' in combined_txt:
+                match_keys = ['revolut']
+            elif 'paypal' in combined_txt:
+                match_keys = ['paypal']
+            elif re.search(r'\bdbs\b', combined_txt) or 'posb' in combined_txt:
+                match_keys = ['dbs', 'posb']
+            elif 'truemoney' in combined_txt:
+                match_keys = ['truemoney']
+            elif any(k in combined_txt for k in ['linepay', 'line pay']):
+                match_keys = ['linepay', 'line pay']
+            elif 'paypay' in combined_txt:
+                match_keys = ['paypay']
 
         if match_keys:
             for r in rows:

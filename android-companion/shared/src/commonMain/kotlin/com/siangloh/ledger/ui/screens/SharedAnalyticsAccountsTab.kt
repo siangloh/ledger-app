@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
@@ -140,6 +141,7 @@ private val AccountGroups = listOf(
     AccountGroupDef("savings", "Bank", Icons.Rounded.AccountBalance),
     AccountGroupDef("credit_card", "Credit Card", Icons.Rounded.CreditCard),
     AccountGroupDef("cash", "Cash", Icons.Rounded.Payments),
+    AccountGroupDef("investment", "Investment", Icons.AutoMirrored.Rounded.TrendingUp),
     AccountGroupDef("other", "Other", Icons.Rounded.Savings)
 )
 
@@ -164,6 +166,7 @@ private val PopularInstitutions = listOf(
     PopularInstitutionPreset("BigPay", "e_wallet", "bigpay"),
     PopularInstitutionPreset("GrabPay", "e_wallet", "grab"),
     PopularInstitutionPreset("ShopeePay", "e_wallet", "shopee"),
+    PopularInstitutionPreset("Setel", "e_wallet", "setel"),
     PopularInstitutionPreset("Alipay", "e_wallet", "alipay"),
     PopularInstitutionPreset("WeChat Pay", "e_wallet", "wechat"),
     PopularInstitutionPreset("YouTrip", "e_wallet", "youtrip"),
@@ -529,17 +532,12 @@ fun SharedAnalyticsAccountsTab(
             isMs -> "Bank / E-Dompet / Broker Popular"
             else -> "热门银行 / 钱包 / 券商"
         }
-        val investmentTypeLabel = when {
-            isEn -> "Investment"
-            isMs -> "Pelaburan"
-            else -> "投资账户"
-        }
         val accountTypeOptions = listOf(
             "cash" to s.groupCash,
             "savings" to s.groupBank,
             "e_wallet" to s.groupEWallet,
             "credit_card" to s.groupCreditCard,
-            "investment" to investmentTypeLabel
+            "investment" to s.groupInvestment
         )
         AlertDialog(
             onDismissRequest = { showAddAccountDialog = false },
@@ -580,8 +578,9 @@ fun SharedAnalyticsAccountsTab(
                             val chipBg = if (isSelected) {
                                 badgeStyle?.containerColor ?: colorScheme.primaryContainer
                             } else {
-                                badgeStyle?.containerColor?.copy(alpha = if (extraColors.isDark) 0.65f else 0.5f)
-                                    ?: colorScheme.surfaceVariant
+                                badgeStyle?.containerColor?.let { base ->
+                                    base.copy(alpha = if (extraColors.isDark) base.alpha * 0.55f else 0.5f)
+                                } ?: colorScheme.surfaceVariant
                             }
                             val chipBorder = if (isSelected) {
                                 accentColor
@@ -1371,7 +1370,7 @@ private fun AccountsSection(
         }
     }
 
-    val knownKeys = setOf("e_wallet", "ewallet", "savings", "bank", "credit_card", "cash")
+    val knownKeys = setOf("e_wallet", "ewallet", "savings", "bank", "credit_card", "cash", "investment")
     AccountGroups.forEach { group ->
         val groupItems = when (group.typeKey) {
             "other" -> items.filter { it.account.type !in knownKeys }
@@ -1384,6 +1383,7 @@ private fun AccountsSection(
             "savings" -> s.groupBank
             "credit_card" -> s.groupCreditCard
             "cash" -> s.groupCash
+            "investment" -> s.groupInvestment
             else -> s.groupOther
         }
         if (groupItems.isNotEmpty()) {
