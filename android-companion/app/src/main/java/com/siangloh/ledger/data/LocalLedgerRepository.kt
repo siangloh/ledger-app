@@ -125,7 +125,8 @@ object LocalLedgerRepository {
                         LocalAccount(name = "Public Bank", type = "savings", balance = 0.0, orderNum = 4),
                         LocalAccount(name = "CIMB Bank", type = "savings", balance = 0.0, orderNum = 5),
                         LocalAccount(name = "GrabPay", type = "e_wallet", balance = 0.0, orderNum = 6),
-                        LocalAccount(name = "信用卡", type = "credit_card", balance = 0.0, creditLimit = 5000.0, orderNum = 7)
+                        LocalAccount(name = "信用卡", type = "credit_card", balance = 0.0, creditLimit = 5000.0, orderNum = 7),
+                        LocalAccount(name = "Moomoo", type = "investment", balance = 0.0, orderNum = 8)
                     )
                     db.localAccountDao().insertAll(defaults)
                 } else {
@@ -135,12 +136,25 @@ object LocalLedgerRepository {
                             db.localAccountDao().deleteById(acc.id)
                         }
                     }
+                    var nextOrder = (existingAccounts.maxOfOrNull { it.orderNum } ?: 6) + 1
                     val hasPublicBank = existingAccounts.any { it.name.equals("Public Bank", ignoreCase = true) }
                     if (!hasPublicBank) {
-                        val maxOrder = existingAccounts.maxOfOrNull { it.orderNum } ?: 6
                         db.localAccountDao().insert(
-                            LocalAccount(name = "Public Bank", type = "savings", balance = 0.0, orderNum = maxOrder + 1)
+                            LocalAccount(name = "Public Bank", type = "savings", balance = 0.0, orderNum = nextOrder++)
                         )
+                    }
+                    val hasMoomoo = existingAccounts.any { it.name.contains("Moomoo", ignoreCase = true) }
+                    if (!hasMoomoo) {
+                        val moomooAcc = LocalAccount(name = "Moomoo", type = "investment", balance = 0.0, orderNum = nextOrder++)
+                        val insertedId = db.localAccountDao().insert(moomooAcc).toInt()
+                        try {
+                            TursoCloudClient.upsertAccount(
+                                context = context,
+                                acc = moomooAcc.copy(id = insertedId)
+                            )
+                        } catch (e: Exception) {
+                            Log.w(TAG, "initDefaultsIfNeeded: Turso Moomoo sync skipped: ${e.message}")
+                        }
                     }
                 }
 
@@ -323,6 +337,9 @@ object LocalLedgerRepository {
                 accounts.find { it.name.contains("RHB", ignoreCase = true) }
             combined.contains("hong leong") || combined.contains("hlb") ->
                 accounts.find { it.name.contains("Hong Leong", ignoreCase = true) || it.name.contains("HLB", ignoreCase = true) }
+            combined.contains("moomoo") || combined.contains("futu") ->
+                accounts.find { it.name.contains("Moomoo", ignoreCase = true) }
+                    ?: accounts.find { it.type == "investment" }
             combined.contains("credit") || combined.contains("信用卡") || combined.contains("card") ->
                 accounts.find { it.type == "credit_card" || it.name.contains("信用卡", ignoreCase = true) }
             else -> null

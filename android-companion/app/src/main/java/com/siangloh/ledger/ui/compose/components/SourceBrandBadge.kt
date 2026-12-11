@@ -57,6 +57,7 @@ object SourceBrandBadgeHelper {
             c == "duitnow" || c.contains("duitnow") -> "duitnow"
             c == "rhb" || c.contains("rhb") -> "rhb"
             c == "hlb" || c.contains("hong leong") || c.contains("hongleong") -> "hlb"
+            c == "moomoo" || c.contains("moomoo") || c.contains("futu") -> "moomoo"
             c.contains("bank") || c.contains("card") || c.contains("sms") -> "bank_card"
             c.isNotEmpty() && c != "generic" && c != "notification" -> c
             else -> null
@@ -75,6 +76,7 @@ object SourceBrandBadgeHelper {
                 n.contains("duitnow") -> "duitnow"
                 n.contains("rhb") -> "rhb"
                 n.contains("hong leong") || n.contains("hongleong") || n.contains("hlb") -> "hlb"
+                n.contains("moomoo") || n.contains("futu") -> "moomoo"
                 else -> null
             }
             if (inferred != null) return inferred
@@ -207,6 +209,16 @@ object SourceBrandBadgeHelper {
                 isDark = isDark,
                 iconRes = R.drawable.logo_hlb
             )
+            "moomoo" -> return tonalBadge(
+                label = "Moomoo",
+                emoji = "🟠",
+                lightBg = Color(0xFFFFF7ED),
+                lightFg = Color(0xFFEA580C),
+                lightBorder = Color(0xFFFED7AA),
+                darkFg = Color(0xFFFB923C),
+                isDark = isDark,
+                iconRes = R.drawable.ic_brand_moomoo
+            )
             "bank_card" -> return tonalBadge(
                 label = stringResource(R.string.source_label_notification),
                 emoji = "💳",
@@ -327,6 +339,7 @@ object SourceBrandBadgeHelper {
             accLower.contains("duitnow") || normCh == "duitnow" -> "duitnow"
             accLower.contains("rhb") || normCh == "rhb" -> "rhb"
             accLower.contains("hong leong") || accLower.contains("hongleong") || accLower.contains("hlb") || normCh == "hlb" -> "hlb"
+            accLower.contains("moomoo") || accLower.contains("futu") || normCh == "moomoo" -> "moomoo"
             accLower.contains("cash") || accLower.contains("现金") -> "cash"
             accLower.contains("card") || accLower.contains("卡") || accLower.contains("credit") -> "card"
             else -> null
@@ -422,6 +435,16 @@ object SourceBrandBadgeHelper {
                 darkFg = Color(0xFFFCA5A5),
                 isDark = isDark,
                 iconRes = R.drawable.logo_hlb
+            )
+            "moomoo" -> tonalBadge(
+                label = accountName.ifBlank { "Moomoo" },
+                emoji = "🟠",
+                lightBg = Color(0xFFFFF7ED),
+                lightFg = Color(0xFFEA580C),
+                lightBorder = Color(0xFFFED7AA),
+                darkFg = Color(0xFFFB923C),
+                isDark = isDark,
+                iconRes = R.drawable.ic_brand_moomoo
             )
             "cash" -> tonalBadge(
                 label = accountName.ifBlank { "现金" },

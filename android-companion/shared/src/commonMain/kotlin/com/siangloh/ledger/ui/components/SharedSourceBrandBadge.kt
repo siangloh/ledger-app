@@ -85,6 +85,7 @@ object SharedSourceBrandHelper {
                 c.contains("duitnow") -> return "duitnow"
                 c == "rhb" || c.contains("rhb ") || c.endsWith(" rhb") -> return "rhb"
                 c.contains("hong leong") || c.contains("hongleong") || c == "hlb" -> return "hlb"
+                c.contains("moomoo") || c.contains("futu") -> return "moomoo"
                 c.contains("setel") -> return "setel"
             }
         }
@@ -204,6 +205,16 @@ object SharedSourceBrandHelper {
                 lightBorder = Color(0xFFFECDD3),
                 darkAccent = Color(0xFFFB7185),
                 logoRes = Res.drawable.logo_cimb
+            )
+            "moomoo" -> return brandBadge(
+                key = "moomoo",
+                label = "Moomoo",
+                isDark = isDark,
+                lightContainer = Color(0xFFFFF7ED),
+                lightContent = Color(0xFFEA580C),
+                lightBorder = Color(0xFFFED7AA),
+                darkAccent = Color(0xFFFB923C),
+                logoRes = null
             )
             "duitnow" -> return brandBadge(
                 key = "duitnow",

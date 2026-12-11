@@ -100,6 +100,14 @@ CHANNEL_DEFINITIONS = {
         'color': '#db2777',
         'short_label': 'DuitNow'
     },
+    'moomoo': {
+        'id': 'moomoo',
+        'name': 'Moomoo',
+        'icon': 'fa-chart-line',
+        'emoji': '🟠',
+        'color': '#f97316',
+        'short_label': 'Moomoo'
+    },
     'bank_card': {
         'id': 'bank_card',
         'name': '银行卡动账短信',
@@ -146,6 +154,8 @@ def normalize_channel(
             return 'rhb'
         if 'hongleong' in pkg or 'hlb' in pkg:
             return 'hong_leong'
+        if 'moomoo' in pkg or 'futu' in pkg:
+            return 'moomoo'
 
     c = (raw_channel or '').strip().lower()
     if c:
@@ -167,6 +177,8 @@ def normalize_channel(
             return 'hong_leong'
         if c in ('duitnow', 'duitnow qr'):
             return 'duitnow'
+        if c in ('moomoo', 'moomoo my', 'moomoo malaysia', 'futu'):
+            return 'moomoo'
         if c in ('bank', 'bank_card', '卡短信', '银行卡动账短信'):
             return 'bank_card'
         if c in ('generic', 'notification', '手机通知'):
@@ -186,6 +198,8 @@ def normalize_channel(
             return 'shopee'
         if 'cimb' in t:
             return 'cimb'
+        if 'moomoo' in t or 'futu' in t:
+            return 'moomoo'
 
     return None
 
@@ -234,6 +248,8 @@ def resolve_account_for_channel(
             match_keys = ['rhb']
         elif chan == 'hong_leong':
             match_keys = ['hong leong', 'hlb']
+        elif chan == 'moomoo':
+            match_keys = ['moomoo', 'futu']
         elif chan == 'bank_card':
             match_keys = ['卡', 'card', 'credit']
         else:

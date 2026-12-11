@@ -562,3 +562,17 @@ def test_tng_parser_refund_and_rebate():
     assert res_rebate.category == "返现"
     assert res_rebate.amount == 2.5
     assert res_rebate.is_refund is True
+
+
+def test_public_bank_to_moomoo_transfer_is_internal_transfer():
+    """验证 Public Bank 转账至 Moomoo Malaysia 投资账户自动识别为内部划转（待核实自转）"""
+    from services.parsers.public_bank_parser import PublicBankParser
+
+    text = "Money Sent PBB. You have made a DuitNow Online Banking/Wallets Payment of RM500.00 to MOOMOO MALAYSIA."
+    parser = PublicBankParser()
+    res = parser.parse(text)
+    assert res is not None
+    assert res.amount == 500.0
+    assert res.category == "转账/充值"
+    assert res.is_on_hold is True
+    assert res.channel == "Public Bank"

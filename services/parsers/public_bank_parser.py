@@ -12,7 +12,8 @@ WALLET_AND_DIGITAL_BANK_ENTITIES = [
     'boost bank', 'boost bank berhad',
     'aeon bank', 'aeon bank (m) berhad',
     'grabpay', 'grab digital',
-    'shopeepay', 'bigpay'
+    'shopeepay', 'bigpay',
+    'moomoo', 'moomoo my', 'moomoo malaysia', 'futu', 'futu malaysia'
 ]
 
 

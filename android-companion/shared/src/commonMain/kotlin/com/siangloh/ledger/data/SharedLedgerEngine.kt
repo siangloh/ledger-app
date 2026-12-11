@@ -280,7 +280,8 @@ object SharedLedgerEngine {
         LocalAccount(name = "Public Bank", type = "savings", balance = 0.0, orderNum = 4),
         LocalAccount(name = "CIMB Bank", type = "savings", balance = 0.0, orderNum = 5),
         LocalAccount(name = "GrabPay", type = "e_wallet", balance = 0.0, orderNum = 6),
-        LocalAccount(name = "信用卡", type = "credit_card", balance = 0.0, creditLimit = 5000.0, orderNum = 7)
+        LocalAccount(name = "信用卡", type = "credit_card", balance = 0.0, creditLimit = 5000.0, orderNum = 7),
+        LocalAccount(name = "Moomoo", type = "investment", balance = 0.0, orderNum = 8)
     )
 
     fun defaultCategories(): List<LocalCategory> = listOf(
@@ -545,11 +546,17 @@ object SharedLedgerEngine {
             if (existingAccounts.isEmpty()) {
                 accountDao.insertAll(defaultAccounts())
             } else {
+                var nextOrder = (existingAccounts.maxOfOrNull { it.orderNum } ?: 6) + 1
                 val hasPublicBank = existingAccounts.any { it.name.trim().equals("Public Bank", ignoreCase = true) }
                 if (!hasPublicBank) {
-                    val maxOrder = existingAccounts.maxOfOrNull { it.orderNum } ?: 6
                     accountDao.insert(
-                        LocalAccount(name = "Public Bank", type = "savings", balance = 0.0, orderNum = maxOrder + 1)
+                        LocalAccount(name = "Public Bank", type = "savings", balance = 0.0, orderNum = nextOrder++)
+                    )
+                }
+                val hasMoomoo = existingAccounts.any { it.name.trim().contains("Moomoo", ignoreCase = true) }
+                if (!hasMoomoo) {
+                    accountDao.insert(
+                        LocalAccount(name = "Moomoo", type = "investment", balance = 0.0, orderNum = nextOrder++)
                     )
                 }
             }

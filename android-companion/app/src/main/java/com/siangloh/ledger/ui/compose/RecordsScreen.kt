@@ -1043,6 +1043,7 @@ fun RecordsScreen(
                                 "tng" -> "Touch 'n Go"
                                 "grab" -> "Grab"
                                 "public_bank" -> "Public Bank"
+                                "moomoo" -> "Moomoo"
                                 "shopee" -> "ShopeePay"
                                 "bank_card" -> stringResource(R.string.records_channel_bank_card)
                                 "generic" -> stringResource(R.string.records_channel_generic)
@@ -3863,6 +3864,7 @@ fun AdvancedFilterBottomSheet(
                         "tng" to "Touch 'n Go",
                         "grab" to "Grab",
                         "public_bank" to "Public Bank",
+                        "moomoo" to "Moomoo",
                         "shopee" to "ShopeePay",
                         "bank_card" to stringResource(R.string.records_channel_bank_card),
                         "generic" to stringResource(R.string.records_channel_generic)
