@@ -67,9 +67,11 @@ import com.siangloh.ledger.data.SharedOverviewStats
 import com.siangloh.ledger.data.entities.LocalTransaction
 import com.siangloh.ledger.platform.LocaleStateHolder
 import com.siangloh.ledger.platform.showPlatformToast
+import com.siangloh.ledger.ui.components.SharedAnimatedAmountText
 import com.siangloh.ledger.ui.components.SharedCategoryBadge
 import com.siangloh.ledger.ui.components.SharedSourceBrandBadge
 import com.siangloh.ledger.ui.components.SharedMonthSwitcher
+import com.siangloh.ledger.ui.components.rememberAnimatedProgress
 import com.siangloh.ledger.ui.i18n.LedgerUiStrings
 import com.siangloh.ledger.ui.i18n.SharedStrings
 import kotlinx.coroutines.CancellationException
@@ -342,7 +344,12 @@ fun SharedOverviewTab(
                 key = { it.id }
             ) { tx ->
                 val accName = accountsSummary.items.firstOrNull { it.account.id == tx.accountId }?.account?.name
-                OverviewTransactionRow(tx = tx, accountName = accName, lang = currentLang)
+                OverviewTransactionRow(
+                    tx = tx,
+                    accountName = accName,
+                    lang = currentLang,
+                    modifier = Modifier.animateItem()
+                )
             }
         }
 
@@ -561,6 +568,10 @@ private fun OverviewMonthlyBudgetCard(
                     )
                 }
 
+                val animatedBudgetRatio = rememberAnimatedProgress(
+                    target = progress.ratio.toFloat(),
+                    label = "overview_budget_progress"
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -570,7 +581,7 @@ private fun OverviewMonthlyBudgetCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(progress.ratio.toFloat().coerceIn(0f, 1f))
+                            .fillMaxWidth(animatedBudgetRatio)
                             .height(8.dp)
                             .clip(RoundedCornerShape(999.dp))
                             .background(barColor)
@@ -647,13 +658,11 @@ private fun OverviewHeroCard(
                 color = extraColors.subtleText
             )
             Spacer(modifier = Modifier.height(6.dp))
-            Text(
+            SharedAnimatedAmountText(
                 text = formatSignedRm(stats.netBalance),
                 fontSize = 30.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = if (stats.netBalance < 0.0) extraColors.expense else colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = if (stats.netBalance < 0.0) extraColors.expense else colorScheme.onSurface
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -814,13 +823,11 @@ private fun HeroMetricItem(
             overflow = TextOverflow.Ellipsis
         )
         Spacer(modifier = Modifier.height(4.dp))
-        Text(
+        SharedAnimatedAmountText(
             text = formatSignedRm(amount),
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
-            color = valueColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            color = valueColor
         )
     }
 }
@@ -829,7 +836,8 @@ private fun HeroMetricItem(
 private fun OverviewTransactionRow(
     tx: LocalTransaction,
     accountName: String?,
-    lang: String
+    lang: String,
+    modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val extraColors = LocalLedgerExtraColors.current
@@ -855,7 +863,7 @@ private fun OverviewTransactionRow(
     }
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = colorScheme.surface,
         border = BorderStroke(1.dp, colorScheme.outline)

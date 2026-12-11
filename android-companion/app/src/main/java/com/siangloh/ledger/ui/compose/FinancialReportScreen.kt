@@ -11,6 +11,10 @@ import android.util.Log
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,7 +48,10 @@ import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.abs
+import com.siangloh.ledger.ui.compose.components.AnimatedAmountText
 import com.siangloh.ledger.ui.compose.components.AppToastManager
+import com.siangloh.ledger.ui.compose.components.LedgerMotion
+import com.siangloh.ledger.ui.compose.components.rememberAnimatedProgress
 
 private const val REPORT_TAG = "FinancialReportScreen"
 
@@ -224,6 +231,7 @@ fun FinancialReportScreen(
     var isLoading by remember { mutableStateOf(true) }
     var activePrintWebView by remember { mutableStateOf<WebView?>(null) }
     var isScreenDisposed by remember { mutableStateOf(false) }
+    var periodSlideDir by remember { mutableIntStateOf(1) }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -254,6 +262,7 @@ fun FinancialReportScreen(
     }
 
     fun stepPeriod(delta: Int) {
+        periodSlideDir = if (delta >= 0) 1 else -1
         if (mode == ReportMode.MONTH) {
             val cal = Calendar.getInstance().apply {
                 set(Calendar.YEAR, selectedYear)
@@ -396,25 +405,74 @@ fun FinancialReportScreen(
                             modifier = Modifier.padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Row(
+                            val modeTabs = listOf(
+                                ReportMode.MONTH to stringResource(R.string.report_mode_month),
+                                ReportMode.YEAR to stringResource(R.string.report_mode_year)
+                            )
+                            val selectedModeIdx = if (mode == ReportMode.MONTH) 0 else 1
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .padding(3.dp)
+                                    .height(40.dp)
                             ) {
-                                PeriodModePill(
-                                    label = stringResource(R.string.report_mode_month),
-                                    selected = mode == ReportMode.MONTH,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = { mode = ReportMode.MONTH }
-                                )
-                                PeriodModePill(
-                                    label = stringResource(R.string.report_mode_year),
-                                    selected = mode == ReportMode.YEAR,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = { mode = ReportMode.YEAR }
-                                )
+                                BoxWithConstraints(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(3.dp)
+                                ) {
+                                    val tabWidth = maxWidth / modeTabs.size
+                                    val indicatorOffset by animateDpAsState(
+                                        targetValue = tabWidth * selectedModeIdx,
+                                        animationSpec = LedgerMotion.PillSpring,
+                                        label = "reportModeIndicatorOffset"
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.surface,
+                                        shadowElevation = 1.dp,
+                                        modifier = Modifier
+                                            .width(tabWidth)
+                                            .fillMaxHeight()
+                                            .offset(x = indicatorOffset)
+                                    ) {}
+                                    Row(
+                                        modifier = Modifier.fillMaxSize(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        modeTabs.forEach { (tabMode, label) ->
+                                            val isSelected = mode == tabMode
+                                            val labelColor by animateColorAsState(
+                                                targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                animationSpec = tween(180),
+                                                label = "reportModeLabelColor"
+                                            )
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .fillMaxHeight()
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable {
+                                                        if (mode != tabMode) {
+                                                            periodSlideDir = if (tabMode == ReportMode.YEAR) 1 else -1
+                                                            mode = tabMode
+                                                        }
+                                                    }
+                                            ) {
+                                                Text(
+                                                    text = label,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                    color = labelColor,
+                                                    textAlign = TextAlign.Center,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
 
                             Row(
@@ -429,18 +487,26 @@ fun FinancialReportScreen(
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text = report.periodLabel,
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.report_tx_count_fmt, report.transactionCount),
-                                        fontSize = 11.5.sp,
-                                        color = ledgerColors.textMuted
-                                    )
+                                AnimatedContent(
+                                    targetState = report.periodLabel to report.transactionCount,
+                                    transitionSpec = {
+                                        LedgerMotion.periodLabelTransition(periodSlideDir)
+                                    },
+                                    label = "reportPeriodSlide"
+                                ) { (targetLabel, targetTxCount) ->
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(
+                                            text = targetLabel,
+                                            fontSize = 18.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.report_tx_count_fmt, targetTxCount),
+                                            fontSize = 11.5.sp,
+                                            color = ledgerColors.textMuted
+                                        )
+                                    }
                                 }
                                 IconButton(onClick = { stepPeriod(1) }) {
                                     Icon(
@@ -468,9 +534,9 @@ fun FinancialReportScreen(
                                 color = Color.White.copy(alpha = 0.82f)
                             )
                             Spacer(modifier = Modifier.height(4.dp))
-                            val netPrefix = if (report.netBalance < 0.0) "-RM " else "RM "
-                            Text(
-                                text = "$netPrefix${String.format(Locale.US, "%,.2f", abs(report.netBalance))}",
+                            AnimatedAmountText(
+                                amount = report.netBalance,
+                                currency = "RM",
                                 fontSize = 28.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White
@@ -484,17 +550,17 @@ fun FinancialReportScreen(
                             ) {
                                 HeroMetricColumn(
                                     label = stringResource(R.string.report_income_label),
-                                    value = "RM ${String.format(Locale.US, "%,.2f", report.totalIncome)}",
+                                    amount = report.totalIncome,
                                     modifier = Modifier.weight(1f)
                                 )
                                 HeroMetricColumn(
                                     label = stringResource(R.string.report_expense_label),
-                                    value = "RM ${String.format(Locale.US, "%,.2f", report.totalExpense)}",
+                                    amount = report.totalExpense,
                                     modifier = Modifier.weight(1f)
                                 )
                                 HeroMetricColumn(
                                     label = stringResource(R.string.report_savings_label),
-                                    value = "RM ${String.format(Locale.US, "%,.2f", report.totalSavings)}",
+                                    amount = report.totalSavings,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -643,8 +709,12 @@ fun FinancialReportScreen(
                                                 softWrap = false
                                             )
                                         }
+                                        val animatedCatProgress = rememberAnimatedProgress(
+                                            target = (item.percentage / 100.0).toFloat(),
+                                            label = "reportCatProgress_$idx"
+                                        )
                                         LinearProgressIndicator(
-                                            progress = { (item.percentage / 100.0).toFloat().coerceIn(0f, 1f) },
+                                            progress = { animatedCatProgress },
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .height(7.dp)
@@ -722,35 +792,9 @@ fun FinancialReportScreen(
 }
 
 @Composable
-private fun PeriodModePill(
-    label: String,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
-        shadowElevation = if (selected) 1.dp else 0.dp,
-        modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
-    ) {
-        Text(
-            text = label,
-            fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(vertical = 8.dp)
-        )
-    }
-}
-
-@Composable
 private fun HeroMetricColumn(
     label: String,
-    value: String,
+    amount: Double,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
@@ -763,14 +807,12 @@ private fun HeroMetricColumn(
             overflow = TextOverflow.Ellipsis
         )
         Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = value,
+        AnimatedAmountText(
+            amount = amount,
+            currency = "RM",
             fontSize = 13.5.sp,
             fontWeight = FontWeight.Bold,
-            color = Color.White,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
+            color = Color.White
         )
     }
 }

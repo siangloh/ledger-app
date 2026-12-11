@@ -53,6 +53,8 @@ import com.siangloh.ledger.data.ServerValidationException
 import com.siangloh.ledger.data.entities.PendingTransaction
 import com.siangloh.ledger.sync.SyncWorker
 import com.siangloh.ledger.ui.compose.components.BrandIcon
+import com.siangloh.ledger.ui.compose.components.LedgerExpandChevron
+import com.siangloh.ledger.ui.compose.components.LedgerMotion
 import com.siangloh.ledger.ui.compose.components.SourceBrandBadgeHelper
 import com.siangloh.ledger.ui.compose.theme.*
 import kotlinx.coroutines.Dispatchers
@@ -999,9 +1001,8 @@ fun AddTransactionScreen(
                                         fontWeight = FontWeight.SemiBold,
                                         color = colorScheme.primary
                                     )
-                                    Icon(
-                                        imageVector = if (showAllCategories) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                        contentDescription = null,
+                                    LedgerExpandChevron(
+                                        expanded = showAllCategories,
                                         tint = colorScheme.primary,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -1302,7 +1303,9 @@ fun AddTransactionScreen(
                         }
 
                         AnimatedVisibility(
-                            visible = includeInTrip && currentActiveTrip.currency != "MYR" && currentActiveTrip.exchangeRate > 0.0
+                            visible = includeInTrip && currentActiveTrip.currency != "MYR" && currentActiveTrip.exchangeRate > 0.0,
+                            enter = LedgerMotion.expandEnter(),
+                            exit = LedgerMotion.expandExit()
                         ) {
                             Column(
                                 modifier = Modifier
@@ -1447,7 +1450,11 @@ fun AddTransactionScreen(
                             )
                         }
 
-                        AnimatedVisibility(visible = draft.isFromSavings) {
+                        AnimatedVisibility(
+                            visible = draft.isFromSavings,
+                            enter = LedgerMotion.expandEnter(),
+                            exit = LedgerMotion.expandExit()
+                        ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1625,16 +1632,19 @@ fun AddTransactionScreen(
                                 fontWeight = FontWeight.SemiBold,
                                 color = colorScheme.primary
                             )
-                            Icon(
-                                imageVector = if (hasDetails) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                contentDescription = null,
+                            LedgerExpandChevron(
+                                expanded = hasDetails,
                                 tint = colorScheme.primary,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
                     }
 
-                    AnimatedVisibility(visible = hasDetails) {
+                    AnimatedVisibility(
+                        visible = hasDetails,
+                        enter = LedgerMotion.expandEnter(),
+                        exit = LedgerMotion.expandExit()
+                    ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Spacer(modifier = Modifier.height(12.dp))
 

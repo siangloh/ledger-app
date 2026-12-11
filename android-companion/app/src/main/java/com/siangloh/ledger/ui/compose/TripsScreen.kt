@@ -40,6 +40,7 @@ import com.siangloh.ledger.data.AndroidTrip
 import com.siangloh.ledger.data.AndroidTripStore
 import com.siangloh.ledger.data.AppDatabase
 import com.siangloh.ledger.data.entities.LocalTransaction
+import com.siangloh.ledger.ui.compose.components.rememberAnimatedProgress
 import com.siangloh.ledger.ui.compose.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -739,8 +740,9 @@ private fun TripListCard(
 
             if (hasBudget) {
                 Spacer(modifier = Modifier.height(8.dp))
+                val animatedProgress = rememberAnimatedProgress(progress, label = "tripCardBudget_${trip.id}")
                 LinearProgressIndicator(
-                    progress = { progress },
+                    progress = { animatedProgress },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(7.dp)
@@ -974,8 +976,9 @@ private fun TripPocketDetailView(
 
                         if (hasBudget) {
                             Spacer(modifier = Modifier.height(12.dp))
+                            val animatedBudgetProgress = rememberAnimatedProgress(budgetProgress, label = "tripDetailBudget_${trip.id}")
                             LinearProgressIndicator(
-                                progress = { budgetProgress },
+                                progress = { animatedBudgetProgress },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(8.dp)
@@ -1109,8 +1112,9 @@ private fun TripPocketDetailView(
                                             )
                                         }
                                     }
+                                    val animatedSliceRatio = rememberAnimatedProgress(slice.ratio, label = "tripSlice_${slice.category}")
                                     LinearProgressIndicator(
-                                        progress = { slice.ratio },
+                                        progress = { animatedSliceRatio },
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(6.dp)

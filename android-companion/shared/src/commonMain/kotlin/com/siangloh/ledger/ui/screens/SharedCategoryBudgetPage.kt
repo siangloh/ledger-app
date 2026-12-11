@@ -1,5 +1,6 @@
 package com.siangloh.ledger.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -72,7 +73,9 @@ import com.siangloh.ledger.platform.LocaleStateHolder
 import com.siangloh.ledger.platform.PlatformBackHandler
 import com.siangloh.ledger.platform.showPlatformToast
 import com.siangloh.ledger.ui.components.SharedCategoryBadge
+import com.siangloh.ledger.ui.components.SharedMotion
 import com.siangloh.ledger.ui.components.SharedSegmentedTabs
+import com.siangloh.ledger.ui.components.rememberAnimatedProgress
 import com.siangloh.ledger.ui.i18n.SharedStrings
 import com.siangloh.ledger.ui.theme.LocalLedgerExtraColors
 import kotlinx.coroutines.CancellationException
@@ -384,8 +387,12 @@ fun SharedCategoryBudgetPage(
                                     color = barColor
                                 )
                             }
+                            val animatedOverallRatio = rememberAnimatedProgress(
+                                target = overallProgress.ratio.toFloat(),
+                                label = "cat_budget_overall"
+                            )
                             LinearProgressIndicator(
-                                progress = { overallProgress.ratio.toFloat().coerceIn(0f, 1f) },
+                                progress = { animatedOverallRatio },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(8.dp)
@@ -498,7 +505,11 @@ fun SharedCategoryBudgetPage(
                             }
                         }
 
-                        if (activeType == "expense") {
+                        AnimatedVisibility(
+                            visible = activeType == "expense",
+                            enter = SharedMotion.expandEnter(),
+                            exit = SharedMotion.expandExit()
+                        ) {
                             OutlinedTextField(
                                 value = newCategoryLimit,
                                 onValueChange = { newCategoryLimit = it },
@@ -540,7 +551,9 @@ fun SharedCategoryBudgetPage(
                 }
 
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateItem(),
                     shape = RoundedCornerShape(16.dp),
                     color = colorScheme.surface,
                     border = BorderStroke(1.dp, colorScheme.outline)
@@ -656,8 +669,12 @@ fun SharedCategoryBudgetPage(
                         }
 
                         if (progress != null) {
+                            val animatedCatRatio = rememberAnimatedProgress(
+                                target = progress.ratio.toFloat(),
+                                label = "cat_budget_${cat.id}"
+                            )
                             LinearProgressIndicator(
-                                progress = { progress.ratio.toFloat().coerceIn(0f, 1f) },
+                                progress = { animatedCatRatio },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(6.dp)

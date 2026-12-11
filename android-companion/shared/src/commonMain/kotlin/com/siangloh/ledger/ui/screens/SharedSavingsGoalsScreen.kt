@@ -78,6 +78,8 @@ import com.siangloh.ledger.data.SharedLedgerEngine
 import com.siangloh.ledger.platform.LocaleStateHolder
 import com.siangloh.ledger.platform.PlatformBackHandler
 import com.siangloh.ledger.platform.showPlatformToast
+import com.siangloh.ledger.ui.components.SharedAnimatedAmountText
+import com.siangloh.ledger.ui.components.rememberAnimatedProgress
 import com.siangloh.ledger.ui.i18n.SharedStrings
 import com.siangloh.ledger.ui.theme.ExpenseRed
 import com.siangloh.ledger.ui.theme.LocalLedgerExtraColors
@@ -419,15 +421,19 @@ fun SharedSavingsGoalsScreen(
                             }
                         }
 
-                        Text(
+                        SharedAnimatedAmountText(
                             text = "RM ${formatMoney(totalSaved)}",
                             fontSize = 28.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = extraColors.onHeroTeal
                         )
 
+                        val animatedOverallRatio = rememberAnimatedProgress(
+                            target = overallRatio.toFloat(),
+                            label = "savings_overall_progress"
+                        )
                         LinearProgressIndicator(
-                            progress = { overallRatio.toFloat() },
+                            progress = { animatedOverallRatio },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(8.dp)
@@ -459,7 +465,9 @@ fun SharedSavingsGoalsScreen(
             if (goals.isEmpty()) {
                 item {
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateItem(),
                         shape = RoundedCornerShape(18.dp),
                         colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
                         border = BorderStroke(1.dp, colorScheme.outline),
@@ -532,7 +540,9 @@ fun SharedSavingsGoalsScreen(
                     val badgeBg = if (prog.isCompleted) extraColors.incomeContainer else colorScheme.primaryContainer
 
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateItem(),
                         shape = RoundedCornerShape(18.dp),
                         colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
                         border = BorderStroke(1.dp, colorScheme.outline),
@@ -616,8 +626,12 @@ fun SharedSavingsGoalsScreen(
                                 }
                             }
 
+                            val animatedGoalRatio = rememberAnimatedProgress(
+                                target = prog.ratio.toFloat(),
+                                label = "savings_goal_${goal.id}"
+                            )
                             LinearProgressIndicator(
-                                progress = { prog.ratio.toFloat().coerceIn(0f, 1f) },
+                                progress = { animatedGoalRatio },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(8.dp)

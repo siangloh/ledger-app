@@ -76,6 +76,7 @@ import com.siangloh.ledger.platform.LocaleStateHolder
 import com.siangloh.ledger.platform.PlatformReceiptScanner
 import com.siangloh.ledger.platform.readPlatformClipboardText
 import com.siangloh.ledger.platform.showPlatformToast
+import com.siangloh.ledger.ui.components.SharedMotion
 import com.siangloh.ledger.ui.i18n.SharedStrings
 import com.siangloh.ledger.ui.theme.LocalLedgerExtraColors
 
@@ -533,7 +534,11 @@ fun SharedSplitBillDialog(
                     }
 
                     // Expandable Receipt Text Import Panel
-                    AnimatedVisibility(visible = showPastePanel) {
+                    AnimatedVisibility(
+                        visible = showPastePanel,
+                        enter = SharedMotion.expandEnter(),
+                        exit = SharedMotion.expandExit()
+                    ) {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(18.dp),

@@ -17,9 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
@@ -63,7 +60,10 @@ import com.siangloh.ledger.platform.LocaleStateHolder
 import com.siangloh.ledger.platform.PlatformBackHandler
 import com.siangloh.ledger.platform.sharePlatformTextFile
 import com.siangloh.ledger.platform.showPlatformToast
+import com.siangloh.ledger.ui.components.SharedAnimatedAmountText
+import com.siangloh.ledger.ui.components.SharedMonthSwitcher
 import com.siangloh.ledger.ui.components.SharedSegmentedTabs
+import com.siangloh.ledger.ui.components.rememberAnimatedProgress
 import com.siangloh.ledger.ui.i18n.SharedStrings
 import com.siangloh.ledger.ui.theme.LocalLedgerExtraColors
 import kotlinx.coroutines.CancellationException
@@ -173,6 +173,7 @@ fun SharedReportScreen(
     var modeIndex by remember { mutableIntStateOf(0) }
     val mode = if (modeIndex == 1) "year" else "month"
     var selectedYearMonth by remember { mutableStateOf(currentMonthString()) }
+    var slideDir by remember { mutableIntStateOf(0) }
     var allTransactions by remember { mutableStateOf<List<LocalTransaction>>(emptyList()) }
 
     LaunchedEffect(dataRevision) {
@@ -258,70 +259,26 @@ fun SharedReportScreen(
                         itemTestTagPrefix = "report_mode"
                     )
 
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = colorScheme.surface,
-                        border = BorderStroke(1.dp, colorScheme.outline)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 6.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    selectedYearMonth = if (mode == "year") {
-                                        shiftMonth(selectedYearMonth, -12)
-                                    } else {
-                                        shiftMonth(selectedYearMonth, -1)
-                                    }
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ChevronLeft,
-                                    contentDescription = "Previous period",
-                                    tint = colorScheme.onSurfaceVariant
-                                )
+                    SharedMonthSwitcher(
+                        yearMonth = report.periodLabel,
+                        slideDir = slideDir,
+                        onPrev = {
+                            slideDir = -1
+                            selectedYearMonth = if (mode == "year") {
+                                shiftMonth(selectedYearMonth, -12)
+                            } else {
+                                shiftMonth(selectedYearMonth, -1)
                             }
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CalendarMonth,
-                                    contentDescription = null,
-                                    tint = colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = report.periodLabel,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colorScheme.onSurface
-                                )
-                            }
-
-                            IconButton(
-                                onClick = {
-                                    selectedYearMonth = if (mode == "year") {
-                                        shiftMonth(selectedYearMonth, 12)
-                                    } else {
-                                        shiftMonth(selectedYearMonth, 1)
-                                    }
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ChevronRight,
-                                    contentDescription = "Next period",
-                                    tint = colorScheme.onSurfaceVariant
-                                )
+                        },
+                        onNext = {
+                            slideDir = 1
+                            selectedYearMonth = if (mode == "year") {
+                                shiftMonth(selectedYearMonth, 12)
+                            } else {
+                                shiftMonth(selectedYearMonth, 1)
                             }
                         }
-                    }
+                    )
                 }
             }
 
@@ -384,7 +341,7 @@ fun SharedReportScreen(
                                 fontSize = 12.sp,
                                 color = extraColors.onHeroTeal.copy(alpha = 0.85f)
                             )
-                            Text(
+                            SharedAnimatedAmountText(
                                 text = "RM ${formatMoney(report.netBalance)}",
                                 fontSize = 28.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -509,8 +466,12 @@ fun SharedReportScreen(
                                             maxLines = 1
                                         )
                                     }
+                                    val animatedRatio = rememberAnimatedProgress(
+                                        target = item.ratio.toFloat(),
+                                        label = "report_cat_${item.category}"
+                                    )
                                     LinearProgressIndicator(
-                                        progress = { item.ratio.toFloat().coerceIn(0f, 1f) },
+                                        progress = { animatedRatio },
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(7.dp)
@@ -637,13 +598,11 @@ private fun HeroMetricPill(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
+            SharedAnimatedAmountText(
                 text = value,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = onHero,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = onHero
             )
         }
     }
@@ -675,13 +634,11 @@ private fun ReportKpiCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
+            SharedAnimatedAmountText(
                 text = value,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = accent,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = accent
             )
         }
     }

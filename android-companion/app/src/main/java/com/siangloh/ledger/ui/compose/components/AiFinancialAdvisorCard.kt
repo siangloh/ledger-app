@@ -1,11 +1,6 @@
 package com.siangloh.ledger.ui.compose.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,8 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Card
@@ -156,9 +149,8 @@ fun AiFinancialAdvisorCard(
                         onClick = { expanded = !expanded },
                         modifier = Modifier.size(32.dp)
                     ) {
-                        Icon(
-                            imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            contentDescription = null,
+                        LedgerExpandChevron(
+                            expanded = expanded,
                             tint = ledgerColors.textMuted,
                             modifier = Modifier.size(20.dp)
                         )
@@ -286,8 +278,8 @@ fun AiFinancialAdvisorCard(
             // Expandable Insight Items List
             AnimatedVisibility(
                 visible = expanded,
-                enter = expandVertically(animationSpec = tween(250)) + fadeIn(),
-                exit = shrinkVertically(animationSpec = tween(200)) + fadeOut()
+                enter = LedgerMotion.expandEnter(),
+                exit = LedgerMotion.expandExit()
             ) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp),

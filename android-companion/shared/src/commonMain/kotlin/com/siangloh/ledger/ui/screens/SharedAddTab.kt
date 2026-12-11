@@ -1,5 +1,6 @@
 package com.siangloh.ledger.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -99,6 +100,7 @@ import com.siangloh.ledger.platform.readPlatformClipboardText
 import com.siangloh.ledger.platform.showPlatformToast
 import com.siangloh.ledger.ui.components.SharedBrandLogoOrNull
 import com.siangloh.ledger.ui.components.SharedCategoryBadge
+import com.siangloh.ledger.ui.components.SharedMotion
 import com.siangloh.ledger.ui.components.SharedSegmentedTabs
 import com.siangloh.ledger.ui.i18n.SharedStrings
 import com.siangloh.ledger.ui.theme.ExpenseRed
@@ -412,7 +414,12 @@ fun SharedAddTab(
 
         // Active Trip Mode compact banner (expense only)
         val currentActiveTrip = activeTrip
-        if (txType == "expense" && currentActiveTrip != null) {
+        AnimatedVisibility(
+            visible = txType == "expense" && currentActiveTrip != null,
+            enter = SharedMotion.expandEnter(),
+            exit = SharedMotion.expandExit()
+        ) {
+            val trip = currentActiveTrip ?: return@AnimatedVisibility
             val tripAutoLabel = when (currentLang) {
                 "en" -> "Auto-tagged to trip"
                 "ms" -> "Ditag automatik ke percutian"
@@ -424,9 +431,9 @@ fun SharedAddTab(
                 else -> "本次支出不归入行程"
             }
             val foreignPlaceholder = when (currentLang) {
-                "en" -> "Enter ${currentActiveTrip.currency} amount"
-                "ms" -> "Masukkan jumlah ${currentActiveTrip.currency}"
-                else -> "输入 ${currentActiveTrip.currency} 金额自动换算 MYR"
+                "en" -> "Enter ${trip.currency} amount"
+                "ms" -> "Masukkan jumlah ${trip.currency}"
+                else -> "输入 ${trip.currency} 金额自动换算 MYR"
             }
             Card(
                 modifier = Modifier
@@ -453,19 +460,19 @@ fun SharedAddTab(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(text = currentActiveTrip.emoji, fontSize = 20.sp)
+                        Text(text = trip.emoji, fontSize = 20.sp)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "${currentActiveTrip.name} · ${if (includeInTrip) tripAutoLabel else tripExcludedLabel}",
+                                text = "${trip.name} · ${if (includeInTrip) tripAutoLabel else tripExcludedLabel}",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (includeInTrip) colorScheme.onPrimaryContainer else colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            if (includeInTrip && currentActiveTrip.currency != "MYR" && currentActiveTrip.exchangeRate > 0.0) {
+                            if (includeInTrip && trip.currency != "MYR" && trip.exchangeRate > 0.0) {
                                 Text(
-                                    text = "1 ${currentActiveTrip.currency} ≈ RM ${currentActiveTrip.exchangeRate}",
+                                    text = "1 ${trip.currency} ≈ RM ${trip.exchangeRate}",
                                     fontSize = 11.sp,
                                     color = extraColors.subtleText
                                 )
@@ -488,7 +495,11 @@ fun SharedAddTab(
                         )
                     }
 
-                    if (includeInTrip && currentActiveTrip.currency != "MYR" && currentActiveTrip.exchangeRate > 0.0) {
+                    AnimatedVisibility(
+                        visible = includeInTrip && trip.currency != "MYR" && trip.exchangeRate > 0.0,
+                        enter = SharedMotion.expandEnter(),
+                        exit = SharedMotion.expandExit()
+                    ) {
                         OutlinedTextField(
                             value = foreignAmountText,
                             onValueChange = { raw ->
@@ -499,7 +510,7 @@ fun SharedAddTab(
                                     if (foreignVal != null && foreignVal > 0.0) {
                                         val convertedMyr = TripModeStore.convertForeignToMyr(
                                             foreignAmount = foreignVal,
-                                            exchangeRate = currentActiveTrip.exchangeRate
+                                            exchangeRate = trip.exchangeRate
                                         )
                                         amountText = formatMoney(convertedMyr, decimals = 2, grouping = false)
                                     } else {
@@ -509,7 +520,7 @@ fun SharedAddTab(
                             },
                             prefix = {
                                 Text(
-                                    text = "${currentActiveTrip.currency} ",
+                                    text = "${trip.currency} ",
                                     fontWeight = FontWeight.Bold,
                                     color = colorScheme.primary
                                 )
@@ -688,7 +699,11 @@ fun SharedAddTab(
         }
 
         // Category grid (hidden for internal transfers)
-        if (txType != "transfer") {
+        AnimatedVisibility(
+            visible = txType != "transfer",
+            enter = SharedMotion.expandEnter(),
+            exit = SharedMotion.expandExit()
+        ) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -757,7 +772,12 @@ fun SharedAddTab(
                     }
                 }
             }
-        } else {
+        }
+        AnimatedVisibility(
+            visible = txType == "transfer",
+            enter = SharedMotion.expandEnter(),
+            exit = SharedMotion.expandExit()
+        ) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -838,30 +858,40 @@ fun SharedAddTab(
                     onSelect = { selectedAccountId = it }
                 )
 
-                if (txType == "transfer" || txType == "savings") {
-                    Text(
-                        text = if (txType == "transfer") s.toAccountLabel else s.destinationAccountOptional,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = extraColors.subtleText,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-                    AccountChipRow(
-                        accounts = accounts,
-                        selectedId = selectedToAccountId,
-                        lang = currentLang,
-                        accentColor = accentColor,
-                        accentSoftBg = accentSoftBg,
-                        onSelect = { id ->
-                            selectedToAccountId = if (txType == "savings" && selectedToAccountId == id) null else id
-                        }
-                    )
+                AnimatedVisibility(
+                    visible = txType == "transfer" || txType == "savings",
+                    enter = SharedMotion.expandEnter(),
+                    exit = SharedMotion.expandExit()
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = if (txType == "transfer") s.toAccountLabel else s.destinationAccountOptional,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = extraColors.subtleText,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                        AccountChipRow(
+                            accounts = accounts,
+                            selectedId = selectedToAccountId,
+                            lang = currentLang,
+                            accentColor = accentColor,
+                            accentSoftBg = accentSoftBg,
+                            onSelect = { id ->
+                                selectedToAccountId = if (txType == "savings" && selectedToAccountId == id) null else id
+                            }
+                        )
+                    }
                 }
             }
         }
 
         // Pay from Savings toggle + goal selector (expense only)
-        if (txType == "expense") {
+        AnimatedVisibility(
+            visible = txType == "expense",
+            enter = SharedMotion.expandEnter(),
+            exit = SharedMotion.expandExit()
+        ) {
             val fromSavingsTitle = when (currentLang) {
                 "en" -> "Pay from Savings"
                 "ms" -> "Tolak daripada Simpanan"
@@ -955,7 +985,11 @@ fun SharedAddTab(
                         )
                     }
 
-                    if (payFromSavings) {
+                    AnimatedVisibility(
+                        visible = payFromSavings,
+                        enter = SharedMotion.expandEnter(),
+                        exit = SharedMotion.expandExit()
+                    ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -991,7 +1025,11 @@ fun SharedAddTab(
         }
 
         // Optional Deposit to Savings Goal selector (savings only)
-        if (txType == "savings" && savingsGoals.isNotEmpty()) {
+        AnimatedVisibility(
+            visible = txType == "savings" && savingsGoals.isNotEmpty(),
+            enter = SharedMotion.expandEnter(),
+            exit = SharedMotion.expandExit()
+        ) {
             val depositGoalTitle = when (currentLang) {
                 "en" -> "Deposit to Goal (Optional)"
                 "ms" -> "Simpan ke Matlamat (Pilihan)"

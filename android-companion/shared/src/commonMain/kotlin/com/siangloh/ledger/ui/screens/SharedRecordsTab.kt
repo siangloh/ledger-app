@@ -1,10 +1,16 @@
 package com.siangloh.ledger.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -109,6 +115,7 @@ import com.siangloh.ledger.platform.PlatformBackHandler
 import com.siangloh.ledger.platform.showPlatformToast
 import com.siangloh.ledger.ui.components.SharedBrandLogoOrNull
 import com.siangloh.ledger.ui.components.SharedCategoryBadge
+import com.siangloh.ledger.ui.components.SharedMotion
 import com.siangloh.ledger.ui.components.SharedSourceBrandBadge
 import com.siangloh.ledger.ui.components.SharedMonthSwitcher
 import com.siangloh.ledger.ui.components.SharedSegmentedTabs
@@ -263,7 +270,19 @@ fun SharedRecordsTab(
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (isSelectionMode) {
+        AnimatedContent(
+            targetState = isSelectionMode,
+            transitionSpec = {
+                (fadeIn(tween(SharedMotion.DurationFast)) +
+                    slideInVertically(tween(SharedMotion.DurationStandard)) { -it / 4 })
+                    .togetherWith(
+                        fadeOut(tween(SharedMotion.DurationExitFast)) +
+                            slideOutVertically(tween(SharedMotion.DurationExitStandard)) { -it / 4 }
+                    )
+            },
+            label = "records_header_mode"
+        ) { selectionActive ->
+        if (selectionActive) {
             val allVisibleIds = remember(filteredTransactions) {
                 filteredTransactions.map { it.id }.toSet()
             }
@@ -382,6 +401,7 @@ fun SharedRecordsTab(
                     }
                 }
             }
+        }
         }
 
         SharedMonthSwitcher(
@@ -607,6 +627,7 @@ fun SharedRecordsTab(
                             )
                             SwipeToDismissBox(
                                 state = dismissState,
+                                modifier = Modifier.animateItem(),
                                 enableDismissFromStartToEnd = false,
                                 enableDismissFromEndToStart = true,
                                 backgroundContent = {
@@ -661,14 +682,19 @@ fun SharedRecordsTab(
                             isSelected = isSelected,
                             onClick = onCardClick,
                             onLongClick = onCardLongClick,
-                            onRequestDelete = { pendingDeleteTx = tx }
+                            onRequestDelete = { pendingDeleteTx = tx },
+                            modifier = Modifier.animateItem()
                         )
                     }
                 }
             }
         }
 
-        if (isSelectionMode) {
+        AnimatedVisibility(
+            visible = isSelectionMode,
+            enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 2 },
+            exit = fadeOut(tween(140)) + slideOutVertically(tween(180)) { it / 2 }
+        ) {
             val batchCatLabel = when (currentLang) {
                 "en" -> "Category"
                 "ms" -> "Kategori"
@@ -1882,7 +1908,8 @@ private fun RecordTransactionCard(
     isSelected: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit = {},
-    onRequestDelete: () -> Unit
+    onRequestDelete: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val extraColors = LocalLedgerExtraColors.current
@@ -1902,8 +1929,19 @@ private fun RecordTransactionCard(
     val dateLabel = if (tx.time.length >= 5) "${tx.date} ${tx.time.take(5)}" else tx.date
     val subtitle = if (tx.note.isNotBlank()) "${tx.note.trim()} · $dateLabel" else dateLabel
 
+    val cardBg by animateColorAsState(
+        targetValue = if (isSelected) colorScheme.primaryContainer else colorScheme.surface,
+        animationSpec = tween(SharedMotion.DurationFast),
+        label = "record_card_bg"
+    )
+    val cardBorder by animateColorAsState(
+        targetValue = if (isSelected) colorScheme.primary else colorScheme.outline,
+        animationSpec = tween(SharedMotion.DurationFast),
+        label = "record_card_border"
+    )
+
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .combinedClickable(
@@ -1911,10 +1949,10 @@ private fun RecordTransactionCard(
                 onLongClick = onLongClick
             ),
         shape = RoundedCornerShape(16.dp),
-        color = if (isSelected) colorScheme.primaryContainer else colorScheme.surface,
+        color = cardBg,
         border = BorderStroke(
             if (isSelected) 1.5.dp else 1.dp,
-            if (isSelected) colorScheme.primary else colorScheme.outline
+            cardBorder
         )
     ) {
         Row(
@@ -1923,14 +1961,20 @@ private fun RecordTransactionCard(
                 .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = if (isSelectionMode) 14.dp else 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (isSelectionMode) {
-                Icon(
-                    imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                    contentDescription = null,
-                    tint = if (isSelected) colorScheme.primary else extraColors.subtleText,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
+            AnimatedVisibility(
+                visible = isSelectionMode,
+                enter = fadeIn(tween(SharedMotion.DurationFast)) + expandHorizontally(tween(SharedMotion.DurationStandard)),
+                exit = fadeOut(tween(SharedMotion.DurationExitFast)) + shrinkHorizontally(tween(SharedMotion.DurationExitStandard))
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                        contentDescription = null,
+                        tint = if (isSelected) colorScheme.primary else extraColors.subtleText,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                }
             }
 
             SharedCategoryBadge(

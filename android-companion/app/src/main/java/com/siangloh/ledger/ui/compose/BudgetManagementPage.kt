@@ -33,7 +33,9 @@ import com.siangloh.ledger.data.NativeLedgerApi
 import com.siangloh.ledger.ui.compose.theme.*
 import kotlinx.coroutines.launch
 import java.util.Locale
+import com.siangloh.ledger.ui.compose.components.AnimatedAmountText
 import com.siangloh.ledger.ui.compose.components.AppToastManager
+import com.siangloh.ledger.ui.compose.components.rememberAnimatedProgress
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -270,18 +272,31 @@ fun BudgetManagementPage(
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                        verticalAlignment = Alignment.Bottom
                                     ) {
-                                        Text(
-                                            text = stringResource(
-                                                R.string.budget_spent_format,
-                                                String.format(Locale.getDefault(), "RM %.2f", data.overall.spent),
-                                                String.format(Locale.getDefault(), "RM %.2f", data.overall.limit)
-                                            ),
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = colorScheme.onSurfaceVariant
-                                        )
+                                        Row(verticalAlignment = Alignment.Bottom) {
+                                            AnimatedAmountText(
+                                                amount = data.overall.spent,
+                                                currency = "RM",
+                                                fontSize = 18.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = " / ",
+                                                fontSize = 12.sp,
+                                                color = colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(bottom = 1.dp)
+                                            )
+                                            AnimatedAmountText(
+                                                amount = data.overall.limit,
+                                                currency = "RM",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(bottom = 1.dp)
+                                            )
+                                        }
                                         if (data.overall.remaining < 0) {
                                             Text(
                                                 text = stringResource(
@@ -307,13 +322,14 @@ fun BudgetManagementPage(
 
                                     Spacer(modifier = Modifier.height(8.dp))
                                     val progressPct = ((data.overall.pct) / 100.0).toFloat().coerceIn(0f, 1f)
+                                    val animatedProgressPct = rememberAnimatedProgress(progressPct, label = "budgetOverallProgress")
                                     val barColor = when (data.overall.level) {
                                         "over" -> ledgerColors.expense
                                         "warn", "reached" -> ledgerColors.warning
                                         else -> colorScheme.primary
                                     }
                                     LinearProgressIndicator(
-                                        progress = { progressPct },
+                                        progress = { animatedProgressPct },
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(8.dp)
@@ -543,13 +559,14 @@ fun BudgetManagementPage(
 
                                     Spacer(modifier = Modifier.height(6.dp))
                                     val catPct = (cat.pct / 100.0).toFloat().coerceIn(0f, 1f)
+                                    val animatedCatPct = rememberAnimatedProgress(catPct, label = "budgetCatProgress_${cat.category}")
                                     val cBarColor = when (cat.level) {
                                         "over" -> ledgerColors.expense
                                         "warn", "reached" -> ledgerColors.warning
                                         else -> colorScheme.primary
                                     }
                                     LinearProgressIndicator(
-                                        progress = { catPct },
+                                        progress = { animatedCatPct },
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(6.dp)

@@ -5,15 +5,10 @@ package com.siangloh.ledger.ui.compose
 import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -57,7 +52,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
@@ -85,6 +79,8 @@ import com.siangloh.ledger.data.LocalLedgerRepository
 import androidx.compose.ui.unit.IntOffset
 import com.siangloh.ledger.ui.compose.components.AnimatedAmountText
 import com.siangloh.ledger.ui.compose.components.AiFinancialAdvisorCard
+import com.siangloh.ledger.ui.compose.components.LedgerMotion
+import com.siangloh.ledger.ui.compose.components.rememberAnimatedProgress
 import com.siangloh.ledger.ui.compose.theme.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -493,11 +489,12 @@ private fun BarTrack(
     height: Dp = 8.dp,
     track: Color = MaterialTheme.colorScheme.surfaceVariant
 ) {
+    val animatedFraction = rememberAnimatedProgress(fraction, label = "cfProgressBar")
     Box(
         modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height / 2)).background(track)
     ) {
         Box(
-            Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight()
+            Modifier.fillMaxWidth(animatedFraction).fillMaxHeight()
                 .clip(RoundedCornerShape(height / 2)).background(color)
         )
     }
@@ -539,25 +536,38 @@ private fun AllocationBar(
     val r = reserved.coerceAtLeast(0.0)
     val a = available.coerceAtLeast(0.0)
     val denom = maxOf(income, e + r)
+    val isOver = available < 0 && income > 0
+    val rawBase = if (denom > 0 && isOver) (minOf(income, e + r) / denom).toFloat() else 0f
+    val rawOver = if (denom > 0 && isOver) ((e + r - income).coerceAtLeast(0.0) / denom).toFloat() else 0f
+    val rawExp = if (denom > 0 && !isOver) (e / denom).toFloat() else 0f
+    val rawRes = if (denom > 0 && !isOver) (r / denom).toFloat() else 0f
+    val rawAvail = if (denom > 0 && !isOver) (a / denom).toFloat() else 0f
+
+    val animBase = rememberAnimatedProgress(rawBase, label = "allocBase")
+    val animOver = rememberAnimatedProgress(rawOver, label = "allocOver")
+    val animExp = rememberAnimatedProgress(rawExp, label = "allocExp")
+    val animRes = rememberAnimatedProgress(rawRes, label = "allocRes")
+    val animAvail = rememberAnimatedProgress(rawAvail, label = "allocAvail")
+
     Row(
         modifier.fillMaxWidth().height(barHeight).clip(RoundedCornerShape(barHeight / 2)).background(track)
     ) {
         if (denom > 0) {
-            if (available < 0 && income > 0) {
-                val base = minOf(income, e + r)
-                val over = (e + r - income).coerceAtLeast(0.0)
-                if (base > 0) {
-                    Box(Modifier.weight((base / denom).toFloat()).fillMaxHeight().background(ExpenseColor))
+            if (isOver) {
+                if (animBase > 0.001f) {
+                    Box(Modifier.weight(animBase).fillMaxHeight().background(ExpenseColor))
                 }
-                if (over > 0) {
-                    Box(Modifier.weight((over / denom).toFloat()).fillMaxHeight().background(DangerColor))
+                if (animOver > 0.001f) {
+                    Box(Modifier.weight(animOver).fillMaxHeight().background(DangerColor))
                 }
+                val rest = (1f - animBase - animOver).coerceAtLeast(0f)
+                if (rest > 0.001f) Spacer(Modifier.weight(rest))
             } else {
-                listOf(e to ExpenseColor, r to ReservedColor, a to AvailableColor).forEach { (v, c) ->
-                    if (v > 0) Box(Modifier.weight((v / denom).toFloat()).fillMaxHeight().background(c))
-                }
-                val rest = denom - e - r - a
-                if (rest > denom * 0.001) Spacer(Modifier.weight((rest / denom).toFloat()))
+                if (animExp > 0.001f) Box(Modifier.weight(animExp).fillMaxHeight().background(ExpenseColor))
+                if (animRes > 0.001f) Box(Modifier.weight(animRes).fillMaxHeight().background(ReservedColor))
+                if (animAvail > 0.001f) Box(Modifier.weight(animAvail).fillMaxHeight().background(AvailableColor))
+                val rest = (1f - animExp - animRes - animAvail).coerceAtLeast(0f)
+                if (rest > 0.001f) Spacer(Modifier.weight(rest))
             }
         }
     }
@@ -570,12 +580,14 @@ private fun BillSegmentBar(paid: Double, pending: Double, planned: Double, heigh
     val p = paid.coerceAtLeast(0.0)
     val q = pending.coerceAtLeast(0.0)
     val denom = maxOf(planned, p + q)
+    val animPaid = rememberAnimatedProgress(if (denom > 0) (p / denom).toFloat() else 0f, label = "billPaid")
+    val animPending = rememberAnimatedProgress(if (denom > 0) (q / denom).toFloat() else 0f, label = "billPending")
     Row(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height / 2)).background(MaterialTheme.colorScheme.surfaceVariant)) {
         if (denom > 0) {
-            if (p > 0) Box(Modifier.weight((p / denom).toFloat()).fillMaxHeight().background(ledgerColors.income))
-            if (q > 0) Box(Modifier.weight((q / denom).toFloat()).fillMaxHeight().background(ledgerColors.warning))
-            val rest = denom - p - q
-            if (rest > denom * 0.001) Spacer(Modifier.weight((rest / denom).toFloat()))
+            if (animPaid > 0.001f) Box(Modifier.weight(animPaid).fillMaxHeight().background(ledgerColors.income))
+            if (animPending > 0.001f) Box(Modifier.weight(animPending).fillMaxHeight().background(ledgerColors.warning))
+            val rest = (1f - animPaid - animPending).coerceAtLeast(0f)
+            if (rest > 0.001f) Spacer(Modifier.weight(rest))
         }
     }
 }
@@ -736,6 +748,15 @@ private fun CashflowDonutChart(
         return null
     }
 
+    val sweepProgress = remember { Animatable(0f) }
+    LaunchedEffect(slices, totalAmount) {
+        sweepProgress.snapTo(0f)
+        sweepProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(450, easing = FastOutSlowInEasing)
+        )
+    }
+
     Box(
         modifier
             .size(chartSize)
@@ -778,13 +799,16 @@ private fun CashflowDonutChart(
             } else {
                 var currentAngle = -90f
                 val gap = if (slices.count { it.amount > 0 } > 1) 2.5f else 0f
+                val progress = sweepProgress.value
                 slices.forEachIndexed { index, slice ->
-                    val sweep = ((slice.amount.coerceAtLeast(0.0) / totalAmount) * 360.0).toFloat()
+                    val sweep = ((slice.amount.coerceAtLeast(0.0) / totalAmount) * 360.0).toFloat() * progress
                     if (sweep > 0f) {
                         val isSel = selectedSliceIndex == index
                         val dim = selectedSliceIndex != null && !isSel
+                        val effectiveGap = minOf(gap, sweep * 0.4f)
+                        val drawSweep = (sweep - effectiveGap).coerceAtLeast(0f)
 
-                        val midAngleDeg = currentAngle + gap / 2f + (sweep - gap) / 2f
+                        val midAngleDeg = currentAngle + effectiveGap / 2f + drawSweep / 2f
                         val midAngleRad = Math.toRadians(midAngleDeg.toDouble())
                         val popOffset = if (isSel) {
                             val popDist = 5.dp.toPx()
@@ -796,31 +820,33 @@ private fun CashflowDonutChart(
 
                         val sliceTopLeft = topLeft + popOffset
 
-                        if (isSel) {
-                            // Clean radial halo behind popped-out slice (strictly Butt cap to maintain crisp sector boundaries)
+                        if (drawSweep > 0.1f) {
+                            if (isSel) {
+                                // Clean radial halo behind popped-out slice (strictly Butt cap to maintain crisp sector boundaries)
+                                drawArc(
+                                    color = slice.color.copy(alpha = 0.22f),
+                                    startAngle = currentAngle + effectiveGap / 2f,
+                                    sweepAngle = drawSweep,
+                                    useCenter = false,
+                                    topLeft = sliceTopLeft,
+                                    size = arcSize,
+                                    style = Stroke(width = strokePx + 6.dp.toPx(), cap = StrokeCap.Butt)
+                                )
+                            }
+
                             drawArc(
-                                color = slice.color.copy(alpha = 0.22f),
-                                startAngle = currentAngle + gap / 2f,
-                                sweepAngle = (sweep - gap).coerceAtLeast(0.5f),
+                                color = slice.color.copy(alpha = if (dim) 0.40f else 1f),
+                                startAngle = currentAngle + effectiveGap / 2f,
+                                sweepAngle = drawSweep,
                                 useCenter = false,
                                 topLeft = sliceTopLeft,
                                 size = arcSize,
-                                style = Stroke(width = strokePx + 6.dp.toPx(), cap = StrokeCap.Butt)
+                                style = Stroke(
+                                    width = if (isSel) strokePx * 1.06f else strokePx,
+                                    cap = StrokeCap.Butt
+                                )
                             )
                         }
-
-                        drawArc(
-                            color = slice.color.copy(alpha = if (dim) 0.40f else 1f),
-                            startAngle = currentAngle + gap / 2f,
-                            sweepAngle = (sweep - gap).coerceAtLeast(0.5f),
-                            useCenter = false,
-                            topLeft = sliceTopLeft,
-                            size = arcSize,
-                            style = Stroke(
-                                width = if (isSel) strokePx * 1.06f else strokePx,
-                                cap = StrokeCap.Butt
-                            )
-                        )
                         currentAngle += sweep
                     }
                 }
@@ -950,6 +976,14 @@ private fun DailySpendingCard(daily: DoubleArray, currency: String, todayDay: In
             return@SectionCard
         }
         val n = daily.size
+        val barGrowth = remember { Animatable(0f) }
+        LaunchedEffect(daily, total) {
+            barGrowth.snapTo(0f)
+            barGrowth.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(LedgerMotion.DurationBar, easing = FastOutSlowInEasing)
+            )
+        }
         Canvas(
             Modifier.fillMaxWidth().height(120.dp)
                 .pointerInput(daily) {
@@ -962,9 +996,10 @@ private fun DailySpendingCard(daily: DoubleArray, currency: String, todayDay: In
             val slot = size.width / n
             val barW = slot * 0.62f
             val usable = size.height - 4.dp.toPx()
+            val growth = barGrowth.value
             for (i in 0 until n) {
                 val v = daily[i]
-                val h = if (maxV > 0) (v / maxV * usable).toFloat() else 0f
+                val h = if (maxV > 0) (v / maxV * usable).toFloat() * growth else 0f
                 val isFuture = todayDay != null && i + 1 > todayDay
                 val isSel = sel == i
                 val color = when {
@@ -1592,6 +1627,7 @@ fun CashflowAnalysisScreen(
     var selectedCalendarMonth by rememberSaveable(isCustomRange, startDate, endDate, month) {
         mutableStateOf(rangeMonths.lastOrNull() ?: month.take(7))
     }
+    var calendarSlideDir by remember { mutableIntStateOf(1) }
     var refresh by remember { mutableIntStateOf(0) }
     var result by remember { mutableStateOf(CashflowRepository.getCached(context, initialMonth, currency)) }
     var prevData by remember { mutableStateOf(CashflowRepository.getCached(context, shiftMonth(initialMonth, -1), currency)?.data) }
@@ -1836,10 +1872,7 @@ fun CashflowAnalysisScreen(
                     val tabWidth = maxWidth / analyticsTabs.size
                     val indicatorOffset by animateDpAsState(
                         targetValue = tabWidth * analyticsMode,
-                        animationSpec = spring(
-                            dampingRatio = 0.82f,
-                            stiffness = Spring.StiffnessMediumLow
-                        ),
+                        animationSpec = LedgerMotion.PillSpring,
                         label = "analyticsModeIndicatorOffset"
                     )
                     Surface(
@@ -1906,12 +1939,19 @@ fun CashflowAnalysisScreen(
                 activeDetailTab = tab
             }
 
-            if (analyticsMode == 0) {
+            Crossfade(
+                targetState = analyticsMode,
+                animationSpec = tween(LedgerMotion.DurationStandard),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                label = "analyticsModeCrossfade"
+            ) { currentAnalyticsMode ->
+            if (currentAnalyticsMode == 0) {
                 LazyColumn(
                     state = mainListState,
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
+                        .fillMaxSize()
                         .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp)
@@ -1946,7 +1986,12 @@ fun CashflowAnalysisScreen(
                                 )
                             }
 
-                            if (!isCustomRange) {
+                            Crossfade(
+                                targetState = isCustomRange,
+                                animationSpec = tween(LedgerMotion.DurationStandard),
+                                label = "cashflowDateRangeMode"
+                            ) { customRangeActive ->
+                            if (!customRangeActive) {
                                 Surface(
                                     Modifier.fillMaxWidth().height(42.dp),
                                     shape = RoundedCornerShape(12.dp),
@@ -1958,11 +2003,7 @@ fun CashflowAnalysisScreen(
                                         AnimatedContent(
                                             targetState = month,
                                             transitionSpec = {
-                                                val dir = monthTransitionDir
-                                                (slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { w -> if (dir >= 0) w / 3 else -w / 3 } +
-                                                    fadeIn(tween(200))) togetherWith
-                                                    (slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { w -> if (dir >= 0) -w / 3 else w / 3 } +
-                                                        fadeOut(tween(160)))
+                                                LedgerMotion.periodLabelTransition(monthTransitionDir)
                                             },
                                             label = "monthLabelSlide"
                                         ) { targetMonth ->
@@ -2060,6 +2101,7 @@ fun CashflowAnalysisScreen(
                                         }
                                     }
                                 }
+                            }
                             }
 
                             result?.data?.optJSONArray("currencies")?.let { codes ->
@@ -2276,10 +2318,7 @@ fun CashflowAnalysisScreen(
                                     val tabWidth = maxWidth / detailPages.size
                                     val indicatorOffset by animateDpAsState(
                                         targetValue = tabWidth * activeIdx,
-                                        animationSpec = spring(
-                                            dampingRatio = 0.82f,
-                                            stiffness = Spring.StiffnessMediumLow
-                                        ),
+                                        animationSpec = LedgerMotion.PillSpring,
                                         label = "cashflowStickyTabOffset"
                                     )
                                     Surface(
@@ -2429,6 +2468,7 @@ fun CashflowAnalysisScreen(
                                             ) {
                                                 IconButton(
                                                     onClick = {
+                                                        calendarSlideDir = -1
                                                         if (isCustomRange) {
                                                             if (curIdx > 0) {
                                                                 selectedCalendarMonth = rangeMonths[curIdx - 1]
@@ -2449,25 +2489,34 @@ fun CashflowAnalysisScreen(
                                                     )
                                                 }
 
-                                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                    Text(
-                                                        text = formatDisplayMonth(activeCalMonth, context),
-                                                        fontSize = 17.sp,
-                                                        fontWeight = FontWeight.ExtraBold,
-                                                        color = MaterialTheme.colorScheme.onSurface
-                                                    )
-                                                    if (isCustomRange && rangeMonths.size > 1 && curIdx >= 0) {
+                                                AnimatedContent(
+                                                    targetState = Triple(activeCalMonth, curIdx, rangeMonths.size),
+                                                    transitionSpec = {
+                                                        LedgerMotion.periodLabelTransition(calendarSlideDir)
+                                                    },
+                                                    label = "calendarMonthSlide"
+                                                ) { (targetCalMonth, targetIdx, targetSize) ->
+                                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                                         Text(
-                                                            text = stringResource(R.string.cal_range_month_progress, curIdx + 1, rangeMonths.size),
-                                                            fontSize = 11.sp,
-                                                            fontWeight = FontWeight.Medium,
-                                                            color = ledgerColors.textMuted
+                                                            text = formatDisplayMonth(targetCalMonth, context),
+                                                            fontSize = 17.sp,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            color = MaterialTheme.colorScheme.onSurface
                                                         )
+                                                        if (isCustomRange && targetSize > 1 && targetIdx >= 0) {
+                                                            Text(
+                                                                text = stringResource(R.string.cal_range_month_progress, targetIdx + 1, targetSize),
+                                                                fontSize = 11.sp,
+                                                                fontWeight = FontWeight.Medium,
+                                                                color = ledgerColors.textMuted
+                                                            )
+                                                        }
                                                     }
                                                 }
 
                                                 IconButton(
                                                     onClick = {
+                                                        calendarSlideDir = 1
                                                         if (isCustomRange) {
                                                             if (curIdx >= 0 && curIdx < rangeMonths.size - 1) {
                                                                 selectedCalendarMonth = rangeMonths[curIdx + 1]
@@ -2650,36 +2699,63 @@ fun CashflowAnalysisScreen(
                                             color = MaterialTheme.colorScheme.surface,
                                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                                         ) {
-                                            Row(
+                                            Column(
                                                 modifier = Modifier.padding(14.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween
+                                                verticalArrangement = Arrangement.spacedBy(10.dp)
                                             ) {
-                                                Column(Modifier.weight(1f)) {
-                                                    Text(stringResource(R.string.cf_savings_rate_label), fontSize = 12.sp, color = ledgerColors.textMuted)
-                                                    Spacer(Modifier.height(2.dp))
-                                                    Text(
-                                                        String.format(Locale.getDefault(), "%.1f%%", savingsRate),
-                                                        fontSize = 20.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = MaterialTheme.colorScheme.primary
-                                                    )
-                                                }
-                                                Surface(
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    color = if (savingsRate >= 20.0) ledgerColors.savingsBg else ledgerColors.warningBg
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.SpaceBetween
                                                 ) {
-                                                    Text(
-                                                        text = when {
-                                                            savingsRate >= 40.0 -> stringResource(R.string.cf_savings_grade_excellent)
-                                                            savingsRate >= 20.0 -> stringResource(R.string.cf_savings_grade_good)
-                                                            savingsRate > 0.0 -> stringResource(R.string.cf_savings_grade_starting)
-                                                            else -> stringResource(R.string.cf_savings_grade_pending)
-                                                        },
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = if (savingsRate >= 20.0) ledgerColors.savings else ledgerColors.warning,
-                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text(stringResource(R.string.cf_savings_rate_label), fontSize = 12.sp, color = ledgerColors.textMuted)
+                                                        Spacer(Modifier.height(2.dp))
+                                                        Text(
+                                                            String.format(Locale.getDefault(), "%.1f%%", savingsRate),
+                                                            fontSize = 20.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = MaterialTheme.colorScheme.primary
+                                                        )
+                                                    }
+                                                    Surface(
+                                                        shape = RoundedCornerShape(8.dp),
+                                                        color = if (savingsRate >= 20.0) ledgerColors.savingsBg else ledgerColors.warningBg
+                                                    ) {
+                                                        Text(
+                                                            text = when {
+                                                                savingsRate >= 40.0 -> stringResource(R.string.cf_savings_grade_excellent)
+                                                                savingsRate >= 20.0 -> stringResource(R.string.cf_savings_grade_good)
+                                                                savingsRate > 0.0 -> stringResource(R.string.cf_savings_grade_starting)
+                                                                else -> stringResource(R.string.cf_savings_grade_pending)
+                                                            },
+                                                            fontSize = 12.sp,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = if (savingsRate >= 20.0) ledgerColors.savings else ledgerColors.warning,
+                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                                        )
+                                                    }
+                                                }
+                                                val animatedSavingsRate = rememberAnimatedProgress(
+                                                    target = (savingsRate / 100.0).toFloat(),
+                                                    label = "cfSavingsRateBar"
+                                                )
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(7.dp)
+                                                        .clip(RoundedCornerShape(4.dp))
+                                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth(animatedSavingsRate)
+                                                            .fillMaxHeight()
+                                                            .clip(RoundedCornerShape(4.dp))
+                                                            .background(
+                                                                if (savingsRate >= 20.0) ledgerColors.savings
+                                                                else ledgerColors.warning
+                                                            )
                                                     )
                                                 }
                                             }
@@ -2790,8 +2866,7 @@ fun CashflowAnalysisScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
+                        .fillMaxSize()
                         .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)
@@ -2829,6 +2904,7 @@ fun CashflowAnalysisScreen(
                         }
                     }
                 }
+            }
             }
         }
     }

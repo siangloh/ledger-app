@@ -1,5 +1,8 @@
 package com.siangloh.ledger.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -102,6 +105,7 @@ import com.siangloh.ledger.platform.openSystemShortcutsApp
 import com.siangloh.ledger.platform.pickPlatformTextFile
 import com.siangloh.ledger.platform.sharePlatformTextFile
 import com.siangloh.ledger.platform.showPlatformToast
+import com.siangloh.ledger.ui.components.SharedMotion
 import com.siangloh.ledger.ui.components.SharedSegmentedTabs
 import com.siangloh.ledger.ui.i18n.LedgerUiStrings
 import com.siangloh.ledger.ui.i18n.SharedStrings
@@ -127,6 +131,14 @@ private val ThemeModeCodes = listOf(
     SharedThemeStateHolder.MODE_LIGHT,
     SharedThemeStateHolder.MODE_DARK
 )
+
+private enum class MoreSubPage {
+    MAIN,
+    CATEGORIES,
+    SAVINGS_GOALS,
+    TRIPS,
+    REPORT
+}
 
 private data class ExportDialogInfo(
     val title: String,
@@ -271,42 +283,40 @@ fun SharedMoreTab(
     var syncState by remember(dataRevision) { mutableStateOf(SyncStateStore.getState()) }
     var isSyncing by remember { mutableStateOf(false) }
 
-    if (showCategoriesDialog) {
-        SharedCategoryBudgetPage(
-            dataRevision = dataRevision,
-            onDataChanged = onDataChanged,
-            onBack = { showCategoriesDialog = false }
-        )
-        return
+    val activeSubPage = when {
+        showCategoriesDialog -> MoreSubPage.CATEGORIES
+        showSavingsGoalsPage -> MoreSubPage.SAVINGS_GOALS
+        showTripsPage -> MoreSubPage.TRIPS
+        showReportPage -> MoreSubPage.REPORT
+        else -> MoreSubPage.MAIN
     }
 
-    if (showSavingsGoalsPage) {
-        SharedSavingsGoalsScreen(
-            dataRevision = dataRevision,
-            onDataChanged = onDataChanged,
-            onBack = { showSavingsGoalsPage = false }
-        )
-        return
-    }
-
-    if (showTripsPage) {
-        SharedTripsScreen(
-            dataRevision = dataRevision,
-            onDataChanged = onDataChanged,
-            onBack = { showTripsPage = false }
-        )
-        return
-    }
-
-    if (showReportPage) {
-        SharedReportScreen(
-            dataRevision = dataRevision,
-            onBack = { showReportPage = false }
-        )
-        return
-    }
-
-    Column(
+    Crossfade(
+        targetState = activeSubPage,
+        animationSpec = tween(SharedMotion.DurationStandard),
+        label = "more_subpage"
+    ) { subPage ->
+        when (subPage) {
+            MoreSubPage.CATEGORIES -> SharedCategoryBudgetPage(
+                dataRevision = dataRevision,
+                onDataChanged = onDataChanged,
+                onBack = { showCategoriesDialog = false }
+            )
+            MoreSubPage.SAVINGS_GOALS -> SharedSavingsGoalsScreen(
+                dataRevision = dataRevision,
+                onDataChanged = onDataChanged,
+                onBack = { showSavingsGoalsPage = false }
+            )
+            MoreSubPage.TRIPS -> SharedTripsScreen(
+                dataRevision = dataRevision,
+                onDataChanged = onDataChanged,
+                onBack = { showTripsPage = false }
+            )
+            MoreSubPage.REPORT -> SharedReportScreen(
+                dataRevision = dataRevision,
+                onBack = { showReportPage = false }
+            )
+            MoreSubPage.MAIN -> Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colorScheme.background)
@@ -941,6 +951,8 @@ fun SharedMoreTab(
 
         Spacer(Modifier.height(12.dp))
     }
+        }
+    }
 
     val info = exportDialog
     if (info != null) {
@@ -1249,7 +1261,11 @@ private fun RecurringBillsDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (showAddForm) {
+                AnimatedVisibility(
+                    visible = showAddForm,
+                    enter = SharedMotion.expandEnter(),
+                    exit = SharedMotion.expandExit()
+                ) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = colorScheme.surfaceVariant,

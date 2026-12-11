@@ -1,5 +1,7 @@
 package com.siangloh.ledger.ui.screens
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -79,6 +81,8 @@ import com.siangloh.ledger.platform.LocaleStateHolder
 import com.siangloh.ledger.platform.PlatformBackHandler
 import com.siangloh.ledger.platform.showPlatformToast
 import com.siangloh.ledger.ui.components.SharedCategoryBadge
+import com.siangloh.ledger.ui.components.SharedMotion
+import com.siangloh.ledger.ui.components.rememberAnimatedProgress
 import com.siangloh.ledger.ui.i18n.SharedStrings
 import com.siangloh.ledger.ui.theme.ExpenseRed
 import com.siangloh.ledger.ui.theme.LocalLedgerExtraColors
@@ -317,24 +321,29 @@ fun SharedTripsScreen(
         selectedTripId?.let { id -> trips.firstOrNull { it.id == id } }
     }
 
-    if (selectedTrip != null) {
-        val summary = summariesById[selectedTrip.id] ?: TripModeStore.buildSummary(selectedTrip, allTransactions)
+    Crossfade(
+        targetState = selectedTrip,
+        animationSpec = tween(SharedMotion.DurationStandard),
+        label = "trips_list_detail"
+    ) { detailTrip ->
+    if (detailTrip != null) {
+        val summary = summariesById[detailTrip.id] ?: TripModeStore.buildSummary(detailTrip, allTransactions)
         TripPocketDetailView(
             summary = summary,
             copy = copy,
             currentLang = currentLang,
             onBack = { selectedTripId = null },
             onEdit = {
-                editingTrip = selectedTrip
+                editingTrip = detailTrip
                 showEditorDialog = true
             },
             onToggleActive = {
-                if (selectedTrip.isActive) {
+                if (detailTrip.isActive) {
                     TripModeStore.setActiveTrip(null)
                     showPlatformToast(copy.tripEndedToast)
                 } else {
-                    TripModeStore.setActiveTrip(selectedTrip.id)
-                    showPlatformToast(SharedStrings.format1(copy.tripStartedToastFmt, selectedTrip.name))
+                    TripModeStore.setActiveTrip(detailTrip.id)
+                    showPlatformToast(SharedStrings.format1(copy.tripStartedToastFmt, detailTrip.name))
                 }
                 reloadTick++
                 onDataChanged()
@@ -620,7 +629,8 @@ fun SharedTripsScreen(
                                 editingTrip = trip
                                 showEditorDialog = true
                             },
-                            onDelete = { deleteTarget = trip }
+                            onDelete = { deleteTarget = trip },
+                            modifier = Modifier.animateItem()
                         )
                     }
                 }
@@ -628,6 +638,7 @@ fun SharedTripsScreen(
                 item { Spacer(Modifier.height(12.dp)) }
             }
         }
+    }
     }
 
     if (showEditorDialog) {
@@ -709,7 +720,8 @@ private fun TripListCard(
     onOpenDetail: () -> Unit,
     onToggleActive: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val extraColors = LocalLedgerExtraColors.current
@@ -722,7 +734,7 @@ private fun TripListCard(
     val dateRangeLabel = formatTripDateRange(trip.startDate, trip.endDate)
 
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .clickable { onOpenDetail() },
@@ -826,8 +838,12 @@ private fun TripListCard(
             }
 
             if (trip.budget > 0.0) {
+                val animatedTripRatio = rememberAnimatedProgress(
+                    target = summary.budgetRatio.toFloat(),
+                    label = "trip_card_budget_${trip.id}"
+                )
                 LinearProgressIndicator(
-                    progress = { summary.budgetRatio.toFloat().coerceIn(0f, 1f) },
+                    progress = { animatedTripRatio },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(8.dp)
@@ -1040,8 +1056,12 @@ private fun TripPocketDetailView(
                         )
 
                         if (trip.budget > 0.0) {
+                            val animatedDetailRatio = rememberAnimatedProgress(
+                                target = summary.budgetRatio.toFloat(),
+                                label = "trip_detail_budget_${trip.id}"
+                            )
                             LinearProgressIndicator(
-                                progress = { summary.budgetRatio.toFloat().coerceIn(0f, 1f) },
+                                progress = { animatedDetailRatio },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(8.dp)
@@ -1178,8 +1198,12 @@ private fun TripPocketDetailView(
                                             color = colorScheme.onSurface
                                         )
                                     }
+                                    val animatedCatRatio = rememberAnimatedProgress(
+                                        target = item.ratio.toFloat(),
+                                        label = "trip_cat_${item.category}"
+                                    )
                                     LinearProgressIndicator(
-                                        progress = { item.ratio.toFloat().coerceIn(0f, 1f) },
+                                        progress = { animatedCatRatio },
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(6.dp)

@@ -1,5 +1,9 @@
 package com.siangloh.ledger.ui.screens
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -96,11 +100,14 @@ import com.siangloh.ledger.data.entities.LocalAccount
 import com.siangloh.ledger.data.entities.LocalTransaction
 import com.siangloh.ledger.platform.LocaleStateHolder
 import com.siangloh.ledger.platform.showPlatformToast
+import com.siangloh.ledger.ui.components.SharedAnimatedAmountText
 import com.siangloh.ledger.ui.components.SharedBrandLogoOrNull
 import com.siangloh.ledger.ui.components.SharedCategoryBadge
 import com.siangloh.ledger.ui.components.SharedMonthSwitcher
+import com.siangloh.ledger.ui.components.SharedMotion
 import com.siangloh.ledger.ui.components.SharedSegmentedTabs
 import com.siangloh.ledger.ui.components.SharedSourceBrandHelper
+import com.siangloh.ledger.ui.components.rememberAnimatedProgress
 import com.siangloh.ledger.ui.i18n.LedgerUiStrings
 import com.siangloh.ledger.ui.i18n.SharedStrings
 import com.siangloh.ledger.ui.theme.ExpenseRed
@@ -254,51 +261,62 @@ fun SharedAnalyticsAccountsTab(
             itemTestTagPrefix = "analytics_subtab"
         )
 
-        if (selectedSubTab == 0) {
-            CashflowSection(
-                selectedMonth = selectedMonth,
-                slideDir = slideDir,
-                onPrevMonth = {
-                    slideDir = -1
-                    selectedMonth = shiftMonth(selectedMonth, -1)
-                },
-                onNextMonth = {
-                    slideDir = 1
-                    selectedMonth = shiftMonth(selectedMonth, 1)
-                },
-                stats = stats,
-                monthTransactions = monthTxs,
-                categoryBudgets = categoryBudgets,
-                onTapCategory = { cat ->
-                    editingBudgetCategory = cat
-                    val existing = categoryBudgets[cat] ?: 0.0
-                    categoryBudgetInput = if (existing > 0.0) {
-                        formatMoney(existing, decimals = 2, grouping = false)
-                    } else {
-                        ""
-                    }
-                },
-                lang = currentLang,
-                s = s
-            )
-        } else {
-            AccountsSection(
-                summary = accountsSummary,
-                hideBalances = hideBalances,
-                onToggleHide = { hideBalances = !hideBalances },
-                onTapAddAccount = {
-                    newAccountName = ""
-                    newAccountType = "cash"
-                    newAccountBalance = ""
-                    showAddAccountDialog = true
-                },
-                onTapAccount = { acc ->
-                    editingAccount = acc
-                    editBalanceText = formatMoney(acc.balance, decimals = 2, grouping = false)
-                },
-                lang = currentLang,
-                s = s
-            )
+        Crossfade(
+            targetState = selectedSubTab,
+            animationSpec = tween(SharedMotion.DurationStandard),
+            label = "analytics_subtab"
+        ) { subTab ->
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                if (subTab == 0) {
+                    CashflowSection(
+                        selectedMonth = selectedMonth,
+                        slideDir = slideDir,
+                        onPrevMonth = {
+                            slideDir = -1
+                            selectedMonth = shiftMonth(selectedMonth, -1)
+                        },
+                        onNextMonth = {
+                            slideDir = 1
+                            selectedMonth = shiftMonth(selectedMonth, 1)
+                        },
+                        stats = stats,
+                        monthTransactions = monthTxs,
+                        categoryBudgets = categoryBudgets,
+                        onTapCategory = { cat ->
+                            editingBudgetCategory = cat
+                            val existing = categoryBudgets[cat] ?: 0.0
+                            categoryBudgetInput = if (existing > 0.0) {
+                                formatMoney(existing, decimals = 2, grouping = false)
+                            } else {
+                                ""
+                            }
+                        },
+                        lang = currentLang,
+                        s = s
+                    )
+                } else {
+                    AccountsSection(
+                        summary = accountsSummary,
+                        hideBalances = hideBalances,
+                        onToggleHide = { hideBalances = !hideBalances },
+                        onTapAddAccount = {
+                            newAccountName = ""
+                            newAccountType = "cash"
+                            newAccountBalance = ""
+                            showAddAccountDialog = true
+                        },
+                        onTapAccount = { acc ->
+                            editingAccount = acc
+                            editBalanceText = formatMoney(acc.balance, decimals = 2, grouping = false)
+                        },
+                        lang = currentLang,
+                        s = s
+                    )
+                }
+            }
         }
 
         Spacer(Modifier.height(12.dp))
@@ -915,7 +933,7 @@ private fun CashflowSection(
                     fontWeight = FontWeight.SemiBold,
                     color = extraColors.subtleText
                 )
-                Text(
+                SharedAnimatedAmountText(
                     text = "RM ${formatMoney(netBalance)}",
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
@@ -1035,6 +1053,15 @@ private fun CashflowSection(
                 }
             } else {
                 val totalExpense = slices.sumOf { it.amount }
+                var donutPlayed by remember(selectedMonth, totalExpense) { mutableStateOf(false) }
+                LaunchedEffect(selectedMonth, totalExpense) {
+                    donutPlayed = true
+                }
+                val sweepProgress by animateFloatAsState(
+                    targetValue = if (donutPlayed) 1f else 0f,
+                    animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
+                    label = "donut_sweep"
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1051,17 +1078,19 @@ private fun CashflowSection(
                         val arcSize = Size(diameter, diameter)
                         var startAngle = -90f
                         slices.forEach { slice ->
-                            val sweep = (slice.ratio * 360f).coerceAtLeast(1.5f)
-                            drawArc(
-                                color = slice.color,
-                                startAngle = startAngle,
-                                sweepAngle = sweep,
-                                useCenter = false,
-                                topLeft = topLeft,
-                                size = arcSize,
-                                style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
-                            )
-                            startAngle += slice.ratio * 360f
+                            val sweep = (slice.ratio * 360f).coerceAtLeast(1.5f) * sweepProgress
+                            if (sweep > 0f) {
+                                drawArc(
+                                    color = slice.color,
+                                    startAngle = startAngle,
+                                    sweepAngle = sweep,
+                                    useCenter = false,
+                                    topLeft = topLeft,
+                                    size = arcSize,
+                                    style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+                                )
+                            }
+                            startAngle += slice.ratio * 360f * sweepProgress
                         }
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1071,7 +1100,7 @@ private fun CashflowSection(
                             fontWeight = FontWeight.Medium,
                             color = extraColors.subtleText
                         )
-                        Text(
+                        SharedAnimatedAmountText(
                             text = "RM ${formatMoney(totalExpense)}",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
@@ -1171,6 +1200,10 @@ private fun CashflowSection(
                                         style = TextStyle(fontFeatureSettings = "tnum")
                                     )
                                 }
+                                val animatedBarRatio = rememberAnimatedProgress(
+                                    target = barRatio,
+                                    label = "analytics_bar_${slice.category}"
+                                )
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1180,7 +1213,7 @@ private fun CashflowSection(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .fillMaxWidth(barRatio)
+                                            .fillMaxWidth(animatedBarRatio)
                                             .height(6.dp)
                                             .clip(RoundedCornerShape(4.dp))
                                             .background(barColor)
@@ -1219,13 +1252,11 @@ private fun CashflowMetricTile(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        Text(
+        SharedAnimatedAmountText(
             text = "RM ${formatMoney(amount)}",
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             color = color,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             style = TextStyle(fontFeatureSettings = "tnum")
         )
     }
@@ -1322,7 +1353,7 @@ private fun AccountsSection(
                 }
             }
 
-            Text(
+            SharedAnimatedAmountText(
                 text = if (hideBalances) "RM ••••••" else "RM ${formatMoney(netWorth)}",
                 fontSize = 30.sp,
                 fontWeight = FontWeight.Bold,
@@ -1343,7 +1374,7 @@ private fun AccountsSection(
                         fontWeight = FontWeight.Medium,
                         color = extraColors.subtleText
                     )
-                    Text(
+                    SharedAnimatedAmountText(
                         text = if (hideBalances) "RM ••••" else "RM ${formatMoney(assets)}",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
@@ -1358,7 +1389,7 @@ private fun AccountsSection(
                         fontWeight = FontWeight.Medium,
                         color = extraColors.subtleText
                     )
-                    Text(
+                    SharedAnimatedAmountText(
                         text = if (hideBalances) "RM ••••" else "RM ${formatMoney(liabilities)}",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
@@ -1505,7 +1536,7 @@ private fun AccountItemCard(
                     }
                 }
 
-                Text(
+                SharedAnimatedAmountText(
                     text = if (hideBalances) "RM ••••" else "RM ${formatMoney(acc.balance)}",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,

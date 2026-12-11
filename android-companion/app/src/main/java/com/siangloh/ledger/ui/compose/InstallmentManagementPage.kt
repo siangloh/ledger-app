@@ -33,6 +33,7 @@ import com.siangloh.ledger.ui.compose.theme.*
 import kotlinx.coroutines.launch
 import java.util.Locale
 import com.siangloh.ledger.ui.compose.components.AppToastManager
+import com.siangloh.ledger.ui.compose.components.rememberAnimatedProgress
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -237,8 +238,9 @@ fun InstallmentManagementPage(
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             val progressPct = if (inst.tenureMonths > 0) (inst.paidPeriods.toFloat() / inst.tenureMonths.toFloat()).coerceIn(0f, 1f) else 0f
+                            val animatedProgressPct = rememberAnimatedProgress(progressPct, label = "instProgress_${inst.id}")
                             LinearProgressIndicator(
-                                progress = { progressPct },
+                                progress = { animatedProgressPct },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(5.dp)

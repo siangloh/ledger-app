@@ -40,6 +40,8 @@ import com.siangloh.ledger.data.AndroidSavingsGoal
 import com.siangloh.ledger.data.AndroidSavingsGoalStore
 import com.siangloh.ledger.data.LocalLedgerRepository
 import com.siangloh.ledger.data.NativeLedgerApi
+import com.siangloh.ledger.ui.compose.components.AnimatedAmountText
+import com.siangloh.ledger.ui.compose.components.rememberAnimatedProgress
 import com.siangloh.ledger.ui.compose.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -203,8 +205,9 @@ fun SavingsGoalsScreen(
 
                         Spacer(modifier = Modifier.height(6.dp))
 
-                        Text(
-                            text = "RM ${String.format(Locale.US, "%,.2f", totalSaved)}",
+                        AnimatedAmountText(
+                            amount = totalSaved,
+                            currency = "RM",
                             fontSize = 28.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White
@@ -212,8 +215,12 @@ fun SavingsGoalsScreen(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
+                        val animatedOverallProgress = rememberAnimatedProgress(
+                            target = overallProgress,
+                            label = "savingsOverallProgress"
+                        )
                         LinearProgressIndicator(
-                            progress = { overallProgress },
+                            progress = { animatedOverallProgress },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(8.dp)
@@ -640,8 +647,12 @@ private fun SavingsGoalCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            val animatedGoalProgress = rememberAnimatedProgress(
+                target = goal.progress,
+                label = "savingsGoalProgress_${goal.id}"
+            )
             LinearProgressIndicator(
-                progress = { goal.progress },
+                progress = { animatedGoalProgress },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(8.dp)

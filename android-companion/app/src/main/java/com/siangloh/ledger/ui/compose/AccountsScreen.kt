@@ -37,9 +37,11 @@ import com.siangloh.ledger.data.LocalDataStore
 import com.siangloh.ledger.data.NativeLedgerApi
 import com.siangloh.ledger.ui.compose.components.AccountAppIconHelper
 import com.siangloh.ledger.ui.compose.components.AccountsSkeletonScreen
+import com.siangloh.ledger.ui.compose.components.AnimatedAmountText
 import com.siangloh.ledger.ui.compose.components.BrandIcon
 import com.siangloh.ledger.ui.compose.components.InstalledAppInfo
 import com.siangloh.ledger.ui.compose.components.SourceBrandBadgeHelper
+import com.siangloh.ledger.ui.compose.components.rememberAnimatedProgress
 import com.siangloh.ledger.ui.compose.components.rememberBoundAccountAppIcon
 import com.siangloh.ledger.ui.compose.components.rememberInstalledAppIcon
 import com.siangloh.ledger.ui.compose.theme.*
@@ -229,13 +231,23 @@ fun AccountsScreen(onBack: (() -> Unit)? = null) {
                             }
                         }
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = if (hideBalances) "RM ••••••" else "RM ${String.format(Locale.US, "%,.2f", netWorth)}",
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
-                        )
+                        if (hideBalances) {
+                            Text(
+                                text = "RM ••••••",
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                            )
+                        } else {
+                            AnimatedAmountText(
+                                amount = netWorth,
+                                currency = "RM",
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                         Spacer(modifier = Modifier.height(14.dp))
                         Surface(
                             shape = RoundedCornerShape(12.dp),
@@ -254,13 +266,23 @@ fun AccountsScreen(onBack: (() -> Unit)? = null) {
                                         Text(stringResource(R.string.total_assets), fontSize = 11.sp, color = ledgerColors.textMuted)
                                     }
                                     Spacer(modifier = Modifier.height(3.dp))
-                                    Text(
-                                        text = if (hideBalances) "••••" else "RM ${String.format(Locale.US, "%,.2f", totalAssets)}",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = ledgerColors.income,
-                                        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
-                                    )
+                                    if (hideBalances) {
+                                        Text(
+                                            text = "••••",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = ledgerColors.income,
+                                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                                        )
+                                    } else {
+                                        AnimatedAmountText(
+                                            amount = totalAssets,
+                                            currency = "RM",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = ledgerColors.income
+                                        )
+                                    }
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -268,13 +290,23 @@ fun AccountsScreen(onBack: (() -> Unit)? = null) {
                                         Text(stringResource(R.string.total_liabilities), fontSize = 11.sp, color = ledgerColors.textMuted)
                                     }
                                     Spacer(modifier = Modifier.height(3.dp))
-                                    Text(
-                                        text = if (hideBalances) "••••" else "RM ${String.format(Locale.US, "%,.2f", totalLiabilities)}",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = ledgerColors.expense,
-                                        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
-                                    )
+                                    if (hideBalances) {
+                                        Text(
+                                            text = "••••",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = ledgerColors.expense,
+                                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                                        )
+                                    } else {
+                                        AnimatedAmountText(
+                                            amount = totalLiabilities,
+                                            currency = "RM",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = ledgerColors.expense
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -752,9 +784,10 @@ fun AccountCard(
 
             if (account.type == "credit_card" && account.creditLimit > 0) {
                 val usedRatio = (kotlin.math.abs(account.balance) / account.creditLimit).toFloat().coerceIn(0f, 1f)
+                val animatedUsedRatio = rememberAnimatedProgress(usedRatio, label = "ccUsedRatio_${account.id}")
                 Spacer(modifier = Modifier.height(8.dp))
                 LinearProgressIndicator(
-                    progress = { usedRatio },
+                    progress = { animatedUsedRatio },
                     modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
                     color = if (usedRatio >= 0.7f) ledgerColors.expense else if (usedRatio >= 0.4f) ledgerColors.warning else MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.surfaceVariant

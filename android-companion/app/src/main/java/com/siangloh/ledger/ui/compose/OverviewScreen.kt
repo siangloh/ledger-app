@@ -61,6 +61,8 @@ import java.util.*
 import com.siangloh.ledger.ui.compose.components.SourceBrandBadge
 import com.siangloh.ledger.ui.compose.components.AnimatedAmountText
 import com.siangloh.ledger.ui.compose.components.AppToastManager
+import com.siangloh.ledger.ui.compose.components.LedgerMotion
+import com.siangloh.ledger.ui.compose.components.rememberAnimatedProgress
 
 @Immutable
 data class TransactionItem(
@@ -745,7 +747,10 @@ fun OverviewScreen(
                     slideDirection = monthSlideDir,
                     onPeriodChanged = { newPeriod ->
                         if (period != newPeriod) {
-                            monthSlideDir = 1
+                            val periodOrder = mapOf("day" to 0, "week" to 1, "month" to 2, "3m" to 3, "year" to 4)
+                            val oldIdx = periodOrder[period] ?: 2
+                            val newIdx = periodOrder[newPeriod] ?: 2
+                            monthSlideDir = if (newIdx >= oldIdx) 1 else -1
                             period = newPeriod
                             selectedSparklineDate = null
                             refreshData(forceRefresh = true)
@@ -1107,10 +1112,7 @@ fun PeriodSelector(
                 val tabWidth = maxWidth / tabs.size
                 val indicatorOffset by animateDpAsState(
                     targetValue = tabWidth * selectedPeriodIdx,
-                    animationSpec = spring(
-                        dampingRatio = 0.82f,
-                        stiffness = Spring.StiffnessMediumLow
-                    ),
+                    animationSpec = LedgerMotion.PillSpring,
                     label = "periodTabIndicatorOffset"
                 )
                 Surface(
@@ -1185,30 +1187,26 @@ fun PeriodSelector(
                         modifier = Modifier.size(24.dp)
                     )
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    if (period != "month") {
-                        Icon(
-                            imageVector = if (period == "3m") Icons.Default.DateRange else Icons.Default.CalendarToday,
-                            contentDescription = null,
-                            tint = colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                    }
-                    AnimatedContent(
-                        targetState = rangeLabel,
-                        transitionSpec = {
-                            val dir = slideDirection
-                            (slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { w -> if (dir >= 0) w / 3 else -w / 3 } +
-                                fadeIn(tween(200))) togetherWith
-                                (slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { w -> if (dir >= 0) -w / 3 else w / 3 } +
-                                    fadeOut(tween(160)))
-                        },
-                        label = "overviewRangeSlide"
-                    ) { targetLabel ->
+                AnimatedContent(
+                    targetState = period to rangeLabel,
+                    transitionSpec = {
+                        LedgerMotion.periodLabelTransition(slideDirection)
+                    },
+                    label = "overviewRangeSlide"
+                ) { (targetPeriod, targetLabel) ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        if (targetPeriod != "month") {
+                            Icon(
+                                imageVector = if (targetPeriod == "3m") Icons.Default.DateRange else Icons.Default.CalendarToday,
+                                contentDescription = null,
+                                tint = colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                        }
                         Text(
                             text = targetLabel,
                             color = colorScheme.onSurface,
@@ -1456,6 +1454,12 @@ fun UnifiedOverviewHeroCard(
                     }
 
                     // Progress bar
+                    val rawExpFraction = if (income > 0) (expense / income).coerceIn(0.0, 1.0).toFloat() else 0f
+                    val rawSavFraction = if (income > 0) (savings / income).coerceIn(0.0, 1.0).toFloat() else 0f
+                    val rawAvailFraction = if (income > 0 && isPositive) (net / income).coerceIn(0.0, 1.0).toFloat() else 0f
+                    val animatedExp = rememberAnimatedProgress(rawExpFraction, label = "overviewExpFraction")
+                    val animatedSav = rememberAnimatedProgress(rawSavFraction, label = "overviewSavFraction")
+                    val animatedAvail = rememberAnimatedProgress(rawAvailFraction, label = "overviewAvailFraction")
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1465,32 +1469,33 @@ fun UnifiedOverviewHeroCard(
                     ) {
                         Row(modifier = Modifier.fillMaxSize()) {
                             if (income > 0) {
-                                val expFraction = (expense / income).coerceIn(0.0, 1.0).toFloat()
-                                val savFraction = (savings / income).coerceIn(0.0, 1.0).toFloat()
-                                val availFraction = if (isPositive) (net / income).coerceIn(0.0, 1.0).toFloat() else 0f
-                                if (expFraction > 0f) {
+                                if (animatedExp > 0.001f) {
                                     Box(
                                         modifier = Modifier
-                                            .weight(expFraction)
+                                            .weight(animatedExp)
                                             .fillMaxHeight()
                                             .background(expenseBarColor)
                                     )
                                 }
-                                if (savFraction > 0f) {
+                                if (animatedSav > 0.001f) {
                                     Box(
                                         modifier = Modifier
-                                            .weight(savFraction)
+                                            .weight(animatedSav)
                                             .fillMaxHeight()
                                             .background(savingsBarColor)
                                     )
                                 }
-                                if (availFraction > 0f) {
+                                if (animatedAvail > 0.001f) {
                                     Box(
                                         modifier = Modifier
-                                            .weight(availFraction)
+                                            .weight(animatedAvail)
                                             .fillMaxHeight()
                                             .background(availableBarColor)
                                     )
+                                }
+                                val remainder = (1f - animatedExp - animatedSav - animatedAvail).coerceAtLeast(0f)
+                                if (remainder > 0.001f) {
+                                    Spacer(modifier = Modifier.weight(remainder))
                                 }
                             } else if (expense > 0 || savings > 0) {
                                 Box(

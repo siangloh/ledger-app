@@ -1,15 +1,8 @@
 package com.siangloh.ledger.ui.compose
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.*
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.*
@@ -17,13 +10,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.siangloh.ledger.R
-import com.siangloh.ledger.ui.compose.theme.*
+import com.siangloh.ledger.ui.compose.components.LedgerMotion
 
 data class NavItem(
     val title: String,
@@ -164,11 +152,7 @@ fun MainAppScreen(
                 targetState = selectedTab,
                 modifier = Modifier.fillMaxSize(),
                 transitionSpec = {
-                    val forward = targetState > initialState
-                    (slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { if (forward) it else -it } +
-                        fadeIn(tween(220))) togetherWith
-                        (slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { if (forward) -it / 4 else it / 4 } +
-                            fadeOut(tween(180)))
+                    LedgerMotion.pageTransition(forward = targetState > initialState)
                 },
                 label = "mainPageSlide"
             ) { page ->

@@ -64,8 +64,9 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.*
 import com.siangloh.ledger.ui.compose.components.AppToastManager
+import com.siangloh.ledger.ui.compose.components.LedgerMotion
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun RecordsScreen(
     onNavigateToAdd: () -> Unit = {}
@@ -597,90 +598,106 @@ fun RecordsScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 // 顶部标题与快速记账（多选模式下切换为批量选择顶栏）
-                if (isSelectionMode) {
-                    val visibleIds = remember(transactions) { transactions.map { it.id }.toSet() }
-                    val allSelected = visibleIds.isNotEmpty() && visibleIds.all { it in selectedTxIds }
-                    val selectedTotalAmount = remember(transactions, selectedTxIds) {
-                        transactions.filter { it.id in selectedTxIds }.sumOf { it.amount }
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp))
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                AnimatedContent(
+                    targetState = isSelectionMode,
+                    transitionSpec = {
+                        (fadeIn(tween(LedgerMotion.DurationFast)) +
+                            slideInVertically(tween(LedgerMotion.DurationStandard, easing = LedgerMotion.StandardEasing)) {
+                                if (targetState) -it / 3 else it / 3
+                            }).togetherWith(
+                            fadeOut(tween(LedgerMotion.DurationExitFast)) +
+                                slideOutVertically(tween(LedgerMotion.DurationExitStandard, easing = LedgerMotion.StandardEasing)) {
+                                    if (targetState) it / 3 else -it / 3
+                                }
+                        )
+                    },
+                    label = "recordsTopHeader"
+                ) { selectionActive ->
+                    if (selectionActive) {
+                        val visibleIds = remember(transactions) { transactions.map { it.id }.toSet() }
+                        val allSelected = visibleIds.isNotEmpty() && visibleIds.all { it in selectedTxIds }
+                        val selectedTotalAmount = remember(transactions, selectedTxIds) {
+                            transactions.filter { it.id in selectedTxIds }.sumOf { it.amount }
+                        }
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp))
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                IconButton(
+                                    onClick = { selectedTxIds = emptySet() },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = stringResource(R.string.common_cancel),
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(
+                                        R.string.records_batch_selected_with_total_fmt,
+                                        selectedTxIds.size,
+                                        String.format(Locale.US, "%.2f", selectedTotalAmount)
+                                    ),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    selectedTxIds = if (allSelected) emptySet() else visibleIds
+                                },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        if (allSelected) R.string.records_batch_deselect_all
+                                        else R.string.records_batch_select_all
+                                    ),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.records_title),
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                             IconButton(
-                                onClick = { selectedTxIds = emptySet() },
-                                modifier = Modifier.size(32.dp)
+                                onClick = onNavigateToAdd,
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .background(ledgerColors.brandSolid, CircleShape)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = stringResource(R.string.common_cancel),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = stringResource(R.string.nav_add),
+                                    tint = Color.White,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(
-                                    R.string.records_batch_selected_with_total_fmt,
-                                    selectedTxIds.size,
-                                    String.format(Locale.US, "%.2f", selectedTotalAmount)
-                                ),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        TextButton(
-                            onClick = {
-                                selectedTxIds = if (allSelected) emptySet() else visibleIds
-                            },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    if (allSelected) R.string.records_batch_deselect_all
-                                    else R.string.records_batch_select_all
-                                ),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.records_title),
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        IconButton(
-                            onClick = onNavigateToAdd,
-                            modifier = Modifier
-                                .size(36.dp)
-                                .background(ledgerColors.brandSolid, CircleShape)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = stringResource(R.string.nav_add),
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
                         }
                     }
                 }
@@ -714,15 +731,7 @@ fun RecordsScreen(
                         AnimatedContent(
                             targetState = selectedMonth,
                             transitionSpec = {
-                                val dir = monthSlideDir
-                                (slideInHorizontally(
-                                    animationSpec = tween(220, easing = FastOutSlowInEasing),
-                                    initialOffsetX = { fullWidth -> dir * (fullWidth / 3) }
-                                ) + fadeIn(animationSpec = tween(180))) togetherWith
-                                (slideOutHorizontally(
-                                    animationSpec = tween(180, easing = FastOutSlowInEasing),
-                                    targetOffsetX = { fullWidth -> -dir * (fullWidth / 3) }
-                                ) + fadeOut(animationSpec = tween(140)))
+                                LedgerMotion.periodLabelTransition(monthSlideDir)
                             },
                             label = "recordsMonthSlide"
                         ) { targetMonth ->
@@ -950,10 +959,7 @@ fun RecordsScreen(
                     val tabWidth = maxWidth / types.size
                     val indicatorOffset by animateDpAsState(
                         targetValue = tabWidth * selectedTypeIdx,
-                        animationSpec = spring(
-                            dampingRatio = 0.82f,
-                            stiffness = Spring.StiffnessMediumLow
-                        ),
+                        animationSpec = LedgerMotion.PillSpring,
                         label = "recordsTypeIndicatorOffset"
                     )
                     Surface(
@@ -1415,13 +1421,13 @@ fun RecordsScreen(
                     }
                     items(transactions, key = { it.id }) { tx ->
                         val isSelected = tx.id in selectedTxIds
-                        if (!isSelectionMode) {
+                        Box(modifier = Modifier.animateItemPlacement()) {
                             key(tx.id, undoRestoreVersion) {
                                 val currentTx by rememberUpdatedState(tx)
                                 var isDeleting by remember { mutableStateOf(false) }
                                 val dismissState = rememberSwipeToDismissBoxState(
                                     confirmValueChange = { value ->
-                                        if (value == SwipeToDismissBoxValue.EndToStart && !isDeleting) {
+                                        if (!isSelectionMode && value == SwipeToDismissBoxValue.EndToStart && !isDeleting) {
                                             isDeleting = true
                                             performSingleDelete(
                                                 toDelete = currentTx,
@@ -1439,7 +1445,7 @@ fun RecordsScreen(
                                 SwipeToDismissBox(
                                     state = dismissState,
                                     enableDismissFromStartToEnd = false,
-                                    enableDismissFromEndToStart = !isDeleting,
+                                    enableDismissFromEndToStart = !isSelectionMode && !isDeleting,
                                     backgroundContent = {
                                         val bgColor by animateColorAsState(
                                             targetValue = if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) {
@@ -1479,26 +1485,22 @@ fun RecordsScreen(
                                     content = {
                                         TransactionCard(
                                             tx = currentTx,
-                                            isSelectionMode = false,
-                                            isSelected = false,
-                                            onClick = { editingTx = currentTx },
-                                            onLongClick = { selectedTxIds = selectedTxIds + currentTx.id }
+                                            isSelectionMode = isSelectionMode,
+                                            isSelected = isSelected,
+                                            onClick = {
+                                                if (isSelectionMode) {
+                                                    selectedTxIds = if (isSelected) selectedTxIds - currentTx.id else selectedTxIds + currentTx.id
+                                                } else {
+                                                    editingTx = currentTx
+                                                }
+                                            },
+                                            onLongClick = {
+                                                selectedTxIds = if (isSelected) selectedTxIds - currentTx.id else selectedTxIds + currentTx.id
+                                            }
                                         )
                                     }
                                 )
                             }
-                        } else {
-                            TransactionCard(
-                                tx = tx,
-                                isSelectionMode = true,
-                                isSelected = isSelected,
-                                onClick = {
-                                    selectedTxIds = if (isSelected) selectedTxIds - tx.id else selectedTxIds + tx.id
-                                },
-                                onLongClick = {
-                                    selectedTxIds = if (isSelected) selectedTxIds - tx.id else selectedTxIds + tx.id
-                                }
-                            )
                         }
                     }
                     if (hasMore) {
@@ -2374,14 +2376,22 @@ fun TransactionCard(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (isSelectionMode) {
-                Icon(
-                    imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                    contentDescription = null,
-                    tint = if (isSelected) MaterialTheme.colorScheme.primary else ledgerColors.textMuted,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
+            AnimatedVisibility(
+                visible = isSelectionMode,
+                enter = expandHorizontally(tween(LedgerMotion.DurationStandard, easing = LedgerMotion.StandardEasing)) +
+                    fadeIn(tween(LedgerMotion.DurationFast)),
+                exit = shrinkHorizontally(tween(LedgerMotion.DurationExitStandard, easing = LedgerMotion.StandardEasing)) +
+                    fadeOut(tween(LedgerMotion.DurationExitFast))
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                        contentDescription = null,
+                        tint = if (isSelected) MaterialTheme.colorScheme.primary else ledgerColors.textMuted,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                }
             }
 
             // 1. 矢量分类图标徽章 (42.dp)
@@ -3308,7 +3318,11 @@ fun EditTransactionBottomSheet(
                             )
                         }
 
-                        AnimatedVisibility(visible = isFromSavings) {
+                        AnimatedVisibility(
+                            visible = isFromSavings,
+                            enter = LedgerMotion.expandEnter(),
+                            exit = LedgerMotion.expandExit()
+                        ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()

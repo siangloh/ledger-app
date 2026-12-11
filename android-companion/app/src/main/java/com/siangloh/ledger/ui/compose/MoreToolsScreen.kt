@@ -61,6 +61,8 @@ import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
 import com.siangloh.ledger.ui.compose.components.AppToastManager
+import com.siangloh.ledger.ui.compose.components.LedgerExpandChevron
+import com.siangloh.ledger.ui.compose.components.LedgerMotion
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -304,17 +306,7 @@ fun MoreToolsScreen(
     AnimatedContent(
         targetState = activeSubPage,
         transitionSpec = {
-            if (targetState != null) {
-                (slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it } +
-                    fadeIn(tween(220))) togetherWith
-                    (slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 4 } +
-                        fadeOut(tween(180)))
-            } else {
-                (slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 4 } +
-                    fadeIn(tween(220))) togetherWith
-                    (slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { it } +
-                        fadeOut(tween(180)))
-            }
+            LedgerMotion.pageTransition(forward = targetState != null)
         },
         label = "subPageSlide"
     ) { page ->
@@ -990,7 +982,11 @@ fun PendingInboxCard(
                 }
             }
 
-            AnimatedVisibility(visible = expanded && pendingCount > 0) {
+            AnimatedVisibility(
+                visible = expanded && pendingCount > 0,
+                enter = LedgerMotion.expandEnter(),
+                exit = LedgerMotion.expandExit()
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1342,9 +1338,8 @@ fun SubscriptionsCard(
                     }
                     if (subscriptions.isNotEmpty()) {
                         IconButton(onClick = { expanded = !expanded }) {
-                            Icon(
-                                imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                contentDescription = null,
+                            LedgerExpandChevron(
+                                expanded = expanded,
                                 tint = ledgerColors.textMuted
                             )
                         }
@@ -1352,7 +1347,11 @@ fun SubscriptionsCard(
                 }
             }
 
-            AnimatedVisibility(visible = expanded && subscriptions.isNotEmpty()) {
+            AnimatedVisibility(
+                visible = expanded && subscriptions.isNotEmpty(),
+                enter = LedgerMotion.expandEnter(),
+                exit = LedgerMotion.expandExit()
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1691,9 +1690,8 @@ fun InstallmentsCard(
                     }
                     if (installments.isNotEmpty()) {
                         IconButton(onClick = { expanded = !expanded }) {
-                            Icon(
-                                imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                contentDescription = null,
+                            LedgerExpandChevron(
+                                expanded = expanded,
                                 tint = ledgerColors.textMuted
                             )
                         }
@@ -1701,7 +1699,11 @@ fun InstallmentsCard(
                 }
             }
 
-            AnimatedVisibility(visible = expanded && installments.isNotEmpty()) {
+            AnimatedVisibility(
+                visible = expanded && installments.isNotEmpty(),
+                enter = LedgerMotion.expandEnter(),
+                exit = LedgerMotion.expandExit()
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()

@@ -1,6 +1,11 @@
 package com.siangloh.ledger.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -75,6 +80,7 @@ import com.siangloh.ledger.platform.PlatformToastBus
 import com.siangloh.ledger.platform.SharedDeepLinkBus
 import com.siangloh.ledger.platform.showPlatformToast
 import com.siangloh.ledger.ui.components.SharedAppLockOverlay
+import com.siangloh.ledger.ui.components.SharedMotion
 import com.siangloh.ledger.ui.i18n.SharedStrings
 import com.siangloh.ledger.ui.screens.SharedAddTab
 import com.siangloh.ledger.ui.screens.SharedAnalyticsAccountsTab
@@ -286,6 +292,16 @@ fun LedgerSharedApp(runUiSmokeTest: Boolean = false) {
                                     val isSelected = selectedTab == tab.index
                                     val label = tab.label(currentLang)
                                     val interactionSource = remember { MutableInteractionSource() }
+                                    val pillBg by animateColorAsState(
+                                        targetValue = if (isSelected) colorScheme.primaryContainer else Color.Transparent,
+                                        animationSpec = tween(SharedMotion.DurationFast),
+                                        label = "nav_pill_bg_${tab.index}"
+                                    )
+                                    val itemTint by animateColorAsState(
+                                        targetValue = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                        animationSpec = tween(SharedMotion.DurationFast),
+                                        label = "nav_item_tint_${tab.index}"
+                                    )
                                     Column(
                                         modifier = Modifier
                                             .weight(1f)
@@ -307,14 +323,14 @@ fun LedgerSharedApp(runUiSmokeTest: Boolean = false) {
                                         Box(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(999.dp))
-                                                .background(if (isSelected) colorScheme.primaryContainer else Color.Transparent)
+                                                .background(pillBg)
                                                 .padding(horizontal = 14.dp, vertical = 3.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
                                                 imageVector = tab.icon,
                                                 contentDescription = null,
-                                                tint = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                                tint = itemTint,
                                                 modifier = Modifier.size(if (tab.index == 2) 23.dp else 21.dp)
                                             )
                                         }
@@ -324,7 +340,7 @@ fun LedgerSharedApp(runUiSmokeTest: Boolean = false) {
                                             fontSize = 11.sp,
                                             lineHeight = 13.sp,
                                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                            color = itemTint,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -342,6 +358,7 @@ fun LedgerSharedApp(runUiSmokeTest: Boolean = false) {
                 ) {
                     Crossfade(
                         targetState = selectedTab,
+                        animationSpec = tween(SharedMotion.DurationStandard),
                         label = "ledger_shared_tab"
                     ) { tabIndex ->
                         when (tabIndex) {
@@ -460,7 +477,11 @@ fun LedgerSharedApp(runUiSmokeTest: Boolean = false) {
                 }
             }
 
-            if (isLocked) {
+            AnimatedVisibility(
+                visible = isLocked,
+                enter = fadeIn(tween(SharedMotion.DurationStandard)),
+                exit = fadeOut(tween(SharedMotion.DurationStandard))
+            ) {
                 SharedAppLockOverlay(
                     onUnlocked = { isLocked = false }
                 )

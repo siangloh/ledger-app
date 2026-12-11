@@ -5,11 +5,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -139,11 +135,13 @@ fun SharedSegmentedTabs(
             val tabWidth = maxWidth / options.size
             val indicatorOffset by animateDpAsState(
                 targetValue = tabWidth * safeIndex,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                ),
+                animationSpec = SharedMotion.PillSpring,
                 label = "segmented_pill_offset"
+            )
+            val animatedPillColor by animateColorAsState(
+                targetValue = activePillColor,
+                animationSpec = tween(SharedMotion.DurationStandard),
+                label = "segmented_pill_color"
             )
 
             Surface(
@@ -152,7 +150,7 @@ fun SharedSegmentedTabs(
                     .width(tabWidth)
                     .fillMaxHeight(),
                 shape = RoundedCornerShape(11.dp),
-                color = activePillColor,
+                color = animatedPillColor,
                 border = BorderStroke(0.5.dp, colorScheme.outline),
                 shadowElevation = 1.dp
             ) {}
@@ -231,15 +229,7 @@ fun SharedMonthSwitcher(
 
             AnimatedContent(
                 targetState = yearMonth,
-                transitionSpec = {
-                    if (slideDir >= 0) {
-                        (slideInHorizontally { width -> width / 3 } + fadeIn()) togetherWith
-                            (slideOutHorizontally { width -> -width / 3 } + fadeOut())
-                    } else {
-                        (slideInHorizontally { width -> -width / 3 } + fadeIn()) togetherWith
-                            (slideOutHorizontally { width -> width / 3 } + fadeOut())
-                    }
-                },
+                transitionSpec = { SharedMotion.periodLabelTransition(slideDir) },
                 label = "shared_month_switcher"
             ) { targetMonth ->
                 Row(
